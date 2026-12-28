@@ -12,8 +12,8 @@ sola sigue prediciendo mejor, lo que la red le añade no se distingue del azar y
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures (`neural.py`) |
 | Fase actual | **Fases 1 y 2: modelo y precios** (la fase 0 está terminada, con D-01 parcial) |
-| Siguiente tarea | **K-03**, combinar cuota y red en dos etapas |
-| Trabajo pendiente | **≈ 5,25 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
+| Siguiente tarea | **K-04**, buscar segmentos menos eficientes |
+| Trabajo pendiente | **≈ 4,75 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo la final de Roland Garros 2025: lee los últimos partidos de cada jugador y la señal avanza por las capas hasta la probabilidad final](docs/red_neuronal.gif)
@@ -65,7 +65,7 @@ Un sistema profesional separa cinco capas. Esta tabla dice en qué se basa cada 
 |---|---|---|
 | 1. Datos | Fuentes vivas y todo fechado: qué se sabía y cuándo | Parcial: `--live` añade los partidos recientes; de las previas de Challenger y de los Futures solo se sabe quién ganó (D-01, M-06) |
 | 2. Modelo propio | Probabilidades calibradas sin mirar la cuota | **Hecho:** red neuronal, con la logística como referencia |
-| 3. Mercado | Combinar modelo y cuota en una segunda etapa, como [Benter (1994)](https://econpapers.repec.org/RePEc:wsi:wschap:9789812819192_0019) | Sin una mejora sobre la cuota que se distinga del azar (K-03) |
+| 3. Mercado | Combinar modelo y cuota en una segunda etapa, como [Benter (1994)](https://econpapers.repec.org/RePEc:wsi:wschap:9789812819192_0019) | Hecha y probada, pero su mejora sobre la cuota no se distingue del azar (K-03) |
 | 4. Apuesta | Mejor precio disponible y Kelly fraccionado | Pendiente (fase 3) |
 | 5. Control | Comparar cada apuesta con la cuota de cierre (CLV) y registrar todo | Pendiente (fase 3) |
 
@@ -125,11 +125,15 @@ al 0,7 % de los partidos evaluados y el log-loss total sube 0,0001. `tests/test_
 | Red neuronal | 0,29 ± 0,21 |
 
 La combinación ajustada en 2022–2023 mejora a la cuota en 0,0006 ± 0,0007: no se distingue del azar. Con la red anterior era
-0,0007 ± 0,0006, justo por encima; un resultado que cambia así por tan poco no era una ventaja. K-03 lo examinará a fondo.
-**Este es el número que hay que mover.**
+0,0007 ± 0,0006, justo por encima; un resultado que cambia así por tan poco no era una ventaja.
 
-En Challenger hay más esperanza. Frente a los precios de Kalshi cinco minutos antes de empezar (3.156 partidos de 2026), la
+K-03 lo examinó mejor, reajustando cada año solo con los anteriores: 0,0006 ± 0,0007 en 10.660 partidos de 2022 – junio de
+2026. Es positiva los cinco años (en 2023, casi nada), así que puede que la red sepa algo, pero **no está demostrado**. Con un efecto así harían falta
+unos 32.000 partidos para confirmarlo, así que hay que agrandarlo, no solo esperar. **Este es el número que hay que mover.**
+
+En Challenger la red ha avanzado más. Frente a los precios de Kalshi cinco minutos antes de empezar (3.156 partidos de 2026), la
 distancia ha bajado de 0,0085 a 0,0034 ± 0,0047, y la red pesa 0,35 ± 0,26 junto al precio.
+Pero al ajustar los pesos solo con los meses anteriores, la mejora (0,0006 ± 0,0009) tampoco está demostrada.
 
 **2. Aún no se apuesta mejor que sin modelo.** En esos mismos partidos, apostar siempre al favorito de la casa
 pierde un 3,3 % ± 1,7, algo menos que la red (4,7 % ± 4,6). Apostar a todos los jugadores pierde un 6,5 % ± 2,2.
@@ -159,7 +163,7 @@ Cada fase termina en una puerta. **Si no se supera, no se pasa a la siguiente.**
 |---|---|---|---:|---|
 | **0. Base fiable** | Datos vivos, evaluación única, integración continua | Datos de la última semana y un comando que reproduce todas las métricas | 1,5 | En curso |
 | **1. Modelo** | Red neuronal y rondas previas; quedan mejoras | Distancia con la casa menor de 0,010 | 3,75 | **Superada** (0,006 en 2022–2023; 0,005 en 2024–2026) |
-| **2. Mercado** | Precios con hora y combinación en dos etapas | Cuota + modelo supera a la cuota sola, con IC 95 % que excluya el 0 | 4,25 | Pendiente |
+| **2. Mercado** | Precios con hora y combinación en dos etapas | Cuota + modelo supera a la cuota sola, con IC 95 % que excluya el 0 | 4,25 | **No superada** en el circuito principal (K-03). Quedan K-04, K-05 y K-06 |
 | **3. Simulación** | Apuestas en papel, CLV y tamaño de apuesta | 1.000 apuestas simuladas con precios históricos de Kalshi anteriores al partido, restando comisión y diferencial: CLV medio positivo con IC 95 % que excluya el 0 y ROI no negativo | 1,5 | Pendiente |
 | **4. Confirmación y decisión** | Prueba en vivo (4–7 meses) e informe final con riesgos | La toma el responsable del proyecto. Ningún script apuesta dinero | | |
 
@@ -175,7 +179,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 5,25 horas.**
+iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 4,75 horas.**
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -207,7 +211,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 |---|---|---|---:|---|
 | K-01 | Descargar los precios históricos de Kalshi (ATP, Challenger y WTA) y seguir guardándolos a diario. Usar solo precios anteriores al inicio. Sacar también quién ganó las previas de Challenger, para completar D-01 | ≥ 95 % de partidos emparejados y precio previo en ≥ 90 % | 1,5 | **aceptada** (real: 0,9 h, 0,75 de descarga) |
 | K-02 | Quitar el margen con los métodos de potencia o Shin | Mejora el log-loss de la casa año a año | 0,25 | **aceptada** (real: 0,05 h): Shin |
-| K-03 | Combinar cuota y red en dos etapas, con regularización | Supera a la cuota sola con IC 95 % que excluya el 0 | 0,5 | pendiente |
+| K-03 | Combinar cuota y red en dos etapas, con regularización | Supera a la cuota sola con IC 95 % que excluya el 0 | 0,5 | **descartada** (real: 0,15 h), cerca del umbral |
 | K-04 | Hay segmentos menos eficientes, sobre todo en Challenger. Máximo cinco, escritos antes de mirar | Se mantiene al corregir por comparaciones múltiples | 0,5 | pendiente |
 | K-05 | El precio de apertura es peor que el de cierre y deja margen si se entra pronto | CLV simulado positivo con IC 95 % que excluya el 0 | 0,5 | pendiente |
 | K-06 | Entrenar la red con WTA y repetir K-03 | Mismo criterio que K-03 | 1 | pendiente |
@@ -301,6 +305,9 @@ Resultados en log-loss. "Mejora" es positiva si el cambio es mejor.
 | 28-12-2026 | M-06 | Confirmación | 2024 – jun. 2026 | Mejora 0,0039 ± 0,0012. Challenger 0,0057 ± 0,0017; circuito principal −0,0005 ± 0,0008. Año a año, 2015–2023: 0,0043 ± 0,0008, positiva los nueve años | Confirmado, pero no acerca a la casa en el circuito principal |
 | 28-12-2026 | M-06 | En vivo, los Futures recientes salen de Kalshi, sin marcador | 2024 – jun. 2026 | Pérdida de 0,0006 ± 0,0003; sin ellos sería de 0,0053 ± 0,0013 | Añadidos a `--live` |
 | 28-12-2026 | K-02 | Hipótesis: la casa carga más margen a los no favoritos, así que quitarlo con potencia o Shin da mejores probabilidades que repartirlo en proporción. Se elige el método con 2005–2021 y se decide con ese. Umbral: mejora del log-loss de la casa con IC 95 % que excluya el 0 en 2022 – junio de 2026 y positiva en al menos 4 de esos 5 años. El promedio del periodo ya se había visto en D-03; el desglose por años, no | 2022 – jun. 2026 | Shin mejora 0,0007 ± 0,0005 en 11.503 partidos y en los 5 años (en 2025, casi nada). En 2005–2021, donde se eligió: 0,0010 ± 0,0004 y 15 de 17 años; potencia, 0,0008 ± 0,0007 y 13 de 17 | Aceptado: Shin en todas las comparaciones. La casa queda 0,0004 más lejos en 2024 – jun. 2026 |
+| 28-12-2026 | K-03 | Hipótesis: la red sabe algo que la cuota no recoge. Cada año se predice con la red y los pesos ajustados solo con los años anteriores, y los pesos se frenan hacia «solo la cuota». La forma de combinar se elige con 2016–2021 y se prueba una vez. Umbral: mejora de log-loss frente a la cuota sola (también reajustada), con IC 95 % por torneos que excluya el 0. Los dos tramos ya se habían mirado por separado y con pesos fijos en D-03. Además, sin decidir con ello: lo mismo con precios de Kalshi | 2022 – jun. 2026, circuito principal | Mejora 0,0006 ± 0,0007 en 10.660 partidos, positiva los 5 años (en 2023, casi nada); pesos: cuota 0,75, red 0,26. En 2016–2021, donde se eligió, 0,0009 ± 0,0005 y positiva los 6 años | Descartado |
+| 28-12-2026 | K-03 | Sensibilidad, vista después de decidir. Sin freno: 0,0005 ± 0,0008. Con más freno: 0,00055 ± 0,00053 | 2022 – jun. 2026, circuito principal | Con otro freno habría pasado por muy poco | No cuenta: se elegiría después de mirar |
+| 28-12-2026 | K-03 | Lo mismo con el precio de Kalshi 5 minutos antes, ajustando cada mes con los anteriores | 2025 – jun. 2026 | ATP: 0,0008 ± 0,0007 (2.328 partidos). Challenger: 0,0006 ± 0,0009 (2.780) | Solo una pista: no se fijó antes como prueba |
 
 ---
 
