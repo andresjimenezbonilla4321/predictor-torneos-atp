@@ -124,7 +124,7 @@ class Predictor:
         if surface in SURFACES and (pid, surface) in e["srf_r"]:
             elo_surf = inactivity_shrink(e["srf_r"][(pid, surface)], gap, prm["min_days"], prm["shrink"])
         elif surface in SURFACES:
-            elo_surf = elo if prm["surf_init"] else START_RATING
+            elo_surf = elo if prm["surf_init"] else e["first"].get(pid, START_RATING)
         else:
             elo_surf = np.nan
 

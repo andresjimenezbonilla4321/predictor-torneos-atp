@@ -21,7 +21,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from common import (FEATURES, FIRST_YEAR, MODELS_DIR, UNRANKED_VALUE, CalibratedModel, games_split, make_features,
-                    round_blocks, to_day)
+                    round_blocks, to_day, to_predict)
 
 # ------------------------- CONFIGURACIÓN -------------------------
 SEQ_LEN = 96          # partidos anteriores que se leen de cada jugador (con 144 o 192 no mejora)
@@ -31,7 +31,7 @@ TAU = 8               # años: los partidos recientes pesan más al entrenar
 EPOCHS, BATCH, LR, WEIGHT_DECAY = 6, 1024, 2e-3, 0.05    # elegidos con 2019-2021 (entrenando hasta 2018)
 SURF_CODE = {"Hard": 0, "Clay": 1, "Grass": 2, "Carpet": 3}
 NO_SURF, PAD_SURF = -1, -9
-N_TOKEN, N_STATIC, N_CTX = 19, 16, 5
+N_TOKEN, N_STATIC, N_CTX = 20, 16, 5
 # -----------------------------------------------------------------
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -75,7 +75,8 @@ def match_tokens(m):
             np.full(n, result), result * margin, _z(total, 22, 8), *common_cols,
             _z(won[me], .62, .08), _z(1 - won[rival], .38, .08),
             _z(_rate(c(f"{me}_ace"), c(f"{me}_svpt")), .07, .05),
-            _z(_rate(c(f"{me}_df"), c(f"{me}_svpt")), .035, .025), c("has_stats")])
+            _z(_rate(c(f"{me}_df"), c(f"{me}_svpt")), .035, .025), c("has_stats"),
+            (m["level_source"] == "futures").to_numpy(float)])
 
     tok = np.zeros((2 * n + 1, N_TOKEN), dtype=np.float32)
     tok[0:2 * n:2], tok[1:2 * n:2] = side("w", "l", 1.0), side("l", "w", -1.0)
@@ -128,7 +129,7 @@ def prepare(m):
     from build_model_dataset import PLAYER_COLS
     tok, tday, tsurf = match_tokens(m)
     seq, last = build_sequences(m["winner_id"].to_numpy(), m["loser_id"].to_numpy(), round_blocks(m))
-    keep = ((m["tourney_date"].dt.year >= FIRST_YEAR) & (m["is_qualifying"] == 0)).to_numpy()
+    keep = ((m["tourney_date"].dt.year >= FIRST_YEAR) & to_predict(m)).to_numpy()
     k = m[keep]
     w, l = ({name: k[cols[s]].to_numpy() for name, cols in PLAYER_COLS.items()} for s in (0, 1))
     main = (k["level_source"] == "main").to_numpy(float)

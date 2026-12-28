@@ -245,7 +245,8 @@ def test_assign_split_protects_reserve():
 
 
 def test_qualifying_is_history_only():
-    m = pd.DataFrame({"round": ["Q1", "Q3", "R32", "F"], "is_qualifying": [1, 1, 0, 0]})
+    m = pd.DataFrame({"round": ["Q1", "Q3", "R32", "F", "SF"], "is_qualifying": [1, 1, 0, 0, 0],
+                      "level_source": ["main", "challenger_qual", "main", "challenger_qual", "futures"]})
     assert list(main_draw_only(m)["round"]) == ["R32", "F"]
 
 
@@ -480,3 +481,14 @@ def test_profits_and_bets_needed():
     d = pd.DataFrame({"odd_A": [2.0, 3.0], "odd_B": [1.8, 1.4], "target": [1, 0]})
     assert profits([True, True], [False, True], d) == pytest.approx([1.0, -1.0, 0.4])
     assert bets_needed(0.05) == pytest.approx(2800, rel=0.01)
+
+
+def test_futures_debut_and_weight():
+    """Quien debuta en un Futures empieza con menos Elo, y ese partido mueve menos el Elo."""
+    from compute_elo import PARAMS, run_elo
+    m = _toy_matches(2).assign(winner_id=[1, 1], loser_id=[2, 3], score="6-4 6-4", best_of=3)
+    out, state = run_elo(m.assign(level_source=["futures", "main"]))
+    assert out["elo_w"][0] == out["elo_l"][0] == PARAMS["futures_start"] and out["elo_l"][1] == 1500
+    plain, _ = run_elo(m)
+    gain = lambda o: o["elo_w"][1] - o["elo_w"][0]
+    assert gain(out) == pytest.approx(PARAMS["futures_weight"] * gain(plain)) and state["first"] == {1: 1300.0, 2: 1300.0, 3: 1500.0}

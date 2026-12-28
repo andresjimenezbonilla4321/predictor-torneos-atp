@@ -88,6 +88,7 @@ def main():
 
     # ---------- 5. Valores imposibles -> NaN ----------
     m = m.copy()
+    m["surface"] = m["surface"].str.title()            # algunos Futures de 2025 y 2026 vienen como "clay"
     for side in ["winner", "loser"]:
         m[f"{side}_hand"] = m[f"{side}_hand"].replace({"U": np.nan})   # mano desconocida
         bad = ~m[f"{side}_ht"].between(160, 215) & m[f"{side}_ht"].notna()

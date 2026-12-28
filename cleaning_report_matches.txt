@@ -1,20 +1,20 @@
-Filas de partida: 270,662
+Filas de partida: 690,547
 [1] Partidos con el mismo jugador como ganador y perdedor (eliminados): 4
 [2] Partidos duplicados (mismo torneo, jugadores, ronda y resultado) eliminados: 14
-[3] Walkovers / sin resultado (eliminados): 1248
-[4] 'Played and unfinished/abandoned' (eliminados): 9
-[5] Retiradas (RET/DEF): 8858 -> se mantienen con is_retirement=1
+[3] Walkovers / sin resultado (eliminados): 2852
+[4] 'Played and unfinished/abandoned' (eliminados): 14
+[5] Retiradas (RET/DEF): 24657 -> se mantienen con is_retirement=1
 [6] Rondas de clasificación: 59699 -> se mantienen con is_qualifying=1 (solo historial)
 [7] Copa Davis eliminada: 7330
-[8] winner_ht fuera de 160-215 cm -> NaN: 78
-[9] winner_age fuera de 14-50 -> NaN: 0
-[8] loser_ht fuera de 160-215 cm -> NaN: 147
-[9] loser_age fuera de 14-50 -> NaN: 3
-[10] winner_entry corrupto -> NaN: 17
-[10] loser_entry corrupto -> NaN: 13
-[11] Minutos incoherentes con el marcador (<1,5 o >9 min/juego) -> NaN: 137
-[12] Partidos con estadísticas incoherentes (0 puntos de saque, etc.) -> stats a NaN: 48
+[8] winner_ht fuera de 160-215 cm -> NaN: 798
+[9] winner_age fuera de 14-50 -> NaN: 5
+[8] loser_ht fuera de 160-215 cm -> NaN: 780
+[9] loser_age fuera de 14-50 -> NaN: 23
+[10] winner_entry corrupto -> NaN: 773
+[10] loser_entry corrupto -> NaN: 836
+[11] Minutos incoherentes con el marcador (<1,5 o >9 min/juego) -> NaN: 171
+[12] Partidos con estadísticas incoherentes (0 puntos de saque, etc.) -> stats a NaN: 117
 
-Filas finales: 262,057 (eliminadas 8,605)
-Rango de fechas: 2000-01-03 -> 2026-06-01
+Filas finales: 680,333 (eliminadas 10,214)
+Rango de fechas: 2000-01-01 -> 2026-06-01
 Archivo guardado: atp_matches_clean.csv

@@ -34,7 +34,9 @@ from common import RESERVE_START, ROOT, close_reserve
 
 API = "https://api.elections.kalshi.com/trade-api/v2"
 DIR = ROOT / "data" / "raw" / "kalshi"
-SERIES = {"atp": "KXATPMATCH", "challenger": "KXATPCHALLENGERMATCH", "wta": "KXWTAMATCH"}
+SERIES = {"atp": "KXATPMATCH", "challenger": "KXATPCHALLENGERMATCH", "wta": "KXWTAMATCH", "itf": "KXITFMATCH"}
+PRICED = ("atp", "challenger", "wta")      # de los Futures (itf) solo interesa quién ganó
+FIRST_ITF = "2026-05-01"
 FIRST_DATE = "2025-05-01"
 NEW_PLAYER = 10 ** 13        # identificadores de jugadores que solo aparecen en Kalshi
 MAX_CANDLES = 4990          # minutos que admite una consulta (unos 3 días y medio)
@@ -126,6 +128,8 @@ def download_matches(api):
     """Ficha de cada partido: hora de inicio, ronda y torneo."""
     old = _read("matches.csv.gz")
     since = FIRST_DATE if old is None else str(pd.Timestamp(old["start"].max()[:10]) - pd.Timedelta(days=15))[:10]
+    if old is not None and not old["event_ticker"].str.startswith(SERIES["itf"]).any():
+        since = FIRST_ITF
     wanted, rows = tuple(f"{s}-" for s in SERIES.values()), []
     for page in api.pages(f"/milestones?limit=500&type=tennis_tournament_singles&minimum_start_date={since}T00:00:00Z", "milestones"):
         for m in page:
@@ -151,9 +155,10 @@ def compact(candles, start):
 
 def pending_prices(markets, matches):
     """Un mercado por partido (el primero por orden alfabético), sin los ya descargados. Primero, ATP y Challenger antes de la reserva."""
-    m = markets.sort_values("ticker").drop_duplicates("event_ticker").merge(matches[["event_ticker", "start"]], on="event_ticker")
+    m = markets[markets["event_ticker"].str.startswith(tuple(f"{SERIES[t]}-" for t in PRICED))]
+    m = m.sort_values("ticker").drop_duplicates("event_ticker").merge(matches[["event_ticker", "start"]], on="event_ticker")
     m["start"], m["open_time"] = pd.to_datetime(m["start"], format="ISO8601"), pd.to_datetime(m["open_time"], format="ISO8601")
-    done = {json.loads(line)["event"] for tour in SERIES for line in _lines(tour)}
+    done = {json.loads(line)["event"] for tour in PRICED for line in _lines(tour)}
     m = m[~m["event_ticker"].isin(done) & (m["open_time"] < m["start"])]
     m["reserve"] = m["start"] >= pd.Timestamp(RESERVE_START, tz="UTC")
     m["wta"] = m["event_ticker"].str.startswith(SERIES["wta"])
@@ -169,7 +174,7 @@ def _lines(tour):
 def download_prices(api, todo, cutoff, workers=6, seconds=None):
     """Precios de cada partido desde que abre el mercado hasta que empieza. Escribe cada uno en cuanto llega."""
     tour_of = {s: t for t, s in SERIES.items()}
-    files = {t: open(DIR / f"prices_{t}.jsonl", "a", encoding="utf-8", newline="\n") for t in SERIES}
+    files = {t: open(DIR / f"prices_{t}.jsonl", "a", encoding="utf-8", newline="\n") for t in PRICED}
     for f in files.values():
         if f.tell() and Path(f.name).read_bytes()[-1:] != b"\n":
             f.write("\n")
@@ -243,7 +248,7 @@ def load_events(tours=("atp", "challenger"), open_reserve=False):
         d[c] = pd.to_datetime(d[c], format="ISO8601").dt.tz_localize(None)
     d["target"] = (d["result"] == "yes").astype(int)
     d["volume"] = pd.to_numeric(d["volume_fp"])
-    d["qualifying"] = d["round"].astype(str).str.startswith("Qualification")
+    d["qualifying"] = d["round"].astype(str).str.startswith("Qualif")
     cols = ["event_ticker", "tour", "tournament", "round", "qualifying", "open_time", "start", "end", "player_A", "player_B",
             "target", "volume"]
     return close_reserve(d[cols].sort_values(["start", "event_ticker"]), "start", open_reserve).reset_index(drop=True)
@@ -313,7 +318,77 @@ def quotes(events, minutes_before=0):
     return events.join(q, on="event_ticker")
 
 
-# ------------------------------- previas de Challenger -------------------------------
+# ------------------------------- previas de Challenger y Futures -------------------------------
+INFO = ["id", "name", "hand", "ht", "ioc"]
+
+
+class People:
+    """Busca por nombre a los jugadores de unos partidos (formato de atp_matches.csv) y, si se da, en la lista completa."""
+
+    def __init__(self, matches, players=None):
+        p = pd.concat([matches[[f"{s}_{c}" for c in INFO]].set_axis(INFO, axis=1) for s in ("winner", "loser")])
+        self.info = p.drop_duplicates("id", keep="last").set_index("id")
+        self.names, self.by_token = {}, {}
+        for pid, name in self.info["name"].items():
+            self.names[pid] = tokens(name)
+            for t in self.names[pid]:
+                self.by_token.setdefault(t, set()).add(pid)
+        self.listed = {}
+        if players is not None:
+            full = [" ".join(sorted(tokens(f"{a} {b}"))) for a, b in zip(players["name_first"].fillna(""), players["name_last"].fillna(""))]
+            unique = ~pd.Series(full).duplicated(keep=False)
+            self.listed = {name: pid for name, pid, ok in zip(full, players["player_id"], unique) if ok}
+
+    def find(self, name, draw=()):
+        """Identificador del jugador: primero entre los del cuadro y después entre todos."""
+        me = tokens(name)
+        for group, least in ((draw, 0.4), (None, 0.6)):
+            score = {pid: same_player(me, self.names[pid]) for t in me for pid in self.by_token.get(t, ())
+                     if group is None or pid in group}
+            best = [pid for pid, v in score.items() if v == max(score.values()) and v > least]
+            if len(best) == 1:
+                return best[0]
+        if len(me) > 1 and " ".join(sorted(me)) in self.listed:
+            return self.listed[" ".join(sorted(me))]
+        # si no está, o hay dos iguales, es alguien nuevo: identificador estable a partir del nombre
+        return NEW_PLAYER + int.from_bytes(hashlib.sha256("".join(me).encode()).digest()[:5])
+
+    def sides(self, event, draw=()):
+        """Columnas winner_* y loser_* de un partido de Kalshi."""
+        row = {}
+        a, b = (event.player_A, event.player_B) if event.target else (event.player_B, event.player_A)
+        for side, name in (("winner", a), ("loser", b)):
+            pid = self.find(name, draw)
+            known = pid in self.info.index
+            row |= {f"{side}_id": pid, f"{side}_name": self.info.at[pid, "name"] if known else name}
+            row |= {f"{side}_{c}": self.info.at[pid, c] if known else np.nan for c in ("hand", "ht", "ioc")}
+        return row
+
+
+def futures_results(futures, matches, players, events):
+    """
+    Partidos de Futures posteriores a los de `futures` (formato de atp_matches.csv), con marcador neutro (6-4 6-4). El
+    torneo empieza el lunes de esa semana y la superficie es la última que se usó en esa sede. Se quitan las previas:
+    Kalshi les da el mismo nombre que a las primeras rondas, pero se juegan de sábado a lunes.
+    """
+    last = pd.Timestamp(str(futures["tourney_date"].max()))
+    e = events[~events["qualifying"] & (events["start"] >= last + pd.Timedelta(days=7))]
+    e = e.assign(name=e["round"].astype(str).str.title().map(ROUNDS)).dropna(subset=["name", "tournament"])
+    place = lambda s: s.map(lambda x: " ".join(tokens(str(x).split(" ", 1)[-1])))              # "M25 Maringá" y "M15 Maringa"
+    surface = futures.sort_values("tourney_date").groupby(place(futures["tourney_name"]))["surface"].last().str.title()
+    people = People(pd.concat([d[d["tourney_date"] >= d["tourney_date"].max() - 30000] for d in (futures, matches)]), players)
+    local = e["start"] - pd.Timedelta(hours=4)                    # lo que empieza de madrugada (hora UTC) es del día anterior
+    main = ~(e["name"].isin(["R64", "R32", "R16"]) & local.dt.day_of_week.isin([5, 6, 0]))
+    e, local = e[main], local[main]
+    monday = local.dt.normalize() - pd.to_timedelta(local.dt.day_of_week, unit="D")
+    rows = []
+    for r, day, where in zip(e.itertuples(), monday, place(e["tournament"])):
+        rows.append({"tourney_id": f"{day:%Y}-ITF-{day:%m%d}-{r.tournament}", "tourney_name": r.tournament, "surface": surface.get(where),
+                     "tourney_level": r.tournament[1:3], "tourney_date": int(f"{day:%Y%m%d}"), "best_of": 3, "level_source": "futures",
+                     "source_year": day.year, "match_num": 0, "score": "6-4 6-4", "round": r.name, **people.sides(r)})
+    return pd.DataFrame(rows, columns=[c for c in futures.columns if not rows or c in rows[0]])
+
+
 def qualifying_results(matches, events):
     """
     Partidos de las previas de Challenger que faltan en `matches` (formato de atp_matches.csv). Kalshi solo dice quién
@@ -332,26 +407,7 @@ def qualifying_results(matches, events):
                main.assign(id=m["tourney_id"].to_numpy()[main["pos"]]).groupby("tournament")["id"]}
     draw = {t: set(g["winner_id"]) | set(g["loser_id"]) for t, g in m.groupby("tourney_id")}
 
-    recent = matches[matches["tourney_date"] >= matches["tourney_date"].max() - 30000]        # tres años
-    info = ["id", "name", "hand", "ht", "ioc"]
-    people = pd.concat([recent[[f"{s}_{c}" for c in info]].set_axis(info, axis=1) for s in ("winner", "loser")])
-    people = people.drop_duplicates("id", keep="last").set_index("id")
-    by_token = {}
-    for pid, name in people["name"].items():
-        for t in tokens(name):
-            by_token.setdefault(t, set()).add(pid)
-
-    def find(name, tourney):
-        me = tokens(name)
-        for group, least in ((draw[tourney], 0.4), (None, 0.6)):
-            score = {pid: same_player(me, tokens(people.at[pid, "name"])) for t in me for pid in by_token.get(t, ())
-                     if group is None or pid in group}
-            best = [pid for pid, v in score.items() if v == max(score.values()) and v > least]
-            if len(best) == 1:
-                return best[0]
-        # si no está, o hay dos iguales, es alguien nuevo: identificador estable a partir del nombre
-        return NEW_PLAYER + int.from_bytes(hashlib.sha256("".join(me).encode()).digest()[:5])
-
+    people = People(matches[matches["tourney_date"] >= matches["tourney_date"].max() - 30000])        # tres años
     static = m.drop_duplicates("tourney_id").set_index("tourney_id")
     rows = []
     for r in e[e["qualifying"] & (e["pos"] < 0)].itertuples():
@@ -361,11 +417,7 @@ def qualifying_results(matches, events):
         t = gap.idxmin()
         row = {c: static.at[t, c] for c in ("tourney_name", "surface", "tourney_level", "tourney_date", "best_of", "level_source")}
         row |= {"tourney_id": t, "match_num": 0, "score": "6-4 6-4", "round": "Q1" if r.round == "Qualification Round 1" else "Q2"}
-        for side, name in (("winner", r.player_A if r.target else r.player_B), ("loser", r.player_B if r.target else r.player_A)):
-            pid = find(name, t)
-            row |= {f"{side}_id": pid, f"{side}_name": people.at[pid, "name"] if pid in people.index else name}
-            row |= {f"{side}_{c}": people.at[pid, c] if pid in people.index else np.nan for c in ("hand", "ht", "ioc")}
-        rows.append(row)
+        rows.append(row | people.sides(r, draw[t]))
     return pd.DataFrame(rows)
 
 
@@ -373,7 +425,7 @@ def check():
     """Criterio de K-01: partidos encontrados en nuestros datos y con precio antes de empezar. Sin tocar la reserva."""
     e = load_events()
     m = pd.read_csv("atp_matches_clean.csv", low_memory=False, parse_dates=["tourney_date"])
-    m = m[m["tourney_date"] >= e["start"].min() - pd.Timedelta(days=30)].reset_index(drop=True)
+    m = m[(m["tourney_date"] >= e["start"].min() - pd.Timedelta(days=30)) & (m["level_source"] != "futures")].reset_index(drop=True)
     e["pos"] = match_events(e, m)
     hit = e["pos"] >= 0
     j = e[hit].join(m[["winner_name", "minutes"]], on="pos")

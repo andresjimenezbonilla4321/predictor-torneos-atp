@@ -2,60 +2,60 @@ Entrenamiento: 122,696 | Validación: 17,157 | Test: 23,134
 Características (21): elo_diff, elo_surf_diff, elo_diff_bo5, elo_diff_main, elo_trend_diff, log_rank_diff, log_points_diff, age_diff, ht_diff, lefty_diff, exp_diff, form_diff, rest_diff, layoff_diff, games14_diff, h2h_diff, spw_diff, rpw_diff, ace_diff, df_diff, fin_diff
 
 PASO 1 - Candidatos entrenados con train y medidos en validación (2022-2023)
-  Elo (fórmula, sin entrenar)            acierto=0.6414  log-loss=0.6310
-  LogReg                                 acierto=0.6495  log-loss=0.6216
-  Árboles prof=3 lr=0.05 n=300 hoja=200  acierto=0.6505  log-loss=0.6227
-  Árboles prof=4 lr=0.03 n=400 hoja=200  acierto=0.6495  log-loss=0.6225
-  Árboles prof=6 lr=0.03 n=300 hoja=100  acierto=0.6477  log-loss=0.6224
-  Árboles prof=8 lr=0.02 n=400 hoja=100  acierto=0.6494  log-loss=0.6224
-  Conjunto (LogReg + media de árboles)   acierto=0.6491  log-loss=0.6214
+  Elo (fórmula, sin entrenar)            acierto=0.6448  log-loss=0.6254
+  LogReg                                 acierto=0.6522  log-loss=0.6179
+  Árboles prof=3 lr=0.05 n=300 hoja=200  acierto=0.6517  log-loss=0.6193
+  Árboles prof=4 lr=0.03 n=400 hoja=200  acierto=0.6524  log-loss=0.6193
+  Árboles prof=6 lr=0.03 n=300 hoja=100  acierto=0.6516  log-loss=0.6194
+  Árboles prof=8 lr=0.02 n=400 hoja=100  acierto=0.6519  log-loss=0.6193
+  Conjunto (LogReg + media de árboles)   acierto=0.6524  log-loss=0.6181
 
   Elegido: LogReg (se cambia la logística solo si se mejora en más de 0.0005)
   (El acierto en validación tiene un margen de error de ±0.36 puntos: diferencias
    menores que eso entre candidatos son ruido, no mejoras reales.)
 
-  Calibración ajustada en validación: a = 0.950 (log-loss 0.6216 -> 0.6214)
+  Calibración ajustada en validación: a = 0.915 (log-loss 0.6179 -> 0.6174)
 
 PASO 2 - Reentrenar con train + val (2005-2023) y examinar en test (2024 en adelante)
                                       partidos  acierto  log-loss   Brier
-  Modelo calibrado - todos               23134   0.6480    0.6241  0.2176
-  Modelo calibrado - sin retiradas       22303   0.6525    0.6200  0.2158
-  Modelo sin calibrar - todos            23134   0.6480    0.6243  0.2177
-  Modelo sin calibrar - sin retiradas     22303   0.6525    0.6200  0.2158
-  Elo fórmula - todos                    23134   0.6394    0.6354  0.2221
+  Modelo calibrado - todos               23134   0.6515    0.6191  0.2155
+  Modelo calibrado - sin retiradas       22303   0.6569    0.6144  0.2134
+  Modelo sin calibrar - todos            23134   0.6515    0.6195  0.2156
+  Modelo sin calibrar - sin retiradas     22303   0.6569    0.6144  0.2134
+  Elo fórmula - todos                    23134   0.6454    0.6273  0.2188
   Margen de error del acierto en test: ±0.31 puntos
 
 PASO 3 - Calibración en test (modelo calibrado): ¿cuando el favorito tiene un X %, gana un X %?
    prob. favorito  partidos  predicho    real   dif.
-        0.50-0.55      4804     52.5%   52.4%  -0.1
-        0.55-0.60      4417     57.5%   57.9%  +0.4
-        0.60-0.65      3962     62.4%   62.3%  -0.1
-        0.65-0.70      3237     67.4%   68.3%  +0.9
-        0.70-0.75      2578     72.3%   73.2%  +0.8
-        0.75-0.80      1897     77.4%   76.9%  -0.6
-        0.80-0.85      1148     82.3%   81.1%  -1.2
-        0.85-0.90       655     87.2%   84.7%  -2.5
-        0.90-1.00       436     93.4%   93.1%  -0.3
+        0.50-0.55      4608     52.4%   51.6%  -0.9
+        0.55-0.60      4316     57.5%   57.0%  -0.5
+        0.60-0.65      3999     62.4%   63.8%  +1.4
+        0.65-0.70      3270     67.4%   68.8%  +1.4
+        0.70-0.75      2550     72.4%   72.0%  -0.4
+        0.75-0.80      1906     77.4%   77.0%  -0.4
+        0.80-0.85      1193     82.3%   82.6%  +0.3
+        0.85-0.90       740     87.2%   85.4%  -1.8
+        0.90-1.00       552     93.2%   93.1%  -0.1
 
 PASO 4 - Acierto según la confianza del modelo (test)
    confianza  partidos  % del total   acierto
-     >= 0.50     23134       100.0%     64.8%
-     >= 0.60     13913        60.1%     71.3%
-     >= 0.65      9951        43.0%     74.8%
-     >= 0.70      6714        29.0%     78.0%
-     >= 0.75      4136        17.9%     81.0%
-     >= 0.80      2239         9.7%     84.5%
-     >= 0.85      1091         4.7%     88.1%
+     >= 0.50     23134       100.0%     65.1%
+     >= 0.60     14210        61.4%     72.0%
+     >= 0.65     10211        44.1%     75.3%
+     >= 0.70      6941        30.0%     78.3%
+     >= 0.75      4391        19.0%     82.0%
+     >= 0.80      2485        10.7%     85.8%
+     >= 0.85      1292         5.6%     88.7%
 
 Acierto por nivel y superficie (test):
-  Circuito principal   partidos=  6776  acierto=66.7%  log-loss=0.6021
-  Challenger           partidos= 16358  acierto=64.0%  log-loss=0.6332
-  Grand Slams          partidos=  1260  acierto=73.7%
-  Hard                 partidos= 11941  acierto=65.0%
-  Clay                 partidos= 10300  acierto=64.7%
-  Grass                partidos=   893  acierto=64.2%
+  Circuito principal   partidos=  6776  acierto=66.9%  log-loss=0.6014
+  Challenger           partidos= 16358  acierto=64.4%  log-loss=0.6264
+  Grand Slams          partidos=  1260  acierto=73.6%
+  Hard                 partidos= 11941  acierto=65.3%
+  Clay                 partidos= 10300  acierto=65.0%
+  Grass                partidos=   893  acierto=64.4%
 
 PASO 5 - Reentrenar con todos los datos (2005 en adelante) y guardar el modelo final
-  Guardado: models/best_model.joblib (LogReg (calibrado, a=0.950))
+  Guardado: models/best_model.joblib (LogReg (calibrado, a=0.915))
 
 Guardado: predictions_best.csv y train_best_report.txt

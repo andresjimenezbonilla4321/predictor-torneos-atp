@@ -51,6 +51,11 @@ def to_day(dates):
     return (np.asarray(dates, dtype="datetime64[D]") - DAY0).astype(int)
 
 
+def to_predict(m):
+    """Partidos que se predicen y se evalúan: el cuadro final de ATP y Challenger. Las previas y los Futures solo son historial."""
+    return (m["is_qualifying"] == 0) & (m["level_source"] != "futures")
+
+
 def round_blocks(m):
     """
     Filas seguidas que son la misma ronda del mismo torneo. Se tratan como simultáneas: primero se lee el estado de

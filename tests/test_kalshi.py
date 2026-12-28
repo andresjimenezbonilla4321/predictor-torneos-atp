@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import kalshi  # noqa: E402
-from kalshi import compact, load_events, match_events, qualifying_results, quotes, same_player, tokens  # noqa: E402
+from kalshi import compact, futures_results, load_events, match_events, qualifying_results, quotes, same_player, tokens  # noqa: E402
 
 
 def _candle(ts, bid, ask, price=None, volume="0.00"):
@@ -69,6 +69,19 @@ def test_qualifying_results_only_add_missing_matches():
     x = qualifying_results(_matches(), e)
     assert x[["tourney_id", "tourney_date", "round"]].values.tolist() == [["2026-1", 20260105, "Q1"], ["2026-2", 20260112, "Q2"]]
     assert x["winner_id"].tolist() == [4, 4] and x["loser_id"].nunique() == 1 and x["loser_id"].iloc[0] > kalshi.NEW_PLAYER
+
+
+def test_futures_results():
+    old = _matches().assign(tourney_name="M25 Maringa", tourney_level="25", level_source="futures", surface="clay")
+    players = pd.DataFrame({"player_id": [7, 8, 9], "name_first": ["Leo", "Paz", "Paz"], "name_last": ["Cinco", "Seis", "Seis"]})
+    e = pd.DataFrame([_event("2026-01-13 10:00", "Luz Dos", "Ana Uno", 1, "Round of 32", "M15 Maringá"),           # ya está
+                      _event("2026-01-19 10:00", "Eva Tres", "Ana Uno", 1, "Round of 32", "M15 Maringá"),          # lunes: previa
+                      _event("2026-01-20 10:00", "Luz Dos", "Leo Cinco", 0, "Round of 32", "M15 Maringá"),
+                      _event("2026-01-26 01:00", "Paz Seis", "Ana Uno", 0, "Final", "M15 Otro Sitio")])            # domingo, hora local
+    x = futures_results(old, old, players, e)
+    assert x[["tourney_date", "round", "tourney_level"]].values.tolist() == [[20260119, "R32", "15"], [20260119, "F", "15"]]
+    assert x["winner_id"].tolist() == [7, 1] and x["loser_id"].iloc[0] == 2 and x["loser_id"].iloc[1] > kalshi.NEW_PLAYER
+    assert x["surface"].iloc[0] == "Clay" and pd.isna(x["surface"].iloc[1]) and set(x["level_source"]) == {"futures"}
 
 
 def _write(tmp_path, monkeypatch):

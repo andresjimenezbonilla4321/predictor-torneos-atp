@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 
 from common import (FIRST_YEAR, START_RATING, TRAIN_END_YEAR, accuracy, brier, close_reserve, expected, games_split,
-                    inactivity_shrink, logloss, round_blocks, save_state, to_day)
+                    inactivity_shrink, logloss, round_blocks, save_state, to_day, to_predict)
 
 # ------------------------- CONFIGURACIÓN -------------------------
 INPUT = "atp_matches_clean.csv"
@@ -47,6 +47,8 @@ PARAMS = {
     "bo5_mult": 1.15,     # multiplicador de K en partidos al mejor de 5 sets
     "shrink": 0.30,       # inactividad: fracción de la distancia a 1500 que se pierde en un año fuera
     "min_days": 120,      # ... a partir de estos días sin jugar
+    "futures_start": 1300.0,  # Elo inicial de quien debuta en un Futures (los demás, 1500)
+    "futures_weight": 0.6,    # peso de un partido de Futures
     "surf_init": False,   # primer partido en una superficie: empezar desde el Elo general
 }
 TREND_DAYS = 90           # tendencia = Elo actual - Elo de hace TREND_DAYS días
@@ -59,8 +61,9 @@ def run_elo(m, p=None, arrays=None):
     n = len(m)
     if arrays is None:
         arrays = match_arrays(m)
-    W, L, S, RET, D, MARGIN, BO5, blocks = arrays
+    W, L, S, RET, D, MARGIN, BO5, FUT, blocks = arrays
 
+    first = {}                 # Elo con el que empieza cada jugador, según dónde debuta
     gen_r, gen_n = {}, {}      # Elo general y nº de partidos por jugador
     srf_r, srf_n = {}, {}      # Elo por superficie: clave (jugador, superficie)
     last_day = {}              # último día en que jugó cada jugador
@@ -75,8 +78,9 @@ def run_elo(m, p=None, arrays=None):
     for block in blocks:
         for i in block:
             w, l, s, d = W[i], L[i], S[i], D[i]
-            # ---- 0) Ajuste por inactividad (solo usa fechas pasadas) ----
+            # ---- 0) Elo inicial y ajuste por inactividad (solo usa fechas pasadas) ----
             for pl in (w, l):
+                first.setdefault(pl, p["futures_start"] if FUT[i] else START_RATING)
                 if pl in last_day and d - last_day[pl] > min_days:
                     gap = d - last_day[pl]
                     gen_r[pl] = inactivity_shrink(gen_r[pl], gap, min_days, shrink)
@@ -86,27 +90,27 @@ def run_elo(m, p=None, arrays=None):
                 last_day[pl] = d
 
             # ---- 1) Estado ANTES del partido (esto es lo que usará el modelo) ----
-            rw, rl = gen_r.get(w, START_RATING), gen_r.get(l, START_RATING)
+            rw, rl = gen_r.get(w, first[w]), gen_r.get(l, first[l])
             out["elo_w"][i], out["elo_l"][i] = rw, rl
             out["n_w"][i], out["n_l"][i] = gen_n.get(w, 0), gen_n.get(l, 0)
             out["trend_w"][i] = elo_trend(hist_d, hist_r, w, rw, d)
             out["trend_l"][i] = elo_trend(hist_d, hist_r, l, rl, d)
             if isinstance(s, str):
-                out["elo_surf_w"][i] = srf_r.get((w, s), rw if p["surf_init"] else START_RATING)
-                out["elo_surf_l"][i] = srf_r.get((l, s), rl if p["surf_init"] else START_RATING)
+                out["elo_surf_w"][i] = srf_r.get((w, s), rw if p["surf_init"] else first[w])
+                out["elo_surf_l"][i] = srf_r.get((l, s), rl if p["surf_init"] else first[l])
                 out["n_surf_w"][i], out["n_surf_l"][i] = srf_n.get((w, s), 0), srf_n.get((l, s), 0)
 
         # ---- 2) Actualizar con los resultados de la ronda (el ganador es siempre "w") ----
         for i in block:
             w, l, s, d = W[i], L[i], S[i], D[i]
             weight = (p["ret_weight"] if RET[i] else 1.0) * ((1.0 + MARGIN[i]) ** p["mov"]) \
-                * (p["bo5_mult"] if BO5[i] else 1.0)
-            rw, rl = gen_r.get(w, START_RATING), gen_r.get(l, START_RATING)
+                * (p["bo5_mult"] if BO5[i] else 1.0) * (p["futures_weight"] if FUT[i] else 1.0)
+            rw, rl = gen_r.get(w, first[w]), gen_r.get(l, first[l])
             nw, nl = gen_n.get(w, 0), gen_n.get(l, 0)
             surprise = 1.0 - 1.0 / (1.0 + 10 ** ((rl - rw) / 400.0))   # cuanto más inesperado, más se mueve
             if isinstance(s, str):
-                sw = srf_r.get((w, s), rw if p["surf_init"] else START_RATING)
-                sl = srf_r.get((l, s), rl if p["surf_init"] else START_RATING)
+                sw = srf_r.get((w, s), rw if p["surf_init"] else first[w])
+                sl = srf_r.get((l, s), rl if p["surf_init"] else first[l])
                 snw, snl = srf_n.get((w, s), 0), srf_n.get((l, s), 0)
                 surprise_s = 1.0 - 1.0 / (1.0 + 10 ** ((sl - sw) / 400.0))
                 ksm = p["k_surf_mult"]
@@ -120,7 +124,7 @@ def run_elo(m, p=None, arrays=None):
                 hist_d.setdefault(pl, []).append(d)
                 hist_r.setdefault(pl, []).append(gen_r[pl])
 
-    state = {"gen_r": gen_r, "gen_n": gen_n, "srf_r": srf_r, "srf_n": srf_n, "last_day": last_day,
+    state = {"first": first, "gen_r": gen_r, "gen_n": gen_n, "srf_r": srf_r, "srf_n": srf_n, "last_day": last_day,
              "hist_d": hist_d, "hist_r": hist_r, "trend_days": TREND_DAYS,
              "params": dict(p), "last_date": str(m["tourney_date"].max().date())}
     return out, state
@@ -143,13 +147,13 @@ def match_arrays(m):
     margin = np.where(total > 0, (g[:, 0] - g[:, 1]) / np.maximum(total, 1), 0.0).clip(0, 1)
     return (m["winner_id"].to_numpy(), m["loser_id"].to_numpy(), m["surface"].to_numpy(),
             (m["is_retirement"] == 1).to_numpy(), to_day(m["tourney_date"].to_numpy()), margin,
-            (m["best_of"] == 5).to_numpy(), round_blocks(m))
+            (m["best_of"] == 5).to_numpy(), (m["level_source"] == "futures").to_numpy(), round_blocks(m))
 
 
 def evaluate(m, out, years):
     """Log-loss del Elo (general, superficie y media de ambos) en los años indicados."""
     yr = m["tourney_date"].dt.year.to_numpy()
-    mk = (yr >= years[0]) & (yr <= years[1]) & (m["is_qualifying"] == 0).to_numpy()   # se mide en cuadro final
+    mk = (yr >= years[0]) & (yr <= years[1]) & to_predict(m).to_numpy()
     p = expected(out["elo_w"][mk], out["elo_l"][mk])
     ps = expected(out["elo_surf_w"][mk], out["elo_surf_l"][mk])
     ok = ~np.isnan(ps)
@@ -168,6 +172,8 @@ GRID = {
     "bo5_mult": [1.0, 1.15, 1.3, 1.5],
     "shrink": [0.1, 0.2, 0.3],
     "min_days": [60, 120, 180],
+    "futures_start": [1150.0, 1300.0, 1500.0],
+    "futures_weight": [0.4, 0.6, 1.0],
 }
 
 
@@ -254,7 +260,7 @@ def main():
 
     # ---------------- Validación ----------------
     print(f"Partidos procesados: {len(m):,} | jugadores: {len(gen_r):,}")
-    v = close_reserve(m[(m["tourney_date"].dt.year >= FIRST_YEAR) & (m["is_qualifying"] == 0)], "tourney_date")
+    v = close_reserve(m[(m["tourney_date"].dt.year >= FIRST_YEAR) & to_predict(m)], "tourney_date")
 
     def report(name, p):
         ones = np.ones(len(p))

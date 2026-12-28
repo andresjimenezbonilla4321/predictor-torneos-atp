@@ -4,9 +4,10 @@ Descarga partidos, jugadores y rankings ATP.
 Fuentes:
   - Hasta junio de 2026, datos de Jeff Sackmann (licencia CC BY-NC-SA 4.0) desde el espejo
     'Aneeshers/tennis-sackmann-archive', que ya no cambia: se guarda en data/raw/sackmann/ y no se vuelve a bajar.
+    Incluye los Futures (M15 y M25), que solo sirven de historial: no se predicen ni se evalúan (tarea M-06 del README).
   - Con --live, además, TennisMyLife (tennismylife.py) desde esa fecha, para predecir partidos actuales, y Kalshi
-    (kalshi.py) para saber quién ganó las previas de Challenger, que TennisMyLife no trae. No es la opción por defecto:
-    de esas previas falta el marcador y eso empeora algo las predicciones (tarea D-01 del README).
+    (kalshi.py) para saber quién ganó las previas de Challenger y los Futures, que TennisMyLife no trae. No es la opción
+    por defecto: de esos partidos falta el marcador y eso empeora algo las predicciones (tarea D-01 del README).
 
 Salida: atp_matches.csv, atp_players.csv, atp_rankings.csv
 
@@ -25,7 +26,6 @@ BASE = "https://raw.githubusercontent.com/Aneeshers/tennis-sackmann-archive/main
 
 START_YEAR = 2000
 END_YEAR = 2026
-INCLUDE_FUTURES = False
 RAW = Path("data/raw/sackmann")
 
 YEARS = range(START_YEAR, END_YEAR + 1)
@@ -47,8 +47,8 @@ def load_years(prefix, failed):
 
 
 def load_base(refresh=False):
-    """Partidos, jugadores y rankings de Sackmann, de la copia local si existe."""
-    files = [RAW / f"{n}.csv" for n in ("matches", "players", "rankings")]
+    """Partidos, jugadores, rankings y Futures de Sackmann, de la copia local si existe."""
+    files = [RAW / f"{n}.csv" for n in ("matches", "players", "rankings", "futures")]
     if not refresh and all(f.exists() for f in files):
         return tuple(pd.read_csv(f, low_memory=False) for f in files)
     failed = []
@@ -60,13 +60,11 @@ def load_base(refresh=False):
     chall = load_years("atp_matches_qual_chall", failed)
     chall["level_source"] = "challenger_qual"
 
-    frames = [main_tour, chall]
-    if INCLUDE_FUTURES:
-        futures = load_years("atp_matches_futures", failed)
-        futures["level_source"] = "futures"
-        frames.append(futures)
+    matches = pd.concat([main_tour, chall], ignore_index=True)
 
-    matches = pd.concat(frames, ignore_index=True)
+    futures = load_years("atp_matches_futures", failed)
+    futures["level_source"] = "futures"
+    futures = futures[futures["round"] != "Q4"]
 
     # Jugadores
     players = pd.read_csv(BASE + "atp_players.csv", low_memory=False)
@@ -83,9 +81,9 @@ def load_base(refresh=False):
     # el año en curso puede no existir todavía: no es un error grave
     print("Descargas fallidas del espejo:", failed if failed else "ninguna")
     RAW.mkdir(parents=True, exist_ok=True)
-    for d, f in zip((matches, players, rankings), files):
+    for d, f in zip((matches, players, rankings, futures), files):
         d.to_csv(f, index=False)
-    return matches, players, rankings
+    return matches, players, rankings, futures
 
 
 def main():
@@ -94,14 +92,14 @@ def main():
     ap.add_argument("--live", action="store_true", help="añadir los partidos posteriores de TennisMyLife")
     args = ap.parse_args()
 
-    matches, players, rankings = load_base(args.refresh)
+    matches, players, rankings, futures = load_base(args.refresh)
     if args.live:
         n, last = len(matches), pd.Timestamp(str(matches["tourney_date"].max()))
         failed = tennismylife.download(END_YEAR - 4, max(END_YEAR, date.today().year))
         matches, _ = tennismylife.extend(matches, players)
         rankings = tennismylife.rankings_from_matches(rankings, matches)
         print(f"Añadidos de TennisMyLife: {len(matches) - n:,} partidos | descargas fallidas: {failed if failed else 'ninguna'}")
-        # las previas de Challenger, que TennisMyLife no tiene, salen de Kalshi (solo quién ganó)
+        # las previas de Challenger y los Futures, que TennisMyLife no tiene, salen de Kalshi (solo quién ganó)
         try:
             kalshi.update_events()
         except (OSError, RuntimeError) as e:
@@ -111,6 +109,11 @@ def main():
             extra = kalshi.qualifying_results(matches, events[events["start"] > last + pd.Timedelta(days=4)])
             matches = pd.concat([matches, extra.assign(source_year=extra["tourney_date"] // 10000)], ignore_index=True)
             print(f"Añadidas de Kalshi: {len(extra):,} previas de Challenger")
+            extra = kalshi.futures_results(futures, matches, players, kalshi.load_events(("itf",), open_reserve=True))
+            futures = pd.concat([futures, extra], ignore_index=True)
+            print(f"Añadidos de Kalshi: {len(extra):,} partidos de Futures")
+
+    matches = pd.concat([matches, futures], ignore_index=True)
 
     matches.to_csv("atp_matches.csv", index=False)
     players.to_csv("atp_players.csv", index=False)

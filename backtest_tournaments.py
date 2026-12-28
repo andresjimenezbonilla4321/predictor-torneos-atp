@@ -30,7 +30,7 @@ import pandas as pd
 
 from build_model_dataset import PLAYER_COLS
 from common import (LAYOFF_CAP, MODELS_DIR, REST_CAP, START_RATING, TRAIN_END_YEAR, VAL_END_YEAR,
-                    CalibratedModel, close_reserve, expected, load_state, make_features, round_blocks, to_day)
+                    CalibratedModel, close_reserve, expected, load_state, make_features, round_blocks, to_day, to_predict)
 from simulate_tournament import BYE, round_names, simulate
 
 # ------------------------- CONFIGURACIÓN -------------------------
@@ -150,7 +150,7 @@ def sequences_before(m, targets):
     W, L = m["winner_id"].to_numpy(), m["loser_id"].to_numpy()
     seq, _ = build_sequences(W, L, round_blocks(m))
     out = {}
-    rows = np.where(m["tourney_id"].isin(targets) & (m["is_qualifying"] == 0))[0]
+    rows = np.where(m["tourney_id"].isin(targets) & to_predict(m))[0]
     for i, t in zip(rows, m["tourney_id"].to_numpy()[rows]):
         for s, p in enumerate((W[i], L[i])):
             if (t, p) not in out:
@@ -166,7 +166,7 @@ def prepare(split, show=None, year=None):
     raw = close_reserve(raw, "tourney_date")
     yr = raw["tourney_date"].dt.year
     period = (yr > VAL_END_YEAR) if split == "test" else ((yr > TRAIN_END_YEAR) & (yr <= VAL_END_YEAR))
-    raw = raw[period & ~raw["round"].isin(["Q1", "Q2", "Q3", "BR"]) & (raw["tourney_level"] != "D")]
+    raw = raw[period & ~raw["round"].isin(["Q1", "Q2", "Q3", "BR"]) & (raw["tourney_level"] != "D") & (raw["level_source"] != "futures")]
     if show:
         raw = raw[raw["tourney_name"].str.contains(show, case=False, regex=False)]
         if year:
@@ -176,7 +176,7 @@ def prepare(split, show=None, year=None):
 
     m = pd.read_csv("atp_matches_serve.csv", low_memory=False, parse_dates=["tourney_date"])
     # estado al empezar el CUADRO FINAL: ya incluye las previas que haya jugado cada uno
-    long = long_profiles(m[m["is_qualifying"] == 0])
+    long = long_profiles(m[to_predict(m)])
     first_in_tourney = long.drop_duplicates(["tourney_id", "id"], keep="first").set_index(["tourney_id", "id"])
     by_player = {p: g for p, g in long.groupby("id")}
 

@@ -20,7 +20,7 @@ Qué hace:
 import numpy as np
 import pandas as pd
 
-from common import FIRST_YEAR, RESERVE_START, TRAIN_END_YEAR, VAL_END_YEAR, make_features
+from common import FIRST_YEAR, RESERVE_START, TRAIN_END_YEAR, VAL_END_YEAR, make_features, to_predict
 
 # ------------------------- CONFIGURACIÓN -------------------------
 INPUT = "atp_matches_serve.csv"
@@ -57,8 +57,8 @@ PLAYER_COLS = {
 
 
 def main_draw_only(m):
-    """Quita las previas: ya han alimentado el Elo y el historial, pero no se entrena ni se evalúa con ellas."""
-    return m[m["is_qualifying"] == 0]
+    """Quita las previas y los Futures: ya han alimentado el Elo y el historial, pero no se entrena ni se evalúa con ellos."""
+    return m[to_predict(m)]
 
 
 def assign_split(dates):
