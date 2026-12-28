@@ -12,8 +12,8 @@ sola sigue prediciendo mejor, lo que la red le añade no se distingue del azar y
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures (`neural.py`) |
 | Fase actual | **Fases 1 y 2: modelo y precios** (la fase 0 está terminada, con D-01 parcial) |
-| Siguiente tarea | **K-04**, buscar segmentos menos eficientes |
-| Trabajo pendiente | **≈ 4,75 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
+| Siguiente tarea | **K-05**, ¿es peor el precio de apertura que el de cierre? |
+| Trabajo pendiente | **≈ 4,25 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo la final de Roland Garros 2025: lee los últimos partidos de cada jugador y la señal avanza por las capas hasta la probabilidad final](docs/red_neuronal.gif)
@@ -135,6 +135,9 @@ En Challenger la red ha avanzado más. Frente a los precios de Kalshi cinco minu
 distancia ha bajado de 0,0085 a 0,0034 ± 0,0047, y la red pesa 0,35 ± 0,26 junto al precio.
 Pero al ajustar los pesos solo con los meses anteriores, la mejora (0,0006 ± 0,0009) tampoco está demostrada.
 
+Tampoco hay ningún tipo de partido donde la mejora esté demostrada (K-04). Lo más cercano son los partidos con algún jugador
+fuera del top 100 o que viene de la previa, justo donde más ayuda conocer los Futures.
+
 **2. Aún no se apuesta mejor que sin modelo.** En esos mismos partidos, apostar siempre al favorito de la casa
 pierde un 3,3 % ± 1,7, algo menos que la red (4,7 % ± 4,6). Apostar a todos los jugadores pierde un 6,5 % ± 2,2.
 
@@ -163,7 +166,7 @@ Cada fase termina en una puerta. **Si no se supera, no se pasa a la siguiente.**
 |---|---|---|---:|---|
 | **0. Base fiable** | Datos vivos, evaluación única, integración continua | Datos de la última semana y un comando que reproduce todas las métricas | 1,5 | En curso |
 | **1. Modelo** | Red neuronal y rondas previas; quedan mejoras | Distancia con la casa menor de 0,010 | 3,75 | **Superada** (0,006 en 2022–2023; 0,005 en 2024–2026) |
-| **2. Mercado** | Precios con hora y combinación en dos etapas | Cuota + modelo supera a la cuota sola, con IC 95 % que excluya el 0 | 4,25 | **No superada** en el circuito principal (K-03). Quedan K-04, K-05 y K-06 |
+| **2. Mercado** | Precios con hora y combinación en dos etapas | Cuota + modelo supera a la cuota sola, con IC 95 % que excluya el 0 | 4,25 | **No superada** en el circuito principal (K-03) ni por segmentos (K-04). Quedan K-05 y K-06 |
 | **3. Simulación** | Apuestas en papel, CLV y tamaño de apuesta | 1.000 apuestas simuladas con precios históricos de Kalshi anteriores al partido, restando comisión y diferencial: CLV medio positivo con IC 95 % que excluya el 0 y ROI no negativo | 1,5 | Pendiente |
 | **4. Confirmación y decisión** | Prueba en vivo (4–7 meses) e informe final con riesgos | La toma el responsable del proyecto. Ningún script apuesta dinero | | |
 
@@ -179,7 +182,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 4,75 horas.**
+iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 4,25 horas.**
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -212,7 +215,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 | K-01 | Descargar los precios históricos de Kalshi (ATP, Challenger y WTA) y seguir guardándolos a diario. Usar solo precios anteriores al inicio. Sacar también quién ganó las previas de Challenger, para completar D-01 | ≥ 95 % de partidos emparejados y precio previo en ≥ 90 % | 1,5 | **aceptada** (real: 0,9 h, 0,75 de descarga) |
 | K-02 | Quitar el margen con los métodos de potencia o Shin | Mejora el log-loss de la casa año a año | 0,25 | **aceptada** (real: 0,05 h): Shin |
 | K-03 | Combinar cuota y red en dos etapas, con regularización | Supera a la cuota sola con IC 95 % que excluya el 0 | 0,5 | **descartada** (real: 0,15 h), cerca del umbral |
-| K-04 | Hay segmentos menos eficientes, sobre todo en Challenger. Máximo cinco, escritos antes de mirar | Se mantiene al corregir por comparaciones múltiples | 0,5 | pendiente |
+| K-04 | Hay segmentos menos eficientes, sobre todo en Challenger. Máximo cinco, escritos antes de mirar | Se mantiene al corregir por comparaciones múltiples | 0,5 | **descartada** (real: 0,05 h). Dos se quedan cerca: jugadores fuera del top 100 y jugadores que vienen de la previa |
 | K-05 | El precio de apertura es peor que el de cierre y deja margen si se entra pronto | CLV simulado positivo con IC 95 % que excluya el 0 | 0,5 | pendiente |
 | K-06 | Entrenar la red con WTA y repetir K-03 | Mismo criterio que K-03 | 1 | pendiente |
 
@@ -308,6 +311,7 @@ Resultados en log-loss. "Mejora" es positiva si el cambio es mejor.
 | 28-12-2026 | K-03 | Hipótesis: la red sabe algo que la cuota no recoge. Cada año se predice con la red y los pesos ajustados solo con los años anteriores, y los pesos se frenan hacia «solo la cuota». La forma de combinar se elige con 2016–2021 y se prueba una vez. Umbral: mejora de log-loss frente a la cuota sola (también reajustada), con IC 95 % por torneos que excluya el 0. Los dos tramos ya se habían mirado por separado y con pesos fijos en D-03. Además, sin decidir con ello: lo mismo con precios de Kalshi | 2022 – jun. 2026, circuito principal | Mejora 0,0006 ± 0,0007 en 10.660 partidos, positiva los 5 años (en 2023, casi nada); pesos: cuota 0,75, red 0,26. En 2016–2021, donde se eligió, 0,0009 ± 0,0005 y positiva los 6 años | Descartado |
 | 28-12-2026 | K-03 | Sensibilidad, vista después de decidir. Sin freno: 0,0005 ± 0,0008. Con más freno: 0,00055 ± 0,00053 | 2022 – jun. 2026, circuito principal | Con otro freno habría pasado por muy poco | No cuenta: se elegiría después de mirar |
 | 28-12-2026 | K-03 | Lo mismo con el precio de Kalshi 5 minutos antes, ajustando cada mes con los anteriores | 2025 – jun. 2026 | ATP: 0,0008 ± 0,0007 (2.328 partidos). Challenger: 0,0006 ± 0,0009 (2.780) | Solo una pista: no se fijó antes como prueba |
+| 28-12-2026 | K-04 | Hipótesis: el precio es menos fiable donde hay menos atención o donde la red ve algo que casi nadie mira. Cinco segmentos, fijados antes de medir. Con la cuota de la casa: (1) ATP 250; (2) algún jugador fuera del top 100; (3) un jugador viene de la previa y el otro no. Con Kalshi, 5 minutos antes: (4) primera ronda de Challenger (R32); (5) poco negociado, menos de 12.000 contratos en ATP o 1.400 en Challenger. Misma combinación que K-03, con pesos propios de cada segmento ajustados solo con el pasado. Umbral: mejora sobre el precio solo con IC 99 % por torneos (95 % corregido por cinco pruebas) que excluya el 0 | 2022 – jun. 2026 (Kalshi, desde julio de 2025) | Mejora ± IC 99 %: (1) 0,0001 ± 0,0013, 4.024 partidos; (2) 0,0012 ± 0,0013, 3.891; (3) 0,0015 ± 0,0018, 2.575; (4) 0,0007 ± 0,0012, 1.422; (5) 0,0004 ± 0,0007, 2.202 | Descartados los cinco. (2) y (3) solo pasarían sin corregir por hacer cinco pruebas: son una pista para datos nuevos |
 
 ---
 
