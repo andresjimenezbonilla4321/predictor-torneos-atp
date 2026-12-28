@@ -15,7 +15,9 @@ from common import total_games
 INPUT = "atp_matches.csv"
 OUTPUT = "atp_matches_clean.csv"
 
-DROP_QUALIFYING = True    # True = quitar rondas Q1/Q2/Q3 (fase previa)
+# False = las previas (Q1/Q2/Q3) se conservan con is_qualifying=1: alimentan el Elo y el historial, pero
+# build_model_dataset.py no entrena ni evalúa con ellas. Año a año (2010-2023) mejora el log-loss en 0.0039.
+DROP_QUALIFYING = False
 DROP_DAVIS_CUP = True     # True = quitar la Copa Davis (nivel D)
 CHALLENGER_MIN_YEAR = 2000  # p. ej. 2010 = quitar Challengers anteriores a ese año
 # -----------------------------------------------------------------
@@ -67,6 +69,8 @@ def main():
     if DROP_QUALIFYING:
         log(f"[6] Rondas de clasificación eliminadas: {m['is_qualifying'].sum()}")
         m = m[m["is_qualifying"] == 0]
+    else:
+        log(f"[6] Rondas de clasificación: {m['is_qualifying'].sum()} -> se mantienen con is_qualifying=1 (solo historial)")
     if DROP_DAVIS_CUP:
         log(f"[7] Copa Davis eliminada: {m['is_davis_cup'].sum()}")
         m = m[m["is_davis_cup"] == 0]

@@ -12,14 +12,15 @@ Qué hace:
   2. target = 1 si gana A, 0 si gana B.
   3. Las características se expresan como DIFERENCIAS (A - B), con common.make_features
      (la misma función que usa predict.py para partidos futuros).
-  4. Marca cada partido como train / val / test según su fecha (nunca al azar).
-  5. Las retiradas se quitan solo de train. En val/test se mantienen (con is_retirement=1),
+  4. Marca cada partido como train / val / test / reserva según su fecha (nunca al azar).
+  5. Las rondas previas no son filas del dataset: solo cuentan en el historial de cada jugador.
+  6. Las retiradas se quitan solo de train. En val/test se mantienen (con is_retirement=1),
      porque antes de un partido no se sabe si habrá retirada: así la evaluación es realista.
 """
 import numpy as np
 import pandas as pd
 
-from common import FIRST_YEAR, TRAIN_END_YEAR, VAL_END_YEAR, make_features
+from common import FIRST_YEAR, RESERVE_START, TRAIN_END_YEAR, VAL_END_YEAR, make_features
 
 # ------------------------- CONFIGURACIÓN -------------------------
 INPUT = "atp_matches_serve.csv"
@@ -55,9 +56,22 @@ PLAYER_COLS = {
 }
 
 
+def main_draw_only(m):
+    """Quita las previas: ya han alimentado el Elo y el historial, pero no se entrena ni se evalúa con ellas."""
+    return m[m["is_qualifying"] == 0]
+
+
+def assign_split(dates):
+    """train / val / test / reserva según la fecha del partido."""
+    year = dates.dt.year
+    return np.select([dates >= pd.Timestamp(RESERVE_START), year <= TRAIN_END_YEAR, year <= VAL_END_YEAR],
+                     ["reserva", "train", "val"], default="test")
+
+
 def main():
     m = pd.read_csv(INPUT, low_memory=False, parse_dates=["tourney_date"])
     m = m[m["tourney_date"].dt.year >= FIRST_YEAR]
+    m = main_draw_only(m)
     if DROP_RETIREMENTS_TRAIN:
         m = m[~((m["is_retirement"] == 1) & (m["tourney_date"].dt.year <= TRAIN_END_YEAR))]
     m = m.reset_index(drop=True)
@@ -97,8 +111,7 @@ def main():
     })
 
     # ---------- 4) División temporal ----------
-    year = out["match_date"].dt.year
-    out["split"] = np.select([year <= TRAIN_END_YEAR, year <= VAL_END_YEAR], ["train", "val"], default="test")
+    out["split"] = assign_split(out["match_date"])
 
     out.to_csv(OUTPUT, index=False)
 

@@ -11,9 +11,13 @@ atp_players.csv
 atp_rankings.csv
 model_dataset.csv
 predictions_best.csv
+predictions_neural.csv
 backtest_tournaments.csv
 backtest_tournaments_val.csv
 odds_matches.csv
+
+# Copias locales de fuentes externas (no se pueden redistribuir)
+data/
 
 # Cuotas descargadas
 odds/

@@ -14,8 +14,9 @@ Qué mide:
      las cuotas son de cierre y no hay garantía de que se pudiera apostar a ese precio.
 
 Modelos usados (sin fuga de datos):
-  - test (2024+): models/model_trainval.joblib (entrenado y calibrado con 2005-2023)
-  - val (2022-2023, solo para elegir el peso de la mezcla): models/model_train.joblib (2005-2021)
+  - test (2024+): entrenados con 2005-2023
+  - val (2022-2023, solo para elegir el peso de la mezcla): entrenados con 2005-2021
+  La red neuronal se lee de predictions_neural.csv y la logística de models/.
 
 Salidas: odds_report.txt, odds_matches.csv
 Ejecutar: python compare_odds.py
@@ -81,7 +82,10 @@ def load_odds():
 
 
 def model_predictions(split):
-    """Predicciones del modelo (sin fuga) para los partidos de val o test de model_dataset.csv."""
+    """
+    Predicciones sin fuga para los partidos de val o test de model_dataset.csv: p_logistic (regresión logística)
+    y p_model (red neuronal; la logística si no se ha ejecutado train_neural.py).
+    """
     d = pd.read_csv("model_dataset.csv", parse_dates=["match_date"])
     d = d[d["split"] == split].copy()
     name = "model_trainval.joblib" if split == "test" else "model_train.joblib"
@@ -91,7 +95,15 @@ def model_predictions(split):
         # el modelo de solo train no está calibrado: se usa la misma calibración que el final
         a = joblib.load(MODELS_DIR / "model_trainval.joblib")["model"].a
         model = CalibratedModel(model, a)
-    d["p_model"] = model.predict(d[bundle["features"]])
+    d["p_logistic"] = d["p_model"] = model.predict(d[bundle["features"]])
+    if Path("predictions_neural.csv").exists():
+        key = ["tourney_id", "round", "player_A_id", "player_B_id"]
+        nn = pd.read_csv("predictions_neural.csv", usecols=key + ["split", "prob_A"])
+        nn = nn[nn["split"] == split].drop(columns="split").drop_duplicates(key)
+        d = d.merge(nn, on=key, how="left", validate="m:1")
+        if d["prob_A"].isna().any():
+            raise SystemExit("predictions_neural.csv no corresponde a model_dataset.csv: ejecuta python train_neural.py")
+        d["p_model"] = d.pop("prob_A")
     return d
 
 
@@ -146,7 +158,8 @@ def main():
 
     y = test["target"].to_numpy()
     rows = [("Casa de apuestas", test["p_book"].to_numpy()),
-            ("Modelo", test["p_model"].to_numpy()),
+            ("Modelo (red neuronal)", test["p_model"].to_numpy()),
+            ("Regresión logística", test["p_logistic"].to_numpy()),
             ("Elo (fórmula)", test["elo_prob_A"].to_numpy())]
 
     # ---------- mezcla modelo + casa: peso elegido en VALIDACIÓN ----------
@@ -157,7 +170,7 @@ def main():
     rows.append((f"Mezcla (peso modelo {w_best:.2f})",
                  blend(test["p_model"].to_numpy(), test["p_book"].to_numpy(), w_best)))
 
-    say("1) MISMOS PARTIDOS, TRES PREDICTORES")
+    say("1) MISMOS PARTIDOS, MISMOS DATOS")
     say(f"   {'':30s} {'acierto':>8s} {'log-loss':>9s} {'Brier':>7s}")
     for name, p in rows:
         say(f"   {name:30s} {accuracy(y, p) * 100:7.2f}% {logloss(y, p):9.4f} {brier(y, p):7.4f}")

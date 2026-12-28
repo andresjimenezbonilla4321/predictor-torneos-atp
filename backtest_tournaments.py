@@ -30,7 +30,7 @@ import pandas as pd
 
 from build_model_dataset import PLAYER_COLS
 from common import (LAYOFF_CAP, MODELS_DIR, REST_CAP, START_RATING, TRAIN_END_YEAR, VAL_END_YEAR,
-                    CalibratedModel, expected, load_state, make_features)
+                    CalibratedModel, expected, load_state, make_features, to_day)
 from simulate_tournament import BYE, round_names, simulate
 
 # ------------------------- CONFIGURACIÓN -------------------------
@@ -128,6 +128,37 @@ def load_model(split):
     return model, 1.0, bundle["features"], bundle["name"]
 
 
+def load_neural(split):
+    """Red neuronal entrenada solo con años anteriores al periodo, o None si no se ha entrenado."""
+    name = "neural_trainval" if split == "test" else "neural_train"
+    if not (MODELS_DIR / f"{name}.pt").exists():
+        return None
+    from neural import NeuralModel
+    return NeuralModel.load(name)
+
+
+def match_calibration(split, use_neural=True):
+    """Calibración por partido del modelo que se va a usar."""
+    neural = load_neural(split) if use_neural else None
+    return neural.a if neural is not None else load_model(split)[1]
+
+
+def sequences_before(m, targets):
+    """{(torneo, jugador): sus últimos partidos antes de empezar el cuadro final}, para la red neuronal."""
+    from neural import build_sequences, match_tokens
+    tok, tday, tsurf = match_tokens(m)
+    W, L = m["winner_id"].to_numpy(), m["loser_id"].to_numpy()
+    seq, _ = build_sequences(W, L)
+    out = {}
+    rows = np.where(m["tourney_id"].isin(targets) & (m["is_qualifying"] == 0))[0]
+    for i, t in zip(rows, m["tourney_id"].to_numpy()[rows]):
+        for s, p in enumerate((W[i], L[i])):
+            if (t, p) not in out:
+                ix = seq[i, s][seq[i, s] < len(tok) - 1]
+                out[(t, p)] = (tok[ix], tday[ix], tsurf[ix])
+    return out
+
+
 def prepare(split, show=None, year=None):
     """Torneos del periodo, estado previo de cada jugador y cara a cara antes de cada torneo."""
     raw = pd.read_csv("atp_matches.csv", low_memory=False)
@@ -143,7 +174,8 @@ def prepare(split, show=None, year=None):
             raise SystemExit(f"No hay ningún torneo de {split} que contenga '{show}'.")
 
     m = pd.read_csv("atp_matches_serve.csv", low_memory=False, parse_dates=["tourney_date"])
-    long = long_profiles(m)
+    # estado al empezar el CUADRO FINAL: ya incluye las previas que haya jugado cada uno
+    long = long_profiles(m[m["is_qualifying"] == 0])
     first_in_tourney = long.drop_duplicates(["tourney_id", "id"], keep="first").set_index(["tourney_id", "id"])
     by_player = {p: g for p, g in long.groupby("id")}
 
@@ -151,23 +183,29 @@ def prepare(split, show=None, year=None):
     players_of = {t: set(g["winner_id"]) | set(g["loser_id"]) for t, g in raw.groupby("tourney_id")}
     h2h, snap = {}, {}
     tids, W, L = m["tourney_id"].to_numpy(), m["winner_id"].to_numpy(), m["loser_id"].to_numpy()
+    is_q = (m["is_qualifying"] == 1).to_numpy()
     for i in range(len(m)):
         t = tids[i]
-        if t in targets and t not in snap:
+        if t in targets and t not in snap and not is_q[i]:
             ps = players_of[t]
             snap[t] = {(a, b): h2h[(a, b)] for a in ps for b in ps if (a, b) in h2h}
         h2h[(W[i], L[i])] = h2h.get((W[i], L[i]), 0) + 1
-    return raw, first_in_tourney, by_player, snap
+    return raw, first_in_tourney, by_player, snap, m
 
 
-def run_backtest(split, a_values, sims=SIMS, show=None, year=None):
+def run_backtest(split, a_values, sims=SIMS, show=None, year=None, use_neural=True):
     """
     Simula todos los torneos del periodo con cada valor de calibración a (p' = σ(a·logit p), aplicado
     a las probabilidades SIN calibrar del modelo). Devuelve ({a: (resultados, celdas)}, descartados, info).
     """
     base, a_match, features, model_name = load_model(split)
     prior = load_state("serve")["prior"]
-    raw, first_in_tourney, by_player, snap = prepare(split, show, year)
+    raw, first_in_tourney, by_player, snap, m = prepare(split, show, year)
+    neural = load_neural(split) if use_neural else None
+    if neural is not None:
+        from neural import static_features
+        a_match, model_name = neural.a, neural.name
+        past = sequences_before(m, set(raw["tourney_id"]))
 
     out = {a: ([], []) for a in a_values}
     skipped = []
@@ -218,7 +256,14 @@ def run_backtest(split, a_values, sims=SIMS, show=None, year=None):
         B["h2h"] = np.array([hs.get((b, a), 0) for a, b in pairs], dtype=float)
         is_main = 0 if info["tourney_level"] == "C" else 1
         X = pd.DataFrame(make_features(A, B, np.full(len(pairs), best_of), np.full(len(pairs), is_main)))[features]
-        p_raw = base.predict(X)
+        if neural is None:
+            p_raw = base.predict(X)
+        else:
+            # quien solo jugó walkovers no tiene secuencia propia en este torneo: se usa solo su estado
+            p_raw = neural.pairs_proba(
+                static_features({k: [profiles[p][k] for p in players] for k in PROFILE_KEYS if k != "hand"}),
+                [past.get((tid, p)) for p in players], [pos[a] for a, _ in pairs], [pos[b] for _, b in pairs],
+                X.to_numpy(), surface, is_main, best_of, int(to_day([date.to_datetime64()])[0]), calibrated=False)
         p_elo = expected(A["elo"], B["elo"])
 
         n = len(players)
@@ -310,7 +355,7 @@ def tune(a_grid, sims):
     say(f"Calibración para torneos elegida con los torneos de VALIDACIÓN ({TRAIN_END_YEAR + 1}-{VAL_END_YEAR})")
     say(f"Modelo entrenado solo con 2005-{TRAIN_END_YEAR}, sin calibrar | {n_t} torneos | {sims:,} simulaciones")
     say(f"Calibración por partido que usa el modelo final (ajustada partido a partido en validación): "
-        f"a = {load_model('test')[1]:.3f}\n")
+        f"a = {match_calibration('test'):.3f}\n")
     say(f"  {'a':>6s} {'log-loss campeón':>17s} {'Brier campeón':>14s} {'Brier final':>12s} {'Brier semis':>12s}"
         f"   favoritos con >= 35 %: casos / predicho / real")
     rows = {}
@@ -337,16 +382,18 @@ def main():
     ap.add_argument("--show", help="mostrar el detalle de un torneo (texto del nombre, p. ej. 'Roland Garros')")
     ap.add_argument("--year", type=int, help="año del torneo de --show")
     ap.add_argument("--sims", type=int, default=SIMS)
+    ap.add_argument("--logistic", action="store_true", help="usar la regresión logística en vez de la red neuronal")
     args = ap.parse_args()
 
     if args.tune_a:
         tune([round(float(a), 3) for a in np.arange(0.60, 1.0001, 0.05)], args.sims)
         return
 
-    _, a_match, _, _ = load_model(args.split)
+    a_match = match_calibration(args.split, not args.logistic)
     a_main = args.a if args.a is not None else a_match
     a_values = [a_main] + ([args.compare_a] if args.compare_a is not None else [])
-    out, skipped, info = run_backtest(args.split, a_values, args.sims, args.show, args.year)
+    out, skipped, info = run_backtest(args.split, a_values, args.sims, args.show, args.year,
+                                      use_neural=not args.logistic)
     if args.show:
         return
 
@@ -368,7 +415,7 @@ def main():
     trained = f"2005-{VAL_END_YEAR}" if args.split == "test" else f"2005-{TRAIN_END_YEAR}"
     header = (f"Torneos simulados: {{n}} ({period}) | descartados: {len(skipped)} | "
               f"{args.sims:,} simulaciones por torneo\n"
-              f"Modelo: entrenado solo con {trained} (no ha visto ningún torneo de este informe) | "
+              f"Modelo: {info['model_name']}, entrenado solo con {trained} (no ha visto ningún torneo de este informe) | "
               f"calibración a = {a_main:.3f}\n")
     suffix = "" if args.split == "test" else "_val"
     report(pd.DataFrame(out[a_main][0]), out[a_main][1], skipped, header, suffix)

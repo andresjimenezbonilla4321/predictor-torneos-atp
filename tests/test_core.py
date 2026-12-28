@@ -11,6 +11,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from build_model_dataset import assign_split, main_draw_only  # noqa: E402
 from common import (FEATURES, START_RATING, CalibratedModel, SymmetricModel, accuracy, calibration_table,  # noqa: E402
                     expected, history_state, inactivity_shrink, logloss, make_features, serve_state,
                     total_games)
@@ -234,3 +235,111 @@ def test_blend_extremes():
     assert blend(pm, pb, 1.0)[0] == pytest.approx(0.7)
     assert blend(pm, pb, 0.0)[0] == pytest.approx(0.6)
     assert 0.6 < blend(pm, pb, 0.5)[0] < 0.7
+
+
+# ---------------- división de los datos ----------------
+def test_assign_split_protects_reserve():
+    dates = pd.Series(pd.to_datetime(["2021-12-31", "2022-01-03", "2023-12-31", "2024-01-01", "2026-06-07",
+                                      "2026-06-08", "2027-01-04"]))
+    assert list(assign_split(dates)) == ["train", "val", "val", "test", "test", "reserva", "reserva"]
+
+
+def test_qualifying_is_history_only():
+    m = pd.DataFrame({"round": ["Q1", "Q3", "R32", "F"], "is_qualifying": [1, 1, 0, 0]})
+    assert list(main_draw_only(m)["round"]) == ["R32", "F"]
+
+
+# ---------------- red neuronal ----------------
+torch = pytest.importorskip("torch")
+
+
+def _toy_matches(n=60, players=8, seed=0):
+    """Partidos inventados con las columnas de atp_matches_serve.csv que usa la red."""
+    rng = np.random.default_rng(seed)
+    pairs = np.array([rng.choice(players, 2, replace=False) for _ in range(n)])
+    m = pd.DataFrame({
+        "winner_id": pairs[:, 0], "loser_id": pairs[:, 1], "tourney_date": pd.date_range("2020-01-06", periods=n, freq="W"),
+        "surface": rng.choice(["Hard", "Clay", "Grass"], n), "level_source": "main", "best_of": rng.choice([3, 5], n),
+        "is_retirement": 0, "is_qualifying": 0, "has_stats": 1, "score": rng.choice(["6-4 6-3", "7-6(5) 3-6 6-2"], n)})
+    for o in ("winner", "loser"):
+        m[f"{o}_name"], m[f"{o}_hand"] = m[f"{o}_id"].astype(str), "R"
+        for c, (lo, hi) in {"rank": (1, 300), "rank_points": (50, 9000), "age": (18, 36), "ht": (170, 200)}.items():
+            m[f"{o}_{c}"] = rng.uniform(lo, hi, n)
+    ranges = {"elo": (1500, 2100), "elo_surf": (1500, 2000), "trend": (-50, 50), "n": (0, 300), "form": (.2, .8),
+              "rest": (1, 30), "layoff": (1, 90), "games14": (0, 60), "h2h": (0, 5), "spw": (.5, .7), "rpw": (.3, .45),
+              "ace": (.02, .15), "df": (.02, .06), "fin": (.5, .7)}
+    for s in "wl":
+        for c, (lo, hi) in ranges.items():
+            m[f"{c}_{s}"] = rng.uniform(lo, hi, n)
+        m[f"{s}_svpt"] = 80
+        for c, v in {"1stWon": 35, "2ndWon": 15, "ace": 6, "df": 3}.items():
+            m[f"{s}_{c}"] = rng.integers(v - 3, v + 4, n)
+    return m
+
+
+def _untrained_model(seeds=2):
+    """Red con pesos al azar (sin las capas a cero del inicio), suficiente para comprobar sus propiedades."""
+    from neural import DEVICE, NeuralModel, SeqNet
+    nets = []
+    for s in range(seeds):
+        torch.manual_seed(s)
+        net = SeqNet().to(DEVICE)
+        for w in (net.linear.weight, net.duel[-1].weight):
+            torch.nn.init.normal_(w, std=0.3)
+        nets.append(net.eval())
+    return NeuralModel(nets, np.ones(len(FEATURES)), a=0.9)
+
+
+def test_sequences_only_use_the_past():
+    from neural import build_sequences
+    W, L = np.array([1, 2, 1, 3]), np.array([2, 3, 3, 1])
+    seq, last = build_sequences(W, L, length=2)
+    assert (seq[0] == 8).all()                       # primer partido: nadie tiene historial
+    assert list(seq[2, 0]) == [0, 8]                 # el jugador 1 solo había jugado el partido 0 (ganó)
+    assert list(seq[3, 1]) == [4, 0]                 # del más reciente al más antiguo
+    assert list(last[3]) == [6, 5]
+
+
+def test_neural_inputs_ignore_future_results():
+    """Cambiar lo que pasa a partir del partido k no puede alterar las entradas de los partidos hasta k."""
+    from neural import prepare
+    m, k = _toy_matches(), 40
+    other = m.copy()
+    late = other.index >= k
+    other.loc[late, "score"] = "6-0 6-0"
+    other.loc[late, ["w_1stWon", "l_1stWon", "w_ace"]] = 1
+    a, b = prepare(m)[0], prepare(other)[0]
+    for i in range(k + 1):
+        for s in (0, 1):
+            np.testing.assert_array_equal(a["tok"][a["seq"][i, s]], b["tok"][b["seq"][i, s]])
+
+
+def test_neural_is_antisymmetric_and_matches_history():
+    """Predecir una pareja suelta da lo mismo que predecirla como partido histórico, y P(A) = 1 - P(B)."""
+    from neural import SEQ_LEN, prepare
+    m = _toy_matches()
+    data, k, _ = prepare(m)
+    model, pad = _untrained_model(), len(data["tok"]) - 1
+    hist = model.winner_proba(data, np.arange(len(k)))
+    assert hist.std() > 0.01
+    for i in (0, 25, 59):
+        past = []
+        for s in (0, 1):
+            ix = data["seq"][i, s][data["seq"][i, s] != pad]
+            assert len(ix) <= SEQ_LEN
+            past.append((data["tok"][ix], data["tday"][ix], data["tsurf"][ix]))
+        static, r = np.stack([data["w"][i], data["l"][i]]), m.iloc[i]
+        d = data["diffs"][i]
+        p = model.pairs_proba(static, past, [0, 1], [1, 0], np.stack([d, -d]), r["surface"], 1, r["best_of"], data["day"][i])
+        assert p[0] == pytest.approx(hist[i], abs=1e-5)
+        assert p[0] + p[1] == pytest.approx(1.0, abs=1e-6)
+
+
+def test_neural_save_and_load(tmp_path, monkeypatch):
+    import neural
+    monkeypatch.setattr(neural, "MODELS_DIR", tmp_path)
+    data, k, _ = neural.prepare(_toy_matches())
+    model = _untrained_model()
+    model.save("x")
+    again = neural.NeuralModel.load("x")
+    np.testing.assert_allclose(again.winner_proba(data, np.arange(len(k))), model.winner_proba(data, np.arange(len(k))))

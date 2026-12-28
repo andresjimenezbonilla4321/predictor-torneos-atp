@@ -1,0 +1,277 @@
+"""
+Red neuronal que lee los últimos partidos de cada jugador.
+
+Para cada jugador combina dos cosas:
+  - su estado actual (Elo, ranking, saque, resto, descanso...), igual que la regresión logística;
+  - una secuencia con sus últimos SEQ_LEN partidos (rival, resultado, margen, superficie, saque y resto,
+    días transcurridos), que resume una GRU con atención según el contexto del partido a predecir.
+
+Propiedades:
+  - Antisimétrica: P(A gana) = 1 - P(B gana) por construcción.
+  - El mismo código calcula las entradas al entrenar y al predecir partidos futuros.
+  - Sin altura, mano ni tipo de entrada como dato de cada jugador: esos huecos se rellenaron años después
+    en la fuente y delatan quién acabó teniendo éxito (fuga de datos). Solo entran como diferencias A - B,
+    que valen 0 cuando falta el dato de uno de los dos.
+
+La entrena train_neural.py; la usan predict.py, backtest_tournaments.py y compare_odds.py.
+"""
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from common import FEATURES, FIRST_YEAR, MODELS_DIR, UNRANKED_VALUE, CalibratedModel, games_split, make_features, to_day
+
+# ------------------------- CONFIGURACIÓN -------------------------
+SEQ_LEN = 24          # partidos anteriores que se leen de cada jugador
+SEEDS = 5             # redes que se promedian
+TAU = 8               # años: los partidos recientes pesan más al entrenar
+EPOCHS, BATCH, LR, WEIGHT_DECAY = 6, 1024, 2e-3, 0.05    # elegidos con 2019-2021 (entrenando hasta 2018)
+SURF_CODE = {"Hard": 0, "Clay": 1, "Grass": 2, "Carpet": 3}
+NO_SURF, PAD_SURF = -1, -9
+N_TOKEN, N_STATIC, N_CTX = 19, 16, 5
+# -----------------------------------------------------------------
+
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+
+
+def _z(x, mean, scale):
+    """Escala fija; lo que falta queda en 0 (valor medio)."""
+    return np.nan_to_num((np.asarray(x, dtype=float) - mean) / scale)
+
+
+def _rate(num, den):
+    num, den = np.asarray(num, dtype=float), np.asarray(den, dtype=float)
+    return np.divide(num, den, out=np.full(len(den), np.nan), where=den > 0)
+
+
+def surface_code(surface):
+    return np.array([SURF_CODE.get(s, NO_SURF) for s in np.atleast_1d(surface)])
+
+
+# ------------------------------- entradas -------------------------------
+def match_tokens(m):
+    """
+    Un vector por (partido, jugador) con lo que hizo en ese partido. La fila 2i es el ganador del partido i,
+    la 2i+1 el perdedor y la última es relleno. Devuelve (tokens, días, superficies).
+    """
+    n = len(m)
+    c = lambda name: m[name].to_numpy(dtype=float)
+    games = np.array([games_split(s) for s in m["score"]], dtype=float).reshape(n, 2)
+    total = np.maximum(games.sum(axis=1), 1)
+    margin = (games[:, 0] - games[:, 1]) / total
+    surf = surface_code(m["surface"])
+    common_cols = [(surf == k).astype(float) for k in range(3)] + [
+        (m["level_source"] == "main").to_numpy(float), (m["best_of"] == 5).to_numpy(float),
+        c("is_retirement"), c("is_qualifying")]
+    won = {s: _rate(c(f"{s}_1stWon") + c(f"{s}_2ndWon"), c(f"{s}_svpt")) for s in "wl"}
+
+    def side(me, rival, result):
+        return np.column_stack([
+            _z(c(f"elo_{me}"), 1650, 200), _z(c(f"elo_{rival}"), 1650, 200),
+            _z(c(f"elo_surf_{me}"), 1600, 180), _z(c(f"elo_surf_{rival}"), 1600, 180),
+            np.full(n, result), result * margin, _z(total, 22, 8), *common_cols,
+            _z(won[me], .62, .08), _z(1 - won[rival], .38, .08),
+            _z(_rate(c(f"{me}_ace"), c(f"{me}_svpt")), .07, .05),
+            _z(_rate(c(f"{me}_df"), c(f"{me}_svpt")), .035, .025), c("has_stats")])
+
+    tok = np.zeros((2 * n + 1, N_TOKEN), dtype=np.float32)
+    tok[0:2 * n:2], tok[1:2 * n:2] = side("w", "l", 1.0), side("l", "w", -1.0)
+    day = to_day(m["tourney_date"].to_numpy())
+    return tok, np.append(np.repeat(day, 2), 0), np.append(np.repeat(surf, 2), PAD_SURF)
+
+
+def build_sequences(W, L, length=SEQ_LEN):
+    """
+    Para cada partido y jugador, índices (en match_tokens) de sus partidos ANTERIORES, del más reciente al más
+    antiguo, rellenos con 2n. Devuelve también el historial final de cada jugador, para predecir el futuro.
+    """
+    n = len(W)
+    seq = np.full((n, 2, length), 2 * n, dtype=np.int64)
+    hist = {}
+    for i in range(n):
+        for s, p in enumerate((W[i], L[i])):           # primero se lee lo que se sabía antes...
+            past = hist.get(p)
+            if past:
+                last = past[-length:][::-1]
+                seq[i, s, :len(last)] = last
+        for s, p in enumerate((W[i], L[i])):           # ...y después se añade este partido
+            hist.setdefault(p, []).append(2 * i + s)
+    return seq, {p: h[-length:][::-1] for p, h in hist.items()}
+
+
+def static_features(p):
+    """Estado de cada jugador antes del partido. p: dict de arrays con las claves de common.make_features."""
+    f = lambda k: np.asarray(p[k], dtype=float)
+    elo = f("elo")
+    return np.column_stack([
+        _z(elo, 1650, 200), _z(np.where(np.isnan(f("elo_surf")), elo, f("elo_surf")), 1600, 180),
+        _z(f("trend"), 0, 80), _z(np.log(np.nan_to_num(f("rank"), nan=UNRANKED_VALUE)), 5, 1.5),
+        _z(np.log1p(np.nan_to_num(f("points"))), 5.5, 1.5), _z(f("age"), 26, 4.5), _z(np.log1p(f("n")), 4, 1.3),
+        _z(f("form"), .5, .15), _z(f("rest"), 15, 10), _z(np.log1p(f("layoff")), 2.5, 1), _z(f("g14"), 0, 40),
+        _z(f("spw"), .62, .04), _z(f("rpw"), .38, .03), _z(f("ace"), .07, .04), _z(f("df"), .035, .012),
+        _z(f("fin"), .6, .05)]).astype(np.float32)
+
+
+def context_features(surface, is_main, best_of):
+    code = surface_code(surface)
+    return np.column_stack([*[(code == k).astype(float) for k in range(3)], np.asarray(is_main, dtype=float),
+                            (np.asarray(best_of) == 5).astype(float)]).astype(np.float32)
+
+
+def prepare(m):
+    """Todo lo que necesita la red a partir de atp_matches_serve.csv. Las filas son (ganador, perdedor)."""
+    from build_model_dataset import PLAYER_COLS
+    tok, tday, tsurf = match_tokens(m)
+    seq, last = build_sequences(m["winner_id"].to_numpy(), m["loser_id"].to_numpy())
+    keep = ((m["tourney_date"].dt.year >= FIRST_YEAR) & (m["is_qualifying"] == 0)).to_numpy()
+    k = m[keep]
+    w, l = ({name: k[cols[s]].to_numpy() for name, cols in PLAYER_COLS.items()} for s in (0, 1))
+    main = (k["level_source"] == "main").to_numpy(float)
+    diffs = np.column_stack(list(make_features(w, l, k["best_of"].to_numpy(), main).values())).astype(np.float32)
+    data = {"tok": tok, "tday": tday, "tsurf": tsurf, "seq": seq[keep], "w": static_features(w), "l": static_features(l),
+            "ctx": context_features(k["surface"].to_numpy(), main, k["best_of"].to_numpy()), "diffs": diffs,
+            "day": to_day(k["tourney_date"].to_numpy()), "surf": surface_code(k["surface"].to_numpy())}
+    history = {p: (tok[ix], tday[ix], tsurf[ix]) for p, ix in last.items()}
+    return data, k, history
+
+
+# ------------------------------- red -------------------------------
+class SeqNet(nn.Module):
+    def __init__(self, h_seq=48, h=64):
+        super().__init__()
+        self.inp = nn.Linear(N_TOKEN + 3, h_seq)
+        self.gru = nn.GRU(h_seq, h_seq, batch_first=True)
+        self.query = nn.Linear(N_CTX, h_seq)
+        self.drop = nn.Dropout(0.2)
+        self.unit = nn.Sequential(nn.Linear(N_STATIC + N_CTX + 2 * h_seq, h), nn.GELU(), nn.Dropout(0.3),
+                                  nn.Linear(h, h), nn.GELU())
+        self.duel = nn.Sequential(nn.Linear(2 * h + N_CTX, h), nn.GELU(), nn.Dropout(0.3), nn.Linear(h, 1))
+        self.linear = nn.Linear(len(FEATURES), 1, bias=False)     # equivale a la regresión logística
+        nn.init.zeros_(self.linear.weight)
+        nn.init.zeros_(self.duel[-1].weight)                       # al empezar, la red no corrige nada
+
+    def player(self, static, tok, tday, tsurf, day, surf, ctx):
+        """Vector que resume a un jugador para un contexto (superficie, circuito, sets)."""
+        pad = tsurf == PAD_SURF
+        ago = (day[:, None] - tday).clamp(0, 730).float()
+        x = torch.cat([tok, (ago / 60).clamp(max=6)[..., None], torch.exp(-ago / 30)[..., None],
+                       (tsurf == surf[:, None]).float()[..., None]], -1) * (~pad)[..., None]
+        x = self.drop(F.gelu(self.inp(x)))
+        out = torch.flip(self.gru(torch.flip(x, [1]))[0], [1])     # lee del más antiguo al más reciente
+        att = (out * self.query(ctx)[:, None]).sum(-1) / out.shape[-1] ** 0.5
+        att = torch.softmax(att.masked_fill(pad, -1e4), 1) * (~pad)
+        summary = torch.cat([(att[..., None] * out).sum(1), out[:, 0] * (~pad[:, :1])], -1)
+        return self.unit(torch.cat([static, ctx, summary], 1))
+
+    def versus(self, ua, ub, ctx, diffs):
+        """Logit de que gane A. Cambia de signo si se intercambian A y B."""
+        return (self.linear(diffs) + self.duel(torch.cat([ua, ub, ctx], 1))
+                - self.duel(torch.cat([ub, ua, ctx], 1))).squeeze(1)
+
+
+class NeuralModel:
+    """Media (en escala logit) de varias SeqNet, con calibración p' = sigmoide(a · logit)."""
+
+    def __init__(self, nets, scale, a=1.0, trained_until=""):
+        self.nets, self.scale, self.a, self.trained_until = nets, np.asarray(scale, dtype=np.float32), float(a), trained_until
+        self.name = f"Red neuronal con secuencias ({len(nets)} semillas, a={self.a:.3f})"
+
+    # ---------- entrenamiento ----------
+    @classmethod
+    def fit(cls, data, rows, years, seeds=SEEDS, epochs=EPOCHS, trained_until=""):
+        """rows: índices de los partidos de entrenamiento | years: fecha de cada partido en años (peso por recencia)."""
+        scale = data["diffs"][rows].std(axis=0) + 1e-9
+        t = _to_device(data, scale)
+        w = np.exp((years - years[rows].max()) / TAU)
+        w = torch.as_tensor((w / w[rows].mean()).astype(np.float32), device=DEVICE)
+        tr = torch.as_tensor(rows, device=DEVICE)
+        steps = max(len(rows) // BATCH, 1)
+        nets = []
+        for seed in range(seeds):
+            torch.manual_seed(seed)
+            net = SeqNet().to(DEVICE)
+            opt = torch.optim.AdamW(net.parameters(), lr=LR, weight_decay=WEIGHT_DECAY)
+            sched = torch.optim.lr_scheduler.OneCycleLR(opt, LR, total_steps=epochs * steps + 1, pct_start=0.2)
+            for _ in range(epochs):
+                order = tr[torch.randperm(len(tr), device=DEVICE)]
+                for k in range(steps):
+                    i = order[k * BATCH:(k + 1) * BATCH]
+                    loss = (w[i] * F.softplus(-_forward(net, t, i))).mean()      # la fila es (ganador, perdedor)
+                    opt.zero_grad()
+                    loss.backward()
+                    nn.utils.clip_grad_norm_(net.parameters(), 1.0)
+                    opt.step()
+                    sched.step()
+            nets.append(net.eval())
+        return cls(nets, scale, trained_until=trained_until)
+
+    # ---------- predicción ----------
+    @torch.no_grad()
+    def winner_proba(self, data, rows, calibrated=True):
+        """Probabilidad que se daba al ganador real de cada partido histórico."""
+        t = _to_device(data, self.scale)
+        idx = torch.as_tensor(rows, device=DEVICE)
+        z = torch.stack([torch.cat([_forward(n, t, i) for i in idx.split(8192)]) for n in self.nets]).mean(0)
+        return self._proba(z, calibrated)
+
+    @torch.no_grad()
+    def pairs_proba(self, static, history, ia, ib, diffs, surface, is_main, best_of, day, calibrated=True):
+        """
+        Probabilidad de que ia[k] gane a ib[k] en un mismo torneo. static: (jugadores, N_STATIC);
+        history: lista de (tokens, días, superficies) de cada jugador; diffs: make_features de cada pareja.
+        """
+        n = len(static)
+        tok = np.zeros((n, SEQ_LEN, N_TOKEN), dtype=np.float32)
+        tday, tsurf = np.zeros((n, SEQ_LEN), dtype=np.int64), np.full((n, SEQ_LEN), PAD_SURF)
+        for j, h in enumerate(history):
+            if h is not None and len(h[0]):
+                k = len(h[0])
+                tok[j, :k], tday[j, :k], tsurf[j, :k] = h
+        T = lambda x: torch.as_tensor(np.asarray(x), device=DEVICE)
+        ctx = T(np.repeat(context_features([surface], [is_main], [best_of]), n, axis=0))
+        args = (T(static), T(tok), T(tday), T(tsurf), T(np.full(n, day)), T(np.repeat(surface_code(surface), n)), ctx)
+        ia, ib, d = T(ia), T(ib), T((np.asarray(diffs, dtype=np.float32) / self.scale))
+        zs = []
+        for net in self.nets:
+            u = net.player(*args)                         # cada jugador se resume una sola vez
+            zs.append(torch.cat([net.versus(u[a], u[b], ctx[a], dd)
+                                 for a, b, dd in zip(ia.split(65536), ib.split(65536), d.split(65536))]))
+        return self._proba(torch.stack(zs).mean(0), calibrated)
+
+    def _proba(self, z, calibrated):
+        p = torch.sigmoid(z.double()).cpu().numpy()
+        return CalibratedModel.apply(p, self.a) if calibrated else p
+
+    # ---------- guardar y cargar ----------
+    def save(self, name):
+        MODELS_DIR.mkdir(exist_ok=True)
+        torch.save({"nets": [{k: v.cpu() for k, v in n.state_dict().items()} for n in self.nets],
+                    "scale": torch.as_tensor(self.scale), "a": self.a, "trained_until": self.trained_until,
+                    "features": FEATURES}, MODELS_DIR / f"{name}.pt")
+
+    @classmethod
+    def load(cls, name):
+        b = torch.load(MODELS_DIR / f"{name}.pt", map_location=DEVICE, weights_only=True)
+        if b["features"] != FEATURES:
+            raise ValueError(f"{name}.pt se entrenó con otras variables: ejecuta python train_neural.py")
+        nets = []
+        for sd in b["nets"]:
+            net = SeqNet().to(DEVICE)
+            net.load_state_dict(sd)
+            nets.append(net.eval())
+        return cls(nets, b["scale"].cpu().numpy(), b["a"], b["trained_until"])
+
+
+def _to_device(data, scale):
+    t = {k: torch.as_tensor(v, device=DEVICE) for k, v in data.items() if k != "diffs"}
+    t["diffs"] = torch.as_tensor(data["diffs"] / np.asarray(scale, dtype=np.float32), device=DEVICE)
+    return t
+
+
+def _forward(net, t, i):
+    u = []
+    for s, side in enumerate("wl"):
+        ix = t["seq"][i, s]
+        u.append(net.player(t[side][i], t["tok"][ix], t["tday"][ix], t["tsurf"][ix], t["day"][i], t["surf"][i], t["ctx"][i]))
+    return net.versus(u[0], u[1], t["ctx"][i], t["diffs"][i])

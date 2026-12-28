@@ -19,7 +19,8 @@ MODELS_DIR = ROOT / "models"    # modelos entrenados
 START_RATING = 1500.0
 FIRST_YEAR = 2005        # años anteriores = "calentamiento" del Elo y del historial
 TRAIN_END_YEAR = 2021    # train: FIRST_YEAR..2021
-VAL_END_YEAR = 2023      # val: 2022-2023 | test: 2024 en adelante
+VAL_END_YEAR = 2023      # val: 2022-2023 | test: 2024 hasta RESERVE_START
+RESERVE_START = "2026-06-08"   # reserva final: partidos que no se miran hasta cerrar una fase (ver README)
 UNRANKED_VALUE = 1500    # ranking que se asigna a quien no tiene ranking ATP
 
 # historial (add_features.py)

@@ -28,6 +28,8 @@ HGB_GRID = [(3, 0.05, 300, 200), (4, 0.03, 400, 200), (6, 0.03, 300, 100), (8, 0
 # peso por recencia de la regresión logística (años): elegido en validación (log-loss 0.6259 -> 0.6249).
 # En los árboles no mejora, así que no se usa.
 LOGREG_TAU = 4
+# la logística es la referencia simple y explicable: otro candidato solo la sustituye si mejora más que esto
+MIN_GAIN = 0.0005
 # -----------------------------------------------------------------
 
 
@@ -75,8 +77,10 @@ def main():
     say(f"  {ens_name:38s} acierto={rows[-1][1]:.4f}  log-loss={rows[-1][2]:.4f}")
 
     best_name = min(rows, key=lambda r: r[2])[0]
+    if rows[0][2] - min(r[2] for r in rows) < MIN_GAIN:
+        best_name = logreg.name
     se = 100 * np.sqrt(0.65 * 0.35 / len(val))
-    say(f"\n  Elegido por menor log-loss en validación: {best_name}")
+    say(f"\n  Elegido: {best_name} (se cambia la logística solo si se mejora en más de {MIN_GAIN})")
     say(f"  (El acierto en validación tiene un margen de error de ±{se:.2f} puntos: diferencias")
     say("   menores que eso entre candidatos son ruido, no mejoras reales.)")
 

@@ -1,215 +1,362 @@
-# Predictor de Torneos ATP
+# Predictor ATP
 
-Modelo que estima la probabilidad de victoria en partidos ATP (circuito principal y
-Challenger) y **simula torneos completos** por Monte Carlo para calcular la probabilidad
-de que cada jugador llegue a cada ronda y gane el título. Incluye una **interfaz web**,
-un **backtest con 678 torneos reales** y una **comparación con las casas de apuestas**.
+Sistema de predicción de partidos ATP y Challenger, construido como los proyectos profesionales de apuestas
+deportivas: un modelo propio, una combinación con el precio del mercado y un control estricto que decide si
+hay ventaja real.
 
-## Interfaz web
+**Objetivo:** encontrar una ventaja demostrable sobre las cuotas, o descartarla con datos.
+**Hoy todavía no la hay.** La nueva red neuronal recorta más de la mitad de la distancia con la casa, pero la
+cuota sigue prediciendo mejor.
 
-```bash
-streamlit run app.py
-```
-
-Se abre en el navegador (http://localhost:8501) con seis secciones:
-
-| Sección | Qué hace |
+| Estado | 28-12-2026 |
 |---|---|
-| 🎾 Partido | Probabilidad de cada jugador, comparativa y **por qué** (qué factores pesan más) |
-| 🏆 Torneo | Simula un cuadro: los N mejores por Elo, jugadores elegidos o un cuadro exacto; descarga en CSV |
-| 📈 Ranking Elo | Ranking general y por superficie, tendencia de los últimos 90 días |
-| 👤 Jugador | Ficha: Elo por superficie, evolución histórica, últimos partidos y balance |
-| ✅ Fiabilidad | Calibración, acierto según la confianza y resultados del backtest de torneos |
-| 💰 Casas de apuestas | Modelo frente a cuotas reales y apuestas simuladas |
+| Modelo en uso | Red neuronal que lee los últimos 24 partidos de cada jugador (`neural.py`) |
+| Fase actual | **Fase 0: base fiable** (la puerta 1 ya está superada) |
+| Siguiente tarea | **D-01**, pasar a la fuente de datos que sigue actualizándose |
+| Trabajo pendiente | **≈ 11 horas** de trabajo del agente, más 4–7 meses de seguimiento en vivo |
+| Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
-En la barra lateral se elige la fecha (afecta a edad, ranking y días sin jugar).
+**Contenido:** [Resultados](#resultados) · [Método](#método) · [Diagnóstico](#diagnóstico-frente-al-mercado) ·
+[Hoja de ruta](#hoja-de-ruta) · [Tareas y horas](#tareas-y-horas) · [Cómo se itera](#cómo-se-itera) ·
+[Registro](#registro-de-experimentos) · [Uso](#instalación-y-uso) · [Arquitectura](#arquitectura) ·
+[Datos y riesgos](#datos-licencias-y-riesgos)
 
-## Resultados (test: 2024 – junio 2026, nunca vistos al entrenar)
+---
 
-| Modelo | Partidos | Acierto | Log-loss | Brier |
-|---|---:|---:|---:|---:|
-| Elo (fórmula, sin entrenar) | 23.134 | 63,2 % | 0,6432 | 0,2256 |
-| Modelo anterior | 23.134 | 64,2 % | 0,6279 | 0,2194 |
-| **Modelo final (calibrado)** – todos los partidos | 23.134 | **64,5 %** | **0,6268** | **0,2189** |
-| Modelo final – sin retiradas | 22.303 | 65,0 % | 0,6224 | 0,2170 |
+## Resultados
 
-- Circuito principal: **66,6 %** · Challenger: 63,6 % · Grand Slams: **73,5 %**
-- Cuando el modelo da ≥ 80 % al favorito, acierta un 86 % (8,5 % de los partidos).
-- **Bien calibrado**: un 70 % predicho gana ~70 % de las veces (tabla en `train_best_report.txt`).
+Partidos de 2024 – junio de 2026, con modelos entrenados solo hasta 2023. Log-loss: menor es mejor.
 
-### Qué mejoró el modelo
-
-| Cambio | Dónde se midió | Efecto |
-|---|---|---|
-| Elo con **margen de victoria** (un 6-1 6-1 cuenta más que un 7-6 en el tercero) y parámetros ajustados (`compute_elo.py --tune`, informe en `elo_tuning.txt`) | log-loss del Elo, 2005–2021 | 0,6196 → **0,6165** |
-| Variables nuevas: **puntos ATP**, **tendencia del Elo** en 90 días, Elo × circuito principal | log-loss en validación 2022–2023 | 0,6276 → 0,6256 |
-| Más peso a los partidos recientes al entrenar (regresión logística) | log-loss en validación | 0,6259 → 0,6249 |
-
-Probado sin mejora: árboles más grandes y peso por recencia en los árboles.
-
-## Comparación con las casas de apuestas
-
-`compare_odds.py` cruza las predicciones de test con las cuotas reales del circuito principal
-(conjunto público de Kaggle `dissfya/atp-tennis-2000-2023daily-pull`; no incluye Challengers).
-La probabilidad de la casa se obtiene de sus cuotas quitando su margen (≈ 5 %). Informe en `odds_report.txt`.
-
-| Mismos 5.881 partidos (2024 – junio 2026) | Acierto | Log-loss |
+| Predictor | Acierto | Log-loss (23.134 partidos) |
 |---|---:|---:|
-| Casa de apuestas | **69,0 %** | **0,5855** |
-| Modelo | 66,9 % | 0,6011 |
-| Elo | 65,5 % | 0,6164 |
+| Elo | 63,9 % | 0,6353 |
+| Regresión logística | 64,8 % | 0,6240 |
+| **Red neuronal con secuencias** | **65,4 %** | **0,6169** |
 
-- La casa es mejor de forma clara y significativa (diferencia de log-loss +0,016 [+0,011, +0,020]).
-  Es lo esperable: las cuotas incorporan lesiones, noticias y el dinero de miles de apostantes.
-- Modelo y casa eligen al mismo favorito en el 88 % de los partidos; cuando discrepan, acierta la casa
-  el 59 % de las veces.
-- Mezclar modelo y casa no mejora a la casa (el peso óptimo del modelo, elegido en validación, es 0).
-- **Apuestas simuladas** apostando cuando el modelo ve "valor": se pierde dinero (ROI ≈ −8 % a −10 %).
-  El modelo no sirve para ganar a las casas; sirve para estimar probabilidades razonables donde no hay
-  cuotas (Challengers, cuadros futuros, simulaciones de torneo).
+La red mejora a la logística en 0,0071 ± 0,0014, tanto en el circuito principal como en Challenger.
 
-## Backtest de torneos (¿sirve para predecir torneos?)
+| Frente a la casa (5.881 partidos con cuota) | Acierto | Log-loss | Distancia con la casa |
+|---|---:|---:|---:|
+| **Casa de apuestas** (sin su margen) | **69,0 %** | **0,5855** | |
+| **Red neuronal** | 67,9 % | 0,5921 | 0,0066 |
+| Regresión logística | 67,1 % | 0,5987 | 0,0132 |
+| Modelo anterior (noviembre de 2026) | 66,9 % | 0,6011 | 0,0157 |
 
-`backtest_tournaments.py` simula los **678 torneos reales de 2024 – junio 2026** con lo que se
-sabía antes de empezar cada uno (modelo entrenado solo con 2005–2023) y compara con lo que pasó.
-Informe completo en `backtest_report.txt`.
+- **Calibración:** cuando la red da entre un 70 y un 75 % al favorito, gana el 72,6 % de las veces.
+- **Torneos:** en 678 torneos reales, el log-loss del campeón es 2,770, frente a 2,873 con solo Elo.
+- **Apuestas simuladas:** ROI de −3,6 % ± 4,7. Antes era de −8,4 % ± 4,5.
 
-| Grupo | Torneos | Log-loss del campeón: modelo | Solo Elo | Azar | Mejora frente al Elo (IC 95 %) |
-|---|---:|---:|---:|---:|---|
-| Todos | 678 | **2,802** | 2,915 | 3,502 | +0,114 [+0,067, +0,160] significativa |
-| Grand Slam | 10 | **1,415** | 1,541 | 4,852 | +0,126 [−0,009, +0,261] no concluyente |
-| Masters 1000 | 23 | **2,484** | 2,805 | 4,400 | +0,321 [+0,032, +0,610] significativa |
-| ATP 250/500 | 118 | 2,582 | 2,562 | 3,398 | −0,020 [−0,115, +0,075] no concluyente |
-| Challenger | 527 | **2,891** | 3,025 | 3,461 | +0,134 [+0,080, +0,189] significativa |
+Informes completos: `train_neural_report.txt`, `train_best_report.txt`, `odds_report.txt`, `backtest_report.txt`.
 
-(El "solo Elo" ya es el Elo mejorado con margen de victoria; con el modelo anterior el log-loss global era 2,811.)
+---
 
-- **Calibrado también a nivel de torneo**: a los jugadores a los que se daba un 10–20 % de ser
-  campeones, ganaron el 13,1 % de las veces (predicho 13,5 %); para llegar a semis, 25,9 % predicho
-  frente a 25,9 % real.
-- **Grandes favoritos**: con ≥ 35 % de ser campeón (39 casos) ganaron algo menos de lo previsto;
-  con tan pocos casos la diferencia está dentro del margen de azar.
-- **Grand Slams**: el campeón estuvo siempre entre los 4 favoritos del modelo y en 7 de 10 entre
-  los 2 primeros (el duelo Sinner–Alcaraz hace que el favorito nº 1 solo ganara 2 de 10).
-- Las cifras por grupo pequeño (Grand Slam, Masters) se mueven unas centésimas según la semilla de
-  la simulación: con 10 o 23 torneos, el intervalo de confianza es lo que hay que mirar.
+## Método
 
-### ¿Hace falta una calibración distinta para torneos?
+Un sistema profesional separa cinco capas. Esta tabla dice en qué se basa cada una y cómo está aquí.
 
-Probado y descartado (con el modelo anterior). En los torneos de **validación** (2022–2023, modelo entrenado solo con
-2005–2021) se buscó el factor de calibración que mejor predice campeones (`backtest_tune_val.txt`):
-el óptimo es a ≈ 0,80, prácticamente igual que el 0,875 que ya se usa para partidos (log-loss
-2,7937 frente a 2,7938 con 0,85). En **test**, a = 0,80 frente a 0,875 da una mejora de +0,0001
-[−0,007, +0,007]: ninguna. El simulador mantiene la calibración de partidos. Recalibrar de forma
-global tampoco corrige la ligera sobreconfianza en los grandes favoritos, así que si existe es un
-efecto específico de los jugadores de arriba, no de la calibración.
+| Capa | Qué hacen los profesionales | Aquí |
+|---|---|---|
+| 1. Datos | Fuentes vivas y todo fechado: qué se sabía y cuándo | Parcial: la fuente actual ya no se actualiza (D-01) |
+| 2. Modelo propio | Probabilidades calibradas sin mirar la cuota | **Hecho:** red neuronal, con la logística como referencia |
+| 3. Mercado | Combinar modelo y cuota en una segunda etapa, como [Benter (1994)](https://econpapers.repec.org/RePEc:wsi:wschap:9789812819192_0019) | Medido, sin ventaja todavía (K-03) |
+| 4. Apuesta | Mejor precio disponible y Kelly fraccionado | Pendiente (fase 3) |
+| 5. Control | Comparar cada apuesta con la cuota de cierre (CLV) y registrar todo | Pendiente (fase 3) |
 
-```bash
-python backtest_tournaments.py                                  # todos los torneos de test
-python backtest_tournaments.py --show "Roland Garros" --year 2025   # un torneo concreto
-python backtest_tournaments.py --split val                      # torneos de validación (2022-2023)
-python backtest_tournaments.py --tune-a                         # buscar la calibración de torneos en validación
-python backtest_tournaments.py --compare-a 0.80                 # comparar otra calibración en test
-```
+Tres ideas que guían las decisiones:
 
-## Instalación
+- **Se elige por calibración, no por acierto.** En apuestas de la NBA, elegir así dio mejores resultados que
+  elegir por acierto ([Walsh y Joshi, 2024](https://arxiv.org/abs/2303.06021)).
+- **La red tuvo que ganarse el sitio.** En tenis se han publicado resultados muy parecidos con redes y con
+  otros modelos ([Wilkens, 2021](https://doi.org/10.3233/JSA-200463)). Aquí ocurre lo mismo si todos usan los
+  mismos datos resumidos.
+- **El precio es parte del modelo.** Una buena probabilidad a mal precio pierde dinero.
+
+### Qué modelo es mejor
+
+Validación 2022–2023 (17.157 partidos), entrenando hasta 2021 y ajustando la configuración con 2019–2021:
+
+| Modelo | Qué ve | Log-loss |
+|---|---|---:|
+| Modelo anterior (logística sin rondas previas) | Resumen de cada jugador | 0,6249 |
+| Red neuronal simple | Resumen de cada jugador | 0,6222 |
+| Regresión logística | Resumen de cada jugador | 0,6219 |
+| XGBoost | Resumen de cada jugador | 0,6218 |
+| LightGBM | Resumen de cada jugador | 0,6217 |
+| **Red con secuencias (GRU con atención)** | **Resumen y últimos 24 partidos** | **0,6154** |
+
+La ventaja no viene de usar una red, sino de **leer los partidos uno a uno**: contra quién, en qué superficie,
+con qué margen y hace cuánto. Al promediar todos los modelos, el mejor peso para los demás fue cero.
+
+**Una fuga de datos descartada.** La primera versión parecía aún mejor porque veía qué jugadores no tenían
+altura registrada. Ese dato se rellenó años después y delata a quien tuvo éxito: cuando solo uno de los dos la
+tiene, gana el 73,6 % de las veces, y su Elo decía 66,6 %. La versión actual no puede ver esos huecos.
+
+---
+
+## Diagnóstico frente al mercado
+
+**1. La cuota ya contiene casi todo lo que sabe el modelo.** Peso de cada uno al combinarlos (IC 95 %):
+
+| 2024 – junio 2026 | Peso |
+|---|---:|
+| Cuota | 0,81 ± 0,18 |
+| Red neuronal | 0,18 ± 0,20 |
+
+La combinación ajustada en 2022–2023 mejora a la cuota en 0,0002 ± 0,0004. Va en la dirección correcta, pero no
+se distingue del azar. **Este es el número que hay que mover.**
+
+**2. Aún no se apuesta mejor que sin modelo.** En esos mismos partidos, apostar siempre al favorito de la casa
+pierde un 3,6 % ± 1,7, igual que la red. Apostar a todos los jugadores pierde un 6,5 % ± 2,2.
+
+**3. El precio importa tanto como el modelo.** El margen medio de estas cuotas es del 5,2 %. En 2022–2023, las
+cuotas de 5 a 10 perdieron un 29 % y las de más de 10, un 56 %.
+
+**4. Demostrar una ventaja exige muchas apuestas.** Con cuota 1,90, IC del 95 % y potencia del 80 %:
+
+| ROI real | Apuestas necesarias |
+|---:|---:|
+| 5 % | ≈ 2.800 |
+| 3 % | ≈ 7.800 |
+| 2 % | ≈ 17.600 |
+
+Por eso la métrica principal en vivo será el **CLV** (si la cuota tomada era mejor que la de cierre), que da señal
+con menos apuestas. Y por eso interesa Challenger, que tiene muchos más partidos.
+
+---
+
+## Hoja de ruta
+
+Cada fase termina en una puerta. **Si no se supera, no se pasa a la siguiente.**
+
+| Fase | Qué se construye | Puerta de salida | Horas | Estado |
+|---|---|---|---:|---|
+| **0. Base fiable** | Datos vivos, evaluación única, integración continua | Datos de la última semana y un comando que reproduce todas las métricas | 1,5 | En curso |
+| **1. Modelo** | Red neuronal y rondas previas; quedan mejoras | Distancia con la casa menor de 0,010 | 3,75 | **Superada** (≈ 0,009 en 2022–2023; 0,0066 en 2024–2026) |
+| **2. Mercado** | Precios con hora y combinación en dos etapas | Cuota + modelo supera a la cuota sola, con IC 95 % que excluya el 0 | 4,25 | Pendiente |
+| **3. Simulación en vivo** | Apuestas en papel, CLV y tamaño de apuesta | 1.000 apuestas en papel, CLV medio positivo con IC 95 % que excluya el 0 y ROI no negativo | 1,5 + 4–7 meses | Pendiente |
+| **4. Decisión** | Informe final con riesgos | La toma el responsable del proyecto. Ningún script apuesta dinero | | |
+
+**Orden:** fase 0, después fase 2. Las tareas que quedan en la fase 1 se hacen si la puerta 2 no se supera a la primera.
+
+**Cuándo parar.** Si diez experimentos seguidos de la fase 2 no mejoran a la cuota, se da por descartada la ventaja
+en ese mercado. Quedarían dos salidas: probar otro (WTA, sets y juegos) o convertir el proyecto en una herramienta
+de análisis y simulación de torneos, donde ya funciona.
+
+---
+
+## Tareas y horas
+
+Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
+iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 11 horas.**
+
+Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
+
+### Fase 0: base fiable (1,5 h)
+
+| ID | Tarea | Criterio de aceptación | Horas | Estado |
+|---|---|---|---:|---|
+| D-01 | Pasar a TennisMyLife. Copia local ya descargada en `data/raw/tennismylife/` (171 archivos, 99 MB). Usa otros identificadores de jugador y no trae las previas de Challenger | ≥ 99 % de jugadores emparejados, ≥ 99 % de ganadores iguales en 2024 – junio 2026 y sin empeorar el log-loss | 0,5 | pendiente |
+| D-02 | `evaluate.py`: evaluación año a año (2015–2023) y comparación por pares con IC 95 % | Reproduce las cifras de este README y no abre la reserva sin una opción explícita | 0,25 | pendiente |
+| D-03 | `market_analysis.py`: reproducir el diagnóstico frente al mercado | Coincide con las cifras de este README | 0,25 | pendiente |
+| D-04 | GitHub Actions (tests y estilo), versiones fijadas y licencia del código | Pasa desde una instalación limpia | 0,25 | pendiente |
+| D-05 | Ampliar el test de fuga de datos al Elo y al historial (la red ya lo tiene) | Falla si se introduce una fuga a propósito | 0,25 | pendiente |
+
+### Fase 1: mejoras del modelo (3,75 h)
+
+| ID | Tarea o hipótesis | Criterio de aceptación | Horas | Estado |
+|---|---|---|---:|---|
+| M-01 | El historial aprende de las rondas previas | Mejora con IC 95 % que excluya el 0 | | **aceptada** |
+| M-02 | Red neuronal frente a logística, XGBoost y LightGBM | Ídem | | **aceptada** (secuencias) |
+| M-03 | Ampliar la red: más historial, transformer, representación de cada rival | Mejora a la red actual con IC 95 % que excluya el 0 | 1 | pendiente |
+| M-04 | Fechas reales de cada partido, minutos jugados y descanso | Ídem | 0,5 | pendiente |
+| M-05 | Pista cubierta, altitud y velocidad de la pista | Ídem | 0,5 | pendiente |
+| M-06 | Jugadores con poco historial o que vuelven de lesión | Ídem, medido también en ese grupo | 0,5 | pendiente |
+| M-07 | Modelo punto a punto para sets, juegos y hándicaps | Calibrado en sets y juegos sin empeorar en ganador | 1,25 | pendiente |
+
+### Fase 2: mercado (4,25 h)
+
+| ID | Tarea o hipótesis | Criterio de aceptación | Horas | Estado |
+|---|---|---|---:|---|
+| K-01 | Descargar los precios históricos de Kalshi (ATP, Challenger y WTA) y seguir guardándolos a diario. Usar solo precios anteriores al inicio | ≥ 95 % de partidos emparejados y precio previo en ≥ 90 % | 1,5 | pendiente (proveedor elegido) |
+| K-02 | Quitar el margen con los métodos de potencia o Shin | Mejora el log-loss de la casa año a año | 0,25 | pendiente |
+| K-03 | Combinar cuota y red en dos etapas, con regularización | Supera a la cuota sola con IC 95 % que excluya el 0 | 0,5 | pendiente |
+| K-04 | Hay segmentos menos eficientes, sobre todo en Challenger. Máximo cinco, escritos antes de mirar | Se mantiene al corregir por comparaciones múltiples | 0,5 | pendiente |
+| K-05 | El precio de apertura es peor que el de cierre y deja margen si se entra pronto | CLV simulado positivo con IC 95 % que excluya el 0 | 0,5 | bloqueada por K-01 |
+| K-06 | Entrenar la red con WTA y repetir K-03 | Mismo criterio que K-03 | 1 | bloqueada por K-01 |
+
+### Fase 3: simulación en vivo (1,5 h y 4–7 meses de seguimiento)
+
+| ID | Tarea | Criterio de aceptación | Horas | Estado |
+|---|---|---|---:|---|
+| B-01 | Registro de apuestas en papel que solo admite añadir: hora, precio, probabilidad y versión del modelo | Ninguna fila se puede modificar después | 0,5 | bloqueada por la puerta 2 |
+| B-02 | CLV frente al cierre sin margen e informe semanal | Se genera solo | 0,25 | bloqueada por B-01 |
+| B-03 | Kelly fraccionado (máximo ¼) con topes por apuesta y por día | Riesgo de ruina simulado inferior al 1 % | 0,25 | bloqueada por B-01 |
+| B-04 | Simulador realista: comisión, diferencial, retraso, límites y retiradas | ROI con y sin costes en el mismo informe | 0,5 | bloqueada por B-01 |
+
+Los 4–7 meses son lo que se tarda en reunir 1.000 apuestas entrando en uno de cada cinco a diez partidos de los
+unos 17.000 al año (ATP y Challenger) que cubre Kalshi. Programar más deprisa no los acorta.
+
+---
+
+## Cómo se itera
+
+Una iteración es una tarea, de principio a fin:
+
+1. **Elegir** la primera tarea `pendiente` según el orden de la hoja de ruta.
+2. **Escribir antes** la hipótesis, la métrica y el umbral en el registro. No se cambian después de ver el resultado.
+3. **Implementar** el cambio mínimo, con tests.
+4. **Medir** contra la versión vigente, con los mismos partidos y con IC 95 %.
+5. **Sospechar** de toda mejora grande: buscar fugas quitando variables antes de aceptarla.
+6. **Decidir:** si cumple el criterio, se integra; si no, se revierte el código. El resultado se anota siempre.
+7. **Actualizar** este README (estado, tareas, horas reales y registro) y hacer commit en `main`.
+
+### Reglas
+
+- **Sin fuga de datos.** Cada variable usa solo lo que se sabía antes del partido. Un dato que falta también es
+  información: hay que comprobar cuándo se rellenó.
+- **Tres zonas de datos:**
+
+  | Periodo | Uso |
+  |---|---|
+  | 2005–2023 | Desarrollo: entrenar, ajustar y elegir |
+  | 2024 – 7 de junio de 2026 | Control. Ya se ha mirado varias veces. También sirve para desarrollar con precios de Kalshi, que empiezan en junio de 2025 |
+  | Desde el 8 de junio de 2026 | **Reserva final.** Se abre una vez por puerta. El código la separa solo (`RESERVE_START` en `common.py`) |
+
+- **Log-loss antes que acierto.** El ROI histórico nunca decide por sí solo.
+- **Una mejora sin intervalo de confianza no es una mejora.**
+- **Los experimentos fallidos se quedan en el registro.**
+- **Nunca se apuesta dinero real** desde el código ni durante una iteración.
+
+---
+
+## Registro de experimentos
+
+Resultados en log-loss. "Mejora" es positiva si el cambio es mejor.
+
+| Fecha | ID | Cambio | Medido en | Resultado | Decisión |
+|---|---|---|---|---|---|
+| 12-11-2026 | H-01 | Margen de victoria en el Elo y parámetros ajustados | 2005–2021 | 0,6196 → 0,6165 | Aceptado |
+| 12-11-2026 | H-02 | Puntos ATP, tendencia del Elo y Elo × circuito principal | 2022–2023 | 0,6276 → 0,6256 | Aceptado |
+| 12-11-2026 | H-03 | Más peso a los partidos recientes (logística) | 2022–2023 | 0,6259 → 0,6249 | Aceptado |
+| 12-11-2026 | H-04 | Árboles más grandes y peso por recencia en árboles | 2022–2023 | Sin mejora | Descartado |
+| 12-11-2026 | H-05 | Calibración propia para torneos | 2024 – jun. 2026 | +0,0001 ± 0,007 | Descartado |
+| 12-11-2026 | H-06 | Mezclar modelo y cuota con un peso fijo | 2022–2023 | Peso óptimo del modelo: 0 | Descartado |
+| 28-12-2026 | M-01 | El Elo y el historial aprenden de las rondas previas | Año a año, 2010–2023 | Mejora 0,0039 ± 0,0006; positiva en 13 de 14 años | Aceptado |
+| 28-12-2026 | M-02a | XGBoost y LightGBM frente a la logística | 2022–2023 | Mejora 0,0001 ± 0,0008 y 0,0002 ± 0,0008 | Descartado |
+| 28-12-2026 | M-02b | Red neuronal simple frente a la logística | 2022–2023 | Mejora −0,0003 ± 0,0011 | Descartado |
+| 28-12-2026 | M-02c | Red con secuencias frente a la logística | 2022–2023 | Mejora 0,0061 ± 0,0015 | Aceptado |
+| 28-12-2026 | M-02d | Confirmación de M-02c | 2024 – jun. 2026 | Mejora 0,0071 ± 0,0014 | Confirmado |
+| 28-12-2026 | M-02e | Red con altura y mano de cada jugador | 2022–2023 | Mejora falsa por fuga de datos | Descartado |
+| 28-12-2026 | X-01 | Tipo de entrada (previa, invitado, repescado) | 2022–2023 | Mejora 0,0001 ± 0,0005 una vez incluidas las previas | Descartado |
+| 28-12-2026 | X-02 | Red combinada con la cuota | 2024 – jun. 2026 | Mejora 0,0002 ± 0,0004 | No concluyente; sigue en K-03 |
+
+---
+
+## Instalación y uso
+
+Probado con Python 3.15 en Windows, con una GPU NVIDIA RTX 5070. Sin GPU funciona, pero entrenar la red tarda bastante más.
 
 ```bash
 python -m venv .venv
-.venv\Scripts\activate          # Windows  (Linux/Mac: source .venv/bin/activate)
+.venv\Scripts\activate          # Linux/Mac: source .venv/bin/activate
+pip install torch --index-url https://download.pytorch.org/whl/cu130   # solo con GPU NVIDIA
 pip install -r requirements.txt
 ```
 
-## Uso
+```bash
+python run_pipeline.py                    # descargar, calcular y entrenar (unos 3 min más la descarga)
+python run_pipeline.py --backtest --odds  # añade el backtest de torneos y la comparación con cuotas
+python run_pipeline.py --skip-download    # usa los datos ya descargados
+python run_pipeline.py --no-neural        # sin red neuronal: predice la regresión logística
+streamlit run app.py                      # interfaz web en http://localhost:8501
+python -m pytest -q                       # tests
+```
 
 ```bash
-# 1) Descargar datos, calcular todo y entrenar (≈ 3 min; --backtest y --odds añaden las validaciones)
-python run_pipeline.py
-
-# 2) Abrir la interfaz web
-streamlit run app.py
-
-# 3) O desde la terminal: predecir un partido
+# Un partido (con --logistic, la regresión logística)
 python predict.py "Jannik Sinner" "Carlos Alcaraz" --surface Clay --best-of 5
 
-# 4) Simular un torneo a partir de un cuadro
+# Un torneo: con un cuadro concreto o con los N mejores por Elo
 python simulate_tournament.py --draw draws/ejemplo_16_clay.txt --surface Clay
-
-# ... o con los N mejores jugadores activos, colocados como cabezas de serie por Elo
 python simulate_tournament.py --top 32 --surface Grass --best-of 5 --out wimbledon.csv
+
+# Un torneo real del backtest
+python backtest_tournaments.py --show "Roland Garros" --year 2025
 ```
 
-Formato del cuadro (`draws/*.txt`): un jugador por línea en el orden del cuadro (1 vs 2,
-3 vs 4, …), `BYE` para huecos, `#` para comentarios. El tamaño debe ser potencia de 2,
-o usa `--seed-by-elo` para que se ordene y complete solo. Los nombres se buscan sin
-distinguir tildes ni mayúsculas, y vale el apellido (`"djokovic"`). Si el nombre es
-ambiguo se elige al jugador con más partidos y se avisa: usa el nombre completo.
+- **Cuadros (`draws/*.txt`):** un jugador por línea en el orden del cuadro, `BYE` para huecos y `#` para
+  comentarios. El tamaño debe ser potencia de 2; `--seed-by-elo` lo ordena y completa solo.
+- **Nombres:** valen sin tildes y solo con el apellido. Si hay varios, se elige al que más partidos tiene y se avisa.
+- **Fecha:** `--date AAAA-MM-DD` fija la del partido. Por defecto, una semana después del último torneo de los datos.
 
-`--date AAAA-MM-DD` fija la fecha del partido/torneo (edad, ranking, días sin jugar).
-Por defecto se usa una semana después del último torneo de los datos.
+---
 
-## Pipeline
+## Arquitectura
 
-| Paso | Script | Qué hace |
+```
+data_set → clean_matches → compute_elo → add_features → add_serve_stats → build_model_dataset
+                                                              │                    │
+                                                              │                    └→ train_best    (logística, referencia)
+                                                              └─────────────────────→ train_neural  (red, modelo en uso)
+
+models/ + state/  →  predict · simulate_tournament · app · backtest_tournaments · compare_odds
+```
+
+| Script | Función |
+|---|---|
+| `data_set.py` | Descarga partidos, jugadores y rankings desde 2000 |
+| `clean_matches.py` | Limpieza, documentada en `cleaning_report_matches.txt` |
+| `compute_elo.py` | Elo general y por superficie; `--tune` ajusta los parámetros con 2005–2021 |
+| `add_features.py`, `add_serve_stats.py` | Forma, descanso, cansancio, cara a cara, saque y resto |
+| `build_model_dataset.py` | Diferencias entre jugadores y división por fechas, con la reserva final aparte |
+| `train_best.py` | Regresión logística y árboles: la referencia que hay que superar |
+| `neural.py`, `train_neural.py` | Red con secuencias: definición, entrenamiento, calibración y comparación |
+| `train_baseline.py` | Cuánto aporta cada grupo de variables |
+| `predict.py`, `simulate_tournament.py`, `app.py` | Partido, torneo e interfaz web |
+| `backtest_tournaments.py`, `compare_odds.py` | Validación con torneos reales y con cuotas |
+| `common.py` | Configuración y funciones compartidas: entrenamiento y predicción usan el mismo código |
+
+**Cómo es la red.** Una GRU con atención resume los últimos 24 partidos de cada jugador. Ese resumen se une a su
+estado actual y se compara con el del rival. Es la media de cinco redes, y P(A gana) = 1 − P(B gana) por construcción.
+
+**Limitaciones conocidas**
+
+- Todos los partidos de un torneo comparten la fecha de inicio, así que el descanso se mide entre torneos.
+- La simulación no acumula cansancio entre rondas.
+- La red no se explica por factores. La web muestra el desglose de la regresión logística como orientación.
+- PyTorch 2.14 con Python 3.15 en Windows falla al cerrar el programa después de entrenar. `train_neural.py` lo evita.
+
+---
+
+## Datos, licencias y riesgos
+
+| Fuente | Uso | Situación (28-12-2026) |
 |---|---|---|
-| 1 | `data_set.py` | Descarga partidos, jugadores y rankings 2000–2026 |
-| 2 | `clean_matches.py` | Limpieza documentada en `cleaning_report_matches.txt` |
-| 3 | `compute_elo.py` | Elo general y por superficie: K variable, margen de victoria, peso del mejor de 5, inactividad y tendencia (`--tune` ajusta los parámetros en 2005–2021) |
-| 4 | `add_features.py` | Forma, descanso, inactividad, cansancio y cara a cara |
-| 5 | `add_serve_stats.py` | % puntos ganados al saque/resto, aces, dobles faltas, 1er saque (suavizados) |
-| 6 | `build_model_dataset.py` | Jugadores A/B al azar, diferencias A − B, split temporal |
-| 7 | `train_best.py` | Elige modelo por log-loss en validación, calibra, evalúa en test; guarda `models/best_model.joblib` (todos los datos) y `models/model_trainval.joblib` (2005–2023) y `models/model_train.joblib` (2005–2021) para el backtest |
-| — | `train_baseline.py` | Comparativa: cuánto aporta cada grupo de características |
-| — | `predict.py` | Predicción de partidos futuros con el estado actual de cada jugador |
-| — | `simulate_tournament.py` | Simulación Monte Carlo de un cuadro |
-| — | `backtest_tournaments.py` | Simula los torneos reales de test y mide si las predicciones de torneo aciertan |
-| — | `compare_odds.py` | Compara el modelo con las cuotas de las casas de apuestas (descarga las cuotas en `odds/`) |
-| — | `app.py` | Interfaz web (Streamlit) |
+| [Espejo de los datos de Jeff Sackmann](https://github.com/Aneeshers/tennis-sackmann-archive) | Partidos, jugadores y rankings (en uso) | Copia fija del 25 de junio de 2026; el repositorio original devuelve 404. Licencia CC BY-NC-SA 4.0, **no comercial** |
+| [TennisMyLife](https://stats.tennismylife.org/tennis-match-database) | Partidos (D-01) | Copia local con ATP hasta el 13 de diciembre y Challenger hasta el 20. **Solo uso personal, educativo o de investigación, y sin redistribuir**: por eso `data/` no se sube a GitHub |
+| [Kaggle: dissfya](https://www.kaggle.com/datasets/dissfya/atp-tennis-2000-2023daily-pull) | Una cuota por partido del circuito principal (en uso) | Hasta el 1 de noviembre de 2026, sin hora ni casa |
+| [Kalshi](https://docs.kalshi.com/getting_started/quick_start_market_data) | Precios con hora (K-01) | Elegido. Datos públicos sin cuenta |
 
-`common.py` contiene la configuración y las funciones compartidas: el entrenamiento y la
-predicción calculan las características con **el mismo código**.
+**Por qué Kalshi.** Es un mercado de predicción con precios de compra y venta fechados, y conserva el histórico:
 
-## Decisiones de metodología
+| Partidos cerrados | Hasta el 7 de junio de 2026 | Después (reserva) |
+|---|---:|---:|
+| ATP, desde junio de 2025 | 3.311 | más de 1.900 |
+| Challenger, desde enero de 2026 | 5.167 | más de 6.100 |
 
-- **Sin fuga de datos**: en cada partido se guarda lo que se sabía *antes* de jugarlo y
-  solo después se actualiza el historial. Las medias del circuito para el suavizado del
-  saque se calculan solo con los años de entrenamiento.
-- **División temporal**: train 2005–2021 · validación 2022–2023 · test 2024+. El test se mira una vez.
-- **Modelo simétrico**: P(A gana) = 1 − P(B gana) siempre (regresión sin intercepto y
-  árboles entrenados con partidos en espejo).
-- **Selección por log-loss**, no por acierto: el acierto es más ruidoso y no premia
-  probabilidades correctas.
-- **Calibración** `p' = σ(a·logit p)` ajustada en validación (a ≈ 0,93: el modelo sin
-  calibrar era algo sobreconfiado).
-- **Retiradas**: se quitan del entrenamiento pero se mantienen en validación y test,
-  porque antes del partido no se sabe si habrá retirada.
-- **Elo con inactividad**: tras > 120 días sin jugar, el Elo se acerca a 1500 (hasta un
-  30 % de la distancia por año fuera).
-- **Todos los ajustes** (parámetros del Elo, variables, pesos) se eligen con train o validación;
-  test solo se usa para el informe final.
+- En una muestra de 80 partidos había precio previo en 76, con un diferencial mediano de 1 centavo en ATP y 2 en Challenger.
+- Descargar todo exige unas 22.000 consultas, algo más de una hora al ritmo que admite.
+- **No es gratis operar ahí.** Según fuentes secundarias, la comisión es de 0,07 × P × (1 − P) por contrato. Con el
+  diferencial, el coste ronda el 5 % en un partido igualado y el 2–3 % con un favorito al 80 %.
+- Falta leer sus condiciones de uso de datos y confirmar si se puede operar desde tu país. Aquí se usa solo como precio de referencia.
 
-## Limitaciones conocidas
+**Riesgos**
 
-- Todos los partidos de un torneo comparten la fecha de inicio: el descanso se mide entre torneos.
-- En la simulación se usa el estado de antes del torneo en todas las rondas (no se modela
-  el cansancio acumulado dentro del torneo).
-- Los datos acaban el 2026-06-01; para predecir más adelante hay que volver a ejecutar el pipeline.
+- **Licencias.** Las dos fuentes de partidos excluyen el uso comercial. Antes de monetizar el proyecto o usarlo con
+  dinero real hay que aclarar los permisos o contratar una fuente con licencia.
+- **Límites de las casas.** Pueden restringir a quien gana. Le ocurrió a los autores de
+  [Kaunitz et al. (2017)](https://arxiv.org/abs/1710.02824) a las pocas semanas de apostar con dinero real.
+- **Sobreajuste.** Es el riesgo principal: con suficientes pruebas, alguna estrategia parecerá rentable por azar.
 
-## Tests
-
-```bash
-python -m pytest -q
-```
-
-## Datos
-
-Datos de partidos, jugadores y rankings de **Jeff Sackmann**
-([tennis_atp](https://github.com/JeffSackmann/tennis_atp)), licencia
-[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), descargados del
-espejo actualizado `Aneeshers/tennis-sackmann-archive`. Uso no comercial.
-
-Cuotas: conjunto público de Kaggle
-[dissfya/atp-tennis-2000-2023daily-pull](https://www.kaggle.com/datasets/dissfya/atp-tennis-2000-2023daily-pull)
-(resultados y cuotas del circuito principal ATP).
-
-Las probabilidades del modelo son estimaciones estadísticas, no consejos de apuesta.
+Las probabilidades son estimaciones estadísticas, no consejos de apuesta. Apostar puede causar pérdidas y
+adicción: solo mayores de edad, con operadores autorizados en su país y con dinero que se puedan permitir perder.

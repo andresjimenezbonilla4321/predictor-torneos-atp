@@ -133,6 +133,10 @@ with tabs[0]:
             st.dataframe(comp, width="stretch")
         with right:
             st.markdown("**¿Por qué?** Lo que más inclina la balanza")
+            if pr.neural is not None:
+                p_log = float(pr.logistic_proba(a, b, surface, best_of, int(is_main)))
+                st.caption(f"La probabilidad de arriba es de la red neuronal, que no se explica por factores. Este "
+                           f"desglose es de la regresión logística, que da un {pct(p_log)} a {na}.")
             model = pr.model
             base = model.base if isinstance(model, CalibratedModel) else model
             if getattr(base, "kind", None) == "logreg":
@@ -305,7 +309,11 @@ with tabs[3]:
 with tabs[4]:
     st.subheader("¿Me puedo fiar del modelo?")
     st.caption("Todo se mide con partidos y torneos de 2024 en adelante que el modelo NO vio al entrenar.")
-    pb = load_csv("predictions_best.csv")
+    pb = load_csv("predictions_neural.csv")
+    if pb is not None:
+        pb = pb[pb["split"] == "test"].copy()
+    else:
+        pb = load_csv("predictions_best.csv")
     if pb is not None:
         main_ = pb["level_source"] == "main"
         k = st.columns(4)

@@ -2,7 +2,8 @@
 Predice partidos FUTUROS con el modelo final y el estado actual de cada jugador.
 
 Necesita haber ejecutado el pipeline (python run_pipeline.py), que deja:
-  state/elo.pkl, state/history.pkl, state/serve.pkl, models/best_model.joblib
+  state/elo.pkl, state/history.pkl, state/serve.pkl, state/sequences.pkl
+  models/neural_final.pt (red neuronal) y models/best_model.joblib (regresión logística)
   atp_players.csv, atp_rankings.csv
 
 Uso:
@@ -16,6 +17,8 @@ Desde Python:
 
 Las características se calculan con las MISMAS funciones de common.py que se usaron
 para entrenar, a partir del estado de cada jugador al final de los datos.
+
+La probabilidad la da la red neuronal. Con --logistic (o si la red no está entrenada) la da la logística.
 """
 import argparse
 import unicodedata
@@ -39,12 +42,17 @@ def normalize(text):
 
 
 class Predictor:
-    def __init__(self, date=None, model_path=MODELS_DIR / "best_model.joblib"):
+    def __init__(self, date=None, model_path=MODELS_DIR / "best_model.joblib", use_neural=True):
         self.elo = load_state("elo")
         self.hist = load_state("history")
         self.serve = load_state("serve")
         bundle = joblib.load(model_path)
         self.model, self.features, self.model_name = bundle["model"], bundle["features"], bundle["name"]
+        self.neural = None
+        if use_neural and (MODELS_DIR / "neural_final.pt").exists():
+            from neural import NeuralModel
+            self.neural, self.sequences = NeuralModel.load("neural_final"), load_state("sequences")
+            self.model_name = self.neural.name
 
         self.data_end = pd.Timestamp(self.elo["last_date"])
         self.date = pd.Timestamp(date) if date else self.data_end + pd.Timedelta(days=DEFAULT_DAYS_AFTER_DATA)
@@ -157,7 +165,23 @@ class Predictor:
         A["h2h"] = np.array([h2h.get((a, b), 0) for a, b in pairs], dtype=float)
         B["h2h"] = np.array([h2h.get((b, a), 0) for a, b in pairs], dtype=float)
         X = pd.DataFrame(make_features(A, B, np.full(len(pairs), best_of), np.full(len(pairs), is_main)))
-        return self.model.predict(X[self.features])
+        if self.neural is None:
+            return self.model.predict(X[self.features])
+        from neural import static_features
+        ids = list(dict.fromkeys(x for pair in pairs for x in pair))
+        pos = {pid: i for i, pid in enumerate(ids)}
+        static = static_features({k: [profiles[p][k] for p in ids] for k in keys if k != "hand"})
+        return self.neural.pairs_proba(
+            static, [self.sequences.get(p) for p in ids], [pos[a] for a, _ in pairs], [pos[b] for _, b in pairs],
+            X.to_numpy(), surface, is_main, best_of, self.day)
+
+    def logistic_proba(self, a, b, surface, best_of, is_main=1):
+        """La misma predicción con la regresión logística, que sí se puede desglosar por factores."""
+        neural, self.neural = self.neural, None
+        try:
+            return self.pairs_proba([(a, b)], surface, best_of, is_main=is_main)[0]
+        finally:
+            self.neural = neural
 
     def match_proba(self, player_a, player_b, surface="Hard", best_of=3, is_main=1):
         a, b = self.find_player(player_a), self.find_player(player_b)
@@ -171,10 +195,11 @@ def main():
     ap.add_argument("--surface", default="Hard", choices=["Hard", "Clay", "Grass", "Carpet"])
     ap.add_argument("--best-of", type=int, default=3, choices=[3, 5])
     ap.add_argument("--challenger", action="store_true", help="partido de un torneo Challenger")
+    ap.add_argument("--logistic", action="store_true", help="usar la regresión logística en vez de la red neuronal")
     ap.add_argument("--date", help="fecha del partido (AAAA-MM-DD). Por defecto: 1 semana tras el fin de los datos")
     args = ap.parse_args()
 
-    pr = Predictor(date=args.date)
+    pr = Predictor(date=args.date, use_neural=not args.logistic)
     a, b = pr.find_player(args.player_a), pr.find_player(args.player_b)
     p = float(pr.pairs_proba([(a, b)], args.surface, args.best_of, is_main=0 if args.challenger else 1)[0])
     pa, pb = pr.profile(a, args.surface), pr.profile(b, args.surface)

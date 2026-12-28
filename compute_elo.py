@@ -148,7 +148,7 @@ def match_arrays(m):
 def evaluate(m, out, years):
     """Log-loss del Elo (general, superficie y media de ambos) en los años indicados."""
     yr = m["tourney_date"].dt.year.to_numpy()
-    mk = (yr >= years[0]) & (yr <= years[1])
+    mk = (yr >= years[0]) & (yr <= years[1]) & (m["is_qualifying"] == 0).to_numpy()   # se mide en cuadro final
     p = expected(out["elo_w"][mk], out["elo_l"][mk])
     ps = expected(out["elo_surf_w"][mk], out["elo_surf_l"][mk])
     ok = ~np.isnan(ps)
@@ -253,7 +253,7 @@ def main():
 
     # ---------------- Validación ----------------
     print(f"Partidos procesados: {len(m):,} | jugadores: {len(gen_r):,}")
-    v = m[m["tourney_date"].dt.year >= FIRST_YEAR]
+    v = m[(m["tourney_date"].dt.year >= FIRST_YEAR) & (m["is_qualifying"] == 0)]
 
     def report(name, p):
         ones = np.ones(len(p))

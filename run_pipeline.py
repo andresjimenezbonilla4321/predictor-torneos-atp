@@ -4,6 +4,7 @@ Ejecuta todo el pipeline en orden.
   python run_pipeline.py                  # todo, incluida la descarga
   python run_pipeline.py --skip-download  # usa los CSV ya descargados
   python run_pipeline.py --from compute_elo
+  python run_pipeline.py --no-neural      # sin red neuronal (no necesita PyTorch; predice la logística)
   python run_pipeline.py --baseline       # incluye también train_baseline.py (comparativa de features)
   python run_pipeline.py --backtest       # al final, simula los torneos reales de test (≈ 2-3 min)
   python run_pipeline.py --odds           # al final, compara con las casas de apuestas
@@ -16,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 STEPS = ["data_set", "clean_matches", "compute_elo", "add_features", "add_serve_stats",
-         "build_model_dataset", "train_best"]
+         "build_model_dataset", "train_best", "train_neural"]
 
 
 def main():
@@ -26,11 +27,14 @@ def main():
     ap.add_argument("--baseline", action="store_true", help="ejecutar también train_baseline.py")
     ap.add_argument("--backtest", action="store_true", help="ejecutar también backtest_tournaments.py al final")
     ap.add_argument("--odds", action="store_true", help="ejecutar también compare_odds.py al final")
+    ap.add_argument("--no-neural", action="store_true", help="no entrenar la red neuronal")
     args = ap.parse_args()
 
     steps = STEPS[STEPS.index(args.start):] if args.start else list(STEPS)
     if args.skip_download and "data_set" in steps:
         steps.remove("data_set")
+    if args.no_neural and "train_neural" in steps:
+        steps.remove("train_neural")
     if args.baseline:
         steps.insert(steps.index("train_best") if "train_best" in steps else len(steps), "train_baseline")
     if args.backtest:
