@@ -16,9 +16,9 @@ España, así que allí solo sirve para investigar ([riesgos](#datos-licencias-y
 | Estado | 28-12-2026 |
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures, y aprende también de partidos WTA (`neural.py`) |
-| Fase actual | **Fases 1 y 2: modelo y precios** (la fase 0 está terminada, con D-01 parcial) |
-| Siguiente tarea | **M-07**, modelo punto a punto para sets, juegos y hándicaps |
-| Trabajo pendiente | **≈ 2,25 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
+| Fase actual | **Fase 3: herramientas de simulación.** Las tareas de las fases 0, 1 y 2 están hechas, pero la puerta 2 no se supera |
+| Siguiente tarea | **B-01**, registro de apuestas en papel |
+| Trabajo pendiente | **≈ 1 hora** de trabajo del agente, más 4–7 meses de confirmación en vivo |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo la final de Roland Garros 2025: lee los últimos partidos de cada jugador y la señal avanza por las capas hasta la probabilidad final](docs/red_neuronal.gif)
@@ -218,7 +218,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 2,25 horas.**
+iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 1 hora.**
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -242,7 +242,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 | M-04 | Fechas reales de cada partido, minutos jugados y descanso | Ídem | 0,5 | **descartada** (real: 0,25 h). La red ya acierta con los jugadores cansados |
 | M-05 | Pista cubierta, altitud y velocidad de la pista | Ídem | 0,5 | **descartada** (real: 0,35 h), cerca del umbral |
 | M-06 | Jugadores con poco historial o que vuelven de lesión | Ídem, medido también en ese grupo | 0,5 | **aceptada** (real: 1 h): los Futures entran en el historial. Ayuda mucho con poco historial; con los que vuelven, no cambia |
-| M-07 | Modelo punto a punto para sets, juegos y hándicaps | Calibrado en sets y juegos sin empeorar en ganador | 1,25 | pendiente |
+| M-07 | Modelo punto a punto para sets, juegos y hándicaps | Calibrado en sets y juegos sin empeorar en ganador | 1,25 | **descartada** (real: 0,1 h). Al mejor de 3 se queda cerca; al mejor de 5 no: da demasiados 3–0 |
 
 ### Fase 2: mercado (4,25 h)
 
@@ -356,6 +356,8 @@ Resultados en log-loss. "Mejora" es positiva si el cambio es mejor.
 | 28-12-2026 | K-06 | Confirmación de (a), año a año | 2024 – jun. 2026 | Mejora 0,0008 ± 0,0005 en 23.134 partidos; positiva en los ocho años de 2019 a 2026 | Confirmado |
 | 28-12-2026 | K-06 | K-03 en ATP con la red nueva, visto después de decidir | 2022 – jun. 2026, circuito principal | Mejora sobre la cuota: 0,00081 ± 0,00076 (con la red anterior, 0,00057 ± 0,00071 con la misma historia, desde 2019) | No cuenta: no se fijó antes y esos partidos ya estaban vistos. Pista para datos nuevos |
 | 28-12-2026 | K-06 | Kalshi con la red nueva, mismas reglas que K-05 y B-04 | Jul. 2025 – 7 jun. 2026 | K-05: CLV +5,1 % ± 3,8 (643 apuestas). B-04: 271 apuestas, CLV +2,0 % ± 2,2, ROI +15,9 % ± 11,7 | Sin cambios: puerta 3 no superada |
+| 28-12-2026 | M-07 | Hipótesis: si cada punto se juega con una probabilidad fija para quien saca, basta la probabilidad de ganar que da la red y un nivel de saque esperado para calcular sets, juegos y hándicaps. El nivel de saque sale de las estadísticas anteriores al partido; la ventaja al saque se ajusta para que la probabilidad de ganar sea la de la red. Todo se ajusta con 2019–2021 y se prueba una vez con seis mercados. Al mejor de 3: (1) hay tercer set; (2) el favorito gana 2–0; (3) más de 22,5 juegos; (4) el favorito gana por 4 juegos o más. Al mejor de 5: (5) más de 3 sets; (6) más de 38,5 juegos. Umbral, en los seis: diferencia media entre lo previsto y lo real con IC 95 % por torneos que incluya el 0, o de 1 punto como mucho; pendiente de calibración con IC 95 % que incluya el 1, o entre 0,9 y 1,1. Además, en los cuatro al mejor de 3, mejor log-loss que dar siempre la frecuencia de 2019–2021, con IC 95 % que excluya el 0. En ganador, el mismo log-loss que la red (± 0,0001) | 2022–2023, sin retiradas | Diferencia en puntos, 16.547 partidos: (1) +0,9 ± 0,8; (2) −1,6 ± 0,7; (3) +1,2 ± 0,8; (4) −1,4 ± 0,8; (5) +5,7 ± 2,7; (6) +1,5 ± 3,0. Las seis pendientes cumplen (0,95–1,07), mejora a la frecuencia en los cuatro al mejor de 3 y el ganador no cambia. En 2019–2021, donde se ajustó, cumplía los seis | Descartado: fallan (2), (3), (4) y (5) |
+| 28-12-2026 | M-07 | Por qué falla, visto después | 2022–2023 | Al mejor de 3, sobre todo porque los favoritos ganaron algo menos que en 2019–2021: con la probabilidad de ganar recalibrada en esos mismos años, los errores bajan a 1 punto o menos. Al mejor de 5 el error sigue (+5,1 ± 2,7): el modelo da demasiados 3–0. Sin suponer que el rendimiento cambia de un día a otro, el error al mejor de 3 sería de unos 10 puntos (2019–2021) | Pista: recalibrar cada año y ajustar aparte los partidos a 5 sets. Habría que probarlo en partidos no usados para esto. Kalshi tiene mercados de sets, juegos y hándicap con los que compararlo |
 
 ---
 
