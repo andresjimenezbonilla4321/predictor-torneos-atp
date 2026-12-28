@@ -12,8 +12,8 @@ algo a la cuota, pero la cuota sola sigue prediciendo mejor que la red sola y ap
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador (`neural.py`) |
 | Fase actual | **Fases 1 y 2: modelo y precios** (la fase 0 está terminada, con D-01 parcial) |
-| Siguiente tarea | **M-05**, pista cubierta, altitud y velocidad de la pista |
-| Trabajo pendiente | **≈ 6,5 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
+| Siguiente tarea | **M-06**, jugadores con poco historial o que vuelven de lesión |
+| Trabajo pendiente | **≈ 6 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo la final de Roland Garros 2025: lee los últimos partidos de cada jugador y la señal avanza por las capas hasta la probabilidad final](docs/red_neuronal.gif)
@@ -165,7 +165,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 6,5 horas.**
+iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 6 horas.**
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -187,7 +187,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 | M-02 | Red neuronal frente a logística, XGBoost y LightGBM | Ídem | | **aceptada** (secuencias) |
 | M-03 | Ampliar la red: más historial, transformer, representación de cada rival. Entrenarla para tolerar partidos sin marcador ni estadísticas (previas de D-01) | Mejora a la red actual con IC 95 % que excluya el 0 | 1 | **aceptada** (real: 1,4 h): 96 partidos y red más grande. Descartado lo demás, incluido entrenar sin marcadores |
 | M-04 | Fechas reales de cada partido, minutos jugados y descanso | Ídem | 0,5 | **descartada** (real: 0,25 h). La red ya acierta con los jugadores cansados |
-| M-05 | Pista cubierta, altitud y velocidad de la pista | Ídem | 0,5 | pendiente |
+| M-05 | Pista cubierta, altitud y velocidad de la pista | Ídem | 0,5 | **descartada** (real: 0,35 h), cerca del umbral |
 | M-06 | Jugadores con poco historial o que vuelven de lesión | Ídem, medido también en ese grupo | 0,5 | pendiente |
 | M-07 | Modelo punto a punto para sets, juegos y hándicaps | Calibrado en sets y juegos sin empeorar en ganador | 1,25 | pendiente |
 
@@ -283,6 +283,8 @@ Resultados en log-loss. "Mejora" es positiva si el cambio es mejor.
 | 28-12-2026 | M-03b | Hipótesis: ocultar marcador y estadísticas de parte de los partidos al entrenar reduce la pérdida de `--live`. Umbral: con las previas de Challenger sin marcador, mejora con IC 95 % que excluya el 0; con los datos completos, no empeora más de 0,0002 | 2022–2023 | Sin marcador, mejora 0,0001 ± 0,0003; con los datos completos, empeora 0,0003 ± 0,0002 | Descartado |
 | 28-12-2026 | M-04 | Hipótesis: el cansancio real predice algo que la red no ve. Con el día real de cada partido (TennisMyLife) y los minutos jugados se calculan descanso, minutos recientes y desgaste en el propio torneo, para la red y para el historial. Se elige una sola variante con 2019–2021 y se decide con ella. Umbral: mejora de log-loss con IC 95 % que excluya el 0 | 2022–2023 | Empeora 0,0002 ± 0,0003; con la cuota, 0,0001 ± 0,0001 peor. Los días son fiables (98 % con un margen de un día) | Descartado |
 | 28-12-2026 | M-04 | Por qué no ayuda: quien ha jugado 90 minutos más que su rival en los últimos tres días gana el 42,1 % de las veces | 2019–2023 | La red ya decía 42,7 %: diferencia de −0,6 ± 0,8 puntos | La red ya lo tiene en cuenta |
+| 28-12-2026 | M-05 | Hipótesis: las condiciones de la pista cambian quién gana. Se añaden pista cubierta, altitud de la sede y velocidad de la pista (puntos ganados al saque en ediciones y rondas anteriores del torneo, descontando a los jugadores), en el partido y en cada partido pasado. Se elige una sola variante con 2019–2021 y se decide con ella. Umbral: mejora de log-loss con IC 95 % que excluya el 0 | 2022–2023 | Mejora 0,0005 ± 0,0007 (0,0008 ± 0,0006 en 2019–2021, donde se eligió); con la cuota, 0,0003 ± 0,0003 | Descartado |
+| 28-12-2026 | M-05 | Dónde ayuda. La velocidad estimada anticipa bien la de cada torneo (correlación de 0,80) | 2022–2023 | Circuito principal 0,0011 ± 0,0010; Challenger 0,0003 ± 0,0009 | Solo una pista: ese grupo no se eligió antes de mirar |
 
 ---
 
