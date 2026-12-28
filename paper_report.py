@@ -23,6 +23,7 @@ import kalshi
 from clv import CLOSE, price_at, two_sided
 from paper import DB, Ledger, utc_now
 from simulator import GATE_BETS, ratio
+from staking import BANK, capital
 
 MAX_DELAY = pd.Timedelta(days=3)          # un partido puede retrasarse por lluvia
 MAX_EARLY = pd.Timedelta(hours=12)
@@ -139,6 +140,8 @@ def report(ledger, say, now=None):
     say(f"Apuntadas: {len(bets):,} | cerradas: {closed:,} | anuladas por apuntarse con el partido empezado: {closed - len(d):,}")
     if old:
         say(f"OJO: {old} apuestas de hace más de 4 días siguen sin cierre. Se cierran a mano con: python paper.py settle")
+    if closed:
+        say(f"Capital ficticio: {BANK} unidades al empezar, {capital(ledger):.2f} ahora")
     if d.empty:
         say("\nTodavía no hay apuestas cerradas.")
         return

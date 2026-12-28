@@ -188,7 +188,7 @@ def main():
     add.add_argument("--surface", required=True, choices=["Hard", "Clay", "Grass", "Carpet"])
     add.add_argument("--best-of", type=int, default=3, choices=[3, 5])
     add.add_argument("--challenger", action="store_true")
-    add.add_argument("--stake", type=float, default=1.0, help="unidades (por defecto, 1)")
+    add.add_argument("--stake", type=float, help="unidades (por defecto, las que calcula staking.py con un capital ficticio de 100)")
     settle = sub.add_parser("settle", help="cerrar una apuesta a mano")
     settle.add_argument("row", type=int, help="fila de la apuesta")
     settle.add_argument("--result", required=True, choices=["won", "lost", "void"], help="ganada, perdida o anulada (se devuelve)")
@@ -200,18 +200,23 @@ def main():
 
     if args.action == "add":
         from predict import Predictor
+        from staking import next_stake
         start = datetime.fromisoformat(args.start).astimezone(timezone.utc)
         pr = Predictor(date=str(start.date()))
         a, b = pr.find_player(args.pick), pr.find_player(args.rival)
         p = float(pr.pairs_proba([(a, b)], args.surface, args.best_of, is_main=0 if args.challenger else 1)[0])
+        stake = args.stake if args.stake is not None else next_stake(ledger, p, args.odds, start)
+        if args.stake is None and not stake:
+            raise SystemExit(f"No se apunta: la red le da {p:.1%} y a {args.odds:.2f} no hay valor, o ya se ha llegado al tope de ese día. "
+                             "Para apuntarla igualmente, indica --stake")
         bet = {"pick": pr.name(a), "rival": pr.name(b), "start": start.isoformat(timespec="minutes"), "where": args.where,
-               "odds": args.odds, "p": round(p, 4), "stake": args.stake, "surface": args.surface, "best_of": args.best_of,
+               "odds": args.odds, "p": round(p, 4), "stake": stake, "surface": args.surface, "best_of": args.best_of,
                "main": not args.challenger, "model": model_version(pr)}
         try:
             row = ledger.append("bet", bet)
         except ValueError as e:
             raise SystemExit(str(e)) from None
-        print(f"Apuntada en la fila {row}: {bet['pick']} a {args.odds:.2f} | la red le da {p:.1%} | "
+        print(f"Apuntada en la fila {row}: {stake:g} unidades a {bet['pick']} a {args.odds:.2f} | la red le da {p:.1%} | "
               f"valor esperado {p * args.odds - 1:+.1%}")
         if (age := (start.date() - pr.data_end.date()).days) > MAX_DATA_AGE:
             print(f"Aviso: los datos son de hace {age} días. Para apuntar partidos actuales, ejecuta antes: python run_pipeline.py --live")
