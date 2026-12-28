@@ -14,9 +14,13 @@ Propiedades:
     que valen 0 cuando falta el dato de uno de los dos.
   - Aprende con partidos masculinos y femeninos a la vez y al final se afina solo con los masculinos (tarea K-06 del
     README). Los femeninos no se predicen.
+  - Mientras entrena aprende también cómo queda el marcador (primer set, sets, juegos y diferencia de juegos), porque
+    así acierta mejor quién gana (tarea M-10). Esas salidas solo sirven para entrenar: no están bien calibradas (M-08).
 
 La entrena train_neural.py; la usan predict.py, backtest_tournaments.py y compare_odds.py.
 """
+import re
+
 import numpy as np
 import pandas as pd
 import torch
@@ -36,6 +40,11 @@ TUNE_EPOCHS, TUNE_LR = 2, LR / 5                         # afinado final con el 
 SURF_CODE = {"Hard": 0, "Clay": 1, "Grass": 2, "Carpet": 3}
 NO_SURF, PAD_SURF = -1, -9
 N_TOKEN, N_STATIC, N_CTX = 20, 16, 6
+SCORE_WEIGHT = 0.3                                       # peso del marcador al entrenar, elegido con 2019-2021 (M-08)
+# salidas de marcador, sabiendo quién gana: (valor más bajo, cuántos valores). El 3 y el 5 son al mejor de cuántos sets
+SCORES = {"set1": (0, 2), "lost3": (0, 2), "lost5": (0, 3), "games3": (12, 28), "games5": (18, 48), "margin3": (-7, 20),
+          "margin5": (-9, 28)}
+N_SCORES = sum(n for _, n in SCORES.values())
 # -----------------------------------------------------------------
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -129,6 +138,32 @@ def context_features(surface, is_main, best_of, wta=False):
                             (np.asarray(best_of) == 5).astype(float), np.full(n, float(wta))]).astype(np.float32)
 
 
+def score_labels(k):
+    """
+    Lo que aprenden las salidas de SCORES en cada partido (-1: no se usa): si el ganador ganó el primer set, sets perdidos,
+    juegos totales y diferencia de juegos. Sin partidos a medias, con super tie-break ni con sets a cuatro juegos (Next Gen).
+    """
+    out = np.full((len(k), len(SCORES)), -1, dtype=np.int64)
+    low, count = np.array(list(SCORES.values())).T
+    short = k["tourney_name"].astype(str).str.contains("Next ?Gen", case=False)
+    for i, (score, best_of, retired, skip) in enumerate(zip(k["score"].astype(str), k["best_of"], k["is_retirement"], short)):
+        sets = [(int(a), int(b)) for a, b in re.findall(r"(\d+)-(\d+)", re.sub(r"\(\d+\)|\[[^\]]*\]", "", score))]
+        if not sets or skip:
+            continue
+        a, b = sets[0]
+        if a != b and 6 <= max(a, b) <= 7:
+            out[i, 0] = a > b
+        won = sum(a > b for a, b in sets)
+        if retired or "[" in score or best_of not in (3, 5) or won != best_of // 2 + 1 or len(sets) > best_of \
+                or any(a == b or max(a, b) < 6 for a, b in sets):
+            continue
+        sets = [(a, b) if max(a, b) <= 7 else (7, 6) if a > b else (6, 7) for a, b in sets]      # último set sin tie-break
+        a, b = np.sum(sets, axis=0)
+        columns = [1, 3, 5] if best_of == 3 else [2, 4, 6]
+        out[i, columns] = np.clip(np.array([len(sets) - won, a + b, a - b]) - low[columns], 0, count[columns] - 1)
+    return out
+
+
 def prepare(m, wta=False):
     """Todo lo que necesita la red a partir de atp_matches_serve.csv. Las filas son (ganador, perdedor)."""
     from build_model_dataset import PLAYER_COLS
@@ -141,7 +176,7 @@ def prepare(m, wta=False):
     diffs = np.column_stack(list(make_features(w, l, k["best_of"].to_numpy(), main).values())).astype(np.float32)
     data = {"tok": tok, "tday": tday, "tsurf": tsurf, "seq": seq[keep], "w": static_features(w), "l": static_features(l),
             "ctx": context_features(k["surface"].to_numpy(), main, k["best_of"].to_numpy(), wta), "diffs": diffs,
-            "day": to_day(k["tourney_date"].to_numpy()), "surf": surface_code(k["surface"].to_numpy())}
+            "day": to_day(k["tourney_date"].to_numpy()), "surf": surface_code(k["surface"].to_numpy()), "score": score_labels(k)}
     history = {p: (tok[ix], tday[ix], tsurf[ix]) for p, ix in last.items()}
     return data, k, history
 
@@ -152,7 +187,7 @@ def join(a, b):
     out = {c: np.concatenate([a[c][:-1], b[c]]) for c in ("tok", "tday", "tsurf")}
     seq = np.where(a["seq"] == pad, len(out["tday"]) - 1, a["seq"])
     out["seq"] = np.concatenate([seq, b["seq"] + pad])
-    return out | {c: np.concatenate([a[c], b[c]]) for c in ("w", "l", "ctx", "diffs", "day", "surf")}
+    return out | {c: np.concatenate([a[c], b[c]]) for c in ("w", "l", "ctx", "diffs", "day", "surf", "score")}
 
 
 def prepare_training(m):
@@ -181,6 +216,10 @@ class SeqNet(nn.Module):
         self.linear = nn.Linear(len(FEATURES), 1, bias=False)     # equivale a la regresión logística
         nn.init.zeros_(self.linear.weight)
         nn.init.zeros_(self.duel[-1].weight)                       # al empezar, la red no corrige nada
+        self.score = nn.Sequential(nn.Linear(2 * h + N_CTX + 1, h), nn.GELU(), nn.Dropout(0.3), nn.Linear(h, N_SCORES))
+        nn.init.zeros_(self.score[-1].weight)
+        nn.init.zeros_(self.score[-1].bias)
+        self.register_buffer("score_base", torch.zeros(N_SCORES))  # frecuencias de cada marcador: el punto de partida
 
     def player(self, static, tok, tday, tsurf, day, surf, ctx):
         """Vector que resume a un jugador para un contexto (superficie, circuito, sets)."""
@@ -199,6 +238,10 @@ class SeqNet(nn.Module):
         """Logit de que gane A. Cambia de signo si se intercambian A y B."""
         return (self.linear(diffs) + self.duel(torch.cat([ua, ub, ctx], 1))
                 - self.duel(torch.cat([ub, ua, ctx], 1))).squeeze(1)
+
+    def scores(self, uw, ul, ctx, z):
+        """Marcador si gana el primero (log-probabilidades sin normalizar). Mira z, pero sin cambiar quién gana."""
+        return self.score_base + self.score(torch.cat([uw, ul, ctx, z.detach()[:, None]], 1))
 
 
 class NeuralModel:
@@ -219,10 +262,11 @@ class NeuralModel:
         t = _to_device(data, scale)
         w = np.exp((years - years[rows].max()) / TAU)
         w = torch.as_tensor((w / w[rows].mean()).astype(np.float32), device=DEVICE)
-        nets = []
+        base, nets = score_base(data["score"][rows]), []
         for seed in range(seeds):
             torch.manual_seed(seed)
             net = SeqNet().to(DEVICE)
+            net.score_base.copy_(base)
             _train(net, t, w, rows, EPOCHS, LR)
             if tune is not None:
                 _train(net, t, w, tune, TUNE_EPOCHS, TUNE_LR)
@@ -276,14 +320,23 @@ class NeuralModel:
     @classmethod
     def load(cls, name):
         b = torch.load(MODELS_DIR / f"{name}.pt", map_location=DEVICE, weights_only=True)
-        if b["features"] != FEATURES:
-            raise ValueError(f"{name}.pt se entrenó con otras variables: ejecuta python train_neural.py")
+        if b["features"] != FEATURES or "score_base" not in b["nets"][0]:
+            raise ValueError(f"{name}.pt se entrenó con otra versión de la red: ejecuta python train_neural.py")
         nets = []
         for sd in b["nets"]:
             net = SeqNet().to(DEVICE)
             net.load_state_dict(sd)
             nets.append(net.eval())
         return cls(nets, b["scale"].cpu().numpy(), b["a"], b["trained_until"])
+
+
+def score_base(labels):
+    """Logaritmo de la frecuencia de cada valor en los partidos de entrenamiento."""
+    out = []
+    for j, (_, n) in enumerate(SCORES.values()):
+        h = np.bincount(labels[labels[:, j] >= 0, j], minlength=n) + 0.5
+        out.append(np.log(h / h.sum()))
+    return torch.as_tensor(np.concatenate(out).astype(np.float32))
 
 
 def _train(net, t, w, rows, epochs, lr):
@@ -297,7 +350,10 @@ def _train(net, t, w, rows, epochs, lr):
         order = rows[torch.randperm(len(rows), device=DEVICE)]
         for k in range(steps):
             i = order[k * BATCH:(k + 1) * BATCH]
-            loss = (w[i] * F.softplus(-_forward(net, t, i))).mean()      # la fila es (ganador, perdedor)
+            z, score = _forward(net, t, i, with_score=True)
+            loss = (w[i] * F.softplus(-z)).mean()                        # la fila es (ganador, perdedor)
+            for j, part in enumerate(score.split([n for _, n in SCORES.values()], 1)):
+                loss = loss + SCORE_WEIGHT * (w[i] * F.cross_entropy(part, t["score"][i, j], ignore_index=-1, reduction="none")).mean()
             opt.zero_grad()
             loss.backward()
             nn.utils.clip_grad_norm_(net.parameters(), 1.0)
@@ -311,10 +367,12 @@ def _to_device(data, scale):
     return t
 
 
-def _forward(net, t, i):
+def _forward(net, t, i, with_score=False):
+    """Logit de que gane el primero de cada fila y, si se pide, cómo queda el marcador ganando él."""
     n = len(i)
     ix = t["seq"][i].transpose(0, 1).flatten(0, 1)       # los dos jugadores de cada partido, en una sola pasada
     both = lambda k: torch.cat([t[k][i], t[k][i]])
     u = net.player(torch.cat([t["w"][i], t["l"][i]]), t["tok"][ix], t["tday"][ix], t["tsurf"][ix], both("day"),
                    both("surf"), both("ctx"))
-    return net.versus(u[:n], u[n:], t["ctx"][i], t["diffs"][i])
+    z = net.versus(u[:n], u[n:], t["ctx"][i], t["diffs"][i])
+    return (z, net.scores(u[:n], u[n:], t["ctx"][i], z)) if with_score else z

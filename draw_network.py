@@ -1,41 +1,59 @@
 """
-Dibuja la red neuronal trabajando en un partido real: docs/red_neuronal.gif
+Dibuja la red neuronal trabajando en partidos reales: docs/red_neuronal.html (en vivo) y docs/red_neuronal.webp
 
-No es un dibujo genérico. Cada punto es una neurona de la primera de las cinco redes y cada línea una conexión;
-su brillo es lo que aporta de verdad en ese partido (peso x activación). La probabilidad final es la del modelo
-completo, entrenado solo hasta 2023.
+No es un dibujo genérico. Cada punto es una neurona de la primera de las cinco redes y cada señal que viaja es una
+aportación real (peso x activación) en ese partido. Una neurona se enciende cuando le llegan sus señales y solo
+entonces las pasa a las siguientes. De cada neurona se pintan sus tres conexiones más fuertes: con todas no se vería
+nada. La probabilidad final es la del modelo completo, entrenado solo hasta 2023.
 
 Cómo se hace:
-  1. Se pasa el partido por la red y se guarda lo que calcula cada capa.
-  2. Se pinta una imagen con todas las conexiones de cada tramo.
-  3. En cada fotograma, un frente de luz avanza de izquierda a derecha y decide cuánto se ve cada zona.
-  4. Se añade el resplandor (la misma imagen desenfocada) y se juntan los fotogramas en un GIF.
+  1. Se pasa cada partido por la red y se guarda lo que calcula cada capa.
+  2. Se colocan las neuronas en 3D y se eligen las conexiones que más pesan.
+  3. Se escriben esos números en network_template.html, que hace la animación en el navegador.
+  4. Edge o Chrome, sin ventana, pinta los fotogramas y con ellos se monta la imagen animada del README.
 
 Ejecutar:  python draw_network.py
-           python draw_network.py --tourney "Wimbledon" --year 2025
+           python draw_network.py --no-image
 """
 import argparse
-from concurrent.futures import ThreadPoolExecutor
+import base64
+import hashlib
+import io
+import json
+import re
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import torch
 import torch.nn.functional as F
-from PIL import Image, ImageDraw, ImageFont
-from scipy.ndimage import gaussian_filter
+from PIL import Image
 
 from neural import N_CTX, N_STATIC, PAD_SURF, SEQ_LEN, NeuralModel, prepare
 
 # ------------------------- CONFIGURACIÓN -------------------------
-OUTPUT = Path("docs/red_neuronal.gif")
-W, H = 1280, 720
-FRAME_MS, COLORS = 60, 200
-BACK = np.array([9, 13, 28], dtype=float)
-BLUE, ORANGE = np.array([70, 175, 255], dtype=float), np.array([255, 150, 60], dtype=float)     # jugador A y B
-X_MATCH, X_GRU, X_D1, X_D2, X_DUEL, X_OUT = 60, 285, 520, 725, 925, 1085
-HALVES = ((124, 378), (430, 684))                                     # alto que ocupa cada jugador
-READ, LOOK, FLOW, HOLD, FADE = 48, 10, 46, 40, 6                      # fotogramas de cada fase
+TEMPLATE, PAGE, IMAGE = Path("network_template.html"), Path("docs/red_neuronal.html"), Path("docs/red_neuronal.webp")
+MATCHES = (("Roland Garros", 2025, "F"), ("Wimbledon", 2025, "SF"), ("Australian Open", 2025, "F"))
+ROUNDS = {"F": "Final", "SF": "Semifinal", "QF": "Cuartos de final"}
+STRONGEST = 3                                                      # conexiones que se pintan de cada neurona
+SIZE, FPS, QUALITY = (960, 540), 15, 60                            # de la imagen animada
+X = (-430, -210, 0, 200, 390, 560)                                 # posición de cada capa
+GAP, STEP = 122, 16                                                # separación entre jugadores y entre neuronas
+STEPS = ["Lee los últimos partidos de cada jugador, del más antiguo al más reciente",
+         "Cada partido manda su señal a la memoria: los que más importan pesan más",
+         "La memoria y el estado actual se juntan en la primera capa",
+         "Cada neurona solo pasa la señal cuando la ha recibido",
+         "Los dos jugadores se enfrentan: cada neurona se inclina hacia uno",
+         "Todas las señales llegan a la respuesta"]
+# Neuronas de la capa 1 que se entienden: nombre puesto al ver qué las enciende y activación alta habitual (percentil 99 en
+# 3.000 partidos del circuito principal, 2024 - junio de 2026). Al reentrenar cambian de sitio: solo valen para esta red.
+NAMED_NET = "ac7bea936a06"
+NAMED = {116: ("Nivel de élite", 1.11), 109: ("Gran sacador", .99), 72: ("Buen restador", .62), 45: ("Veterano sin ritmo", .27),
+         90: ("Flojo en hierba", .32)}
+LIT = .25                                                          # desde qué parte de esa activación se da por encendida
 # -----------------------------------------------------------------
 
 
@@ -48,7 +66,7 @@ def activations(net, data, row, scale):
     ctx, day, surf = T(data["ctx"][[row]]), T(data["day"][[row]]), T(data["surf"][[row]])
     seen, out, players = {}, [], []
     hooks = [m.register_forward_hook(lambda _, i, o, k=k: seen.__setitem__(k, (i[0], o)))
-             for k, m in {"inp": net.inp, "gru": net.gru, "query": net.query, "d1": net.unit[0], "d2": net.unit[3]}.items()]
+             for k, m in {"gru": net.gru, "query": net.query, "d1": net.unit[0], "d2": net.unit[3]}.items()]
     for s, side in enumerate("wl"):
         ix = data["seq"][row, s]
         tsurf = T(data["tsurf"][ix][None])
@@ -58,190 +76,137 @@ def activations(net, data, row, scale):
         att = torch.softmax(((states * seen["query"][1]).sum(-1) / states.shape[-1] ** .5).masked_fill(pad, -1e4), 0)
         x1, x2 = seen["d1"][0][0], seen["d2"][0][0]
         c1 = net.unit[0].weight * x1                                   # aportación de cada entrada a cada neurona
-        h = states.shape[-1]
-        first, extra = c1[:, N_STATIC + N_CTX:], c1[:, :N_STATIC + N_CTX]
+        h, first = states.shape[-1], c1[:, N_STATIC + N_CTX:]
         out.append(u)
-        players.append({"read": torch.flip(F.gelu(seen["inp"][1][0]), [0]), "state": states, "att": att,
-                        "gru_d1": first[:, :h] + first[:, h:], "extra_d1": extra, "extra": x1[:N_STATIC + N_CTX],
-                        "d1": x2, "d1_d2": net.unit[3].weight * x2, "d2": u[0]})
+        players.append({"att": att, "reading": (att[:, None] * states).T, "memory": att @ states,
+                        "gru_d1": first[:, :h] + first[:, h:], "extra": x1[:N_STATIC + N_CTX],
+                        "extra_d1": c1[:, :N_STATIC + N_CTX], "d1": x2, "d1_d2": net.unit[3].weight * x2, "d2": u[0]})
     for hook in hooks:
         hook.remove()
     a, b = torch.cat([out[0], out[1], ctx], 1), torch.cat([out[1], out[0], ctx], 1)
-    ha, hb = F.gelu(net.duel[0](a))[0], F.gelu(net.duel[0](b))[0]
-    n = out[0].shape[1]
-    duel = {"in": net.duel[0].weight[:, :2 * n] * a[0, :2 * n], "h": ha, "out": net.duel[-1].weight[0] * (ha - hb),
+    ha, hb, n = F.gelu(net.duel[0](a))[0], F.gelu(net.duel[0](b))[0], out[0].shape[1]
+    duel = {"in": net.duel[0].weight[:, :2 * n] * a[0, :2 * n], "out": net.duel[-1].weight[0] * (ha - hb),
             "linear": net.linear.weight[0] * T(data["diffs"][row] / scale)}
     npy = lambda d: {k: v.cpu().numpy() for k, v in d.items()}
     return [npy(p) for p in players], npy(duel)
 
 
-# ------------------------------- pintura -------------------------------
-def column(x, n, top, bottom):
-    return np.column_stack([np.full(n, float(x)), np.linspace(top, bottom, n)])
+def named(net):
+    """Las neuronas con nombre, o ninguna si la red no es la que se estudió."""
+    if hashlib.sha1(net.unit[0].weight.detach().cpu().numpy().tobytes()).hexdigest()[:len(NAMED_NET)] == NAMED_NET:
+        return NAMED
+    print("La red ha cambiado: se dibuja sin nombres, porque sus neuronas ya no son las que se estudiaron.")
+    return {}
 
 
-def lines(p, q, strength):
-    """Imagen con una línea de cada p[i] a cada q[j]; strength[j, i] es su brillo."""
-    strength = np.abs(strength)
-    strength = np.clip(strength / (np.quantile(strength, .995) + 1e-9), 0, 1) ** 2.2             # solo destacan las que pesan
-    xs = np.arange(int(p[0, 0]), int(q[0, 0]) + 1)
-    f = (xs - p[0, 0]) / (q[0, 0] - p[0, 0])
-    img = np.zeros(W * H)
-    for i in range(len(p)):
-        y = p[i, 1] + (q[:, 1] - p[i, 1])[:, None] * f
-        steep = np.sqrt(1 + ((q[:, 1] - p[i, 1]) / (q[0, 0] - p[0, 0])) ** 2)
-        k = np.floor(y).astype(int)
-        w = np.broadcast_to((strength[:, i] * steep)[:, None], y.shape)
-        for row, part in ((k, 1 - (y - k)), (k + 1, y - k)):
-            img += np.bincount((row * W + xs).ravel(), (w * part).ravel(), W * H)
-    img = img.reshape(H, W)
-    return img / (np.quantile(img[img > 0], .97) + 1e-9)         # mismo brillo en todos los tramos
-
-
-def dots(points, light, radius):
-    """Neuronas como puntos redondos con el brillo indicado."""
-    img, r = np.zeros((H, W)), int(radius * 3)
-    for (x, y), v in zip(points, light):
-        x0, y0 = int(round(x)), int(round(y))
-        yy, xx = np.mgrid[y0 - r:y0 + r + 1, x0 - r:x0 + r + 1]
-        img[y0 - r:y0 + r + 1, x0 - r:x0 + r + 1] += v * np.clip(radius + .5 - np.hypot(xx - x, yy - y), 0, 1)
-    return img
-
-
+# ------------------------------- la escena -------------------------------
 def unit(v):
     v = np.abs(v)
     return np.clip(v / (np.quantile(v, .97) + 1e-9), 0, 1)
 
 
-def font(size, bold=False):
-    for name in (("segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf") if bold else ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf")):
-        try:
-            return ImageFont.truetype(name, size)
-        except OSError:
-            pass
-    return ImageFont.load_default(size)
+def grid(n, x, y, rows=8):
+    """n neuronas en una pared perpendicular al avance de la señal, centrada en la altura y."""
+    k, cols = np.arange(n), int(np.ceil(n / rows))
+    return np.column_stack([np.full(n, float(x)), y + ((rows - 1) / 2 - k % rows) * STEP, (k // rows - (cols - 1) / 2) * STEP])
 
 
-def render(players, duel, names, title, p_a):
-    n_h, n_d, n_x = players[0]["state"].shape[1], len(players[0]["d1"]), len(players[0]["extra"])
-    colors = (BLUE, ORANGE)
-    out = np.array([[X_OUT, H / 2 + 36]])
-    duel_at, diff_at = column(X_DUEL, len(duel["h"]), 170, 520), column(X_DUEL, len(duel["linear"]), 560, 660)
-    still, flow, nodes = [np.zeros((H, W)) for _ in "ab"], [np.zeros((H, W)) for _ in "ab"], []
-    read = []
-    for s, (p, (top, bottom)) in enumerate(zip(players, HALVES)):
-        at = {"match": column(X_MATCH, SEQ_LEN, top + 6, bottom - 6), "gru": column(X_GRU, n_h, top, top + 188),
-              "extra": column(X_GRU, n_x, top + 204, bottom), "d1": column(X_D1, n_d, top, bottom), "d2": column(X_D2, n_d, top, bottom)}
-        read.append((at, [lines(at["match"][[k]], at["gru"], p["read"][k][:, None]) for k in range(SEQ_LEN)]))
-        parts = [lines(at["gru"], at["d1"], p["gru_d1"]), lines(at["extra"], at["d1"], p["extra_d1"]),
-                 lines(at["d1"], at["d2"], p["d1_d2"]), lines(at["d2"], duel_at, duel["in"][:, s * n_d:(s + 1) * n_d])]
-        parts = [min(1, 64 / n_d) ** (.5 if k < 3 else 1.5) * part for k, part in enumerate(parts)]     # más líneas, menos brillo
-        flow[s] += sum(parts)
-        still[s] += sum(parts) + .12 * sum(read[s][1])
-        nodes += [(at["extra"], unit(p["extra"]), s), (at["d1"], unit(p["d1"]), s), (at["d2"], unit(p["d2"]), s)]
-    for at, c in ((duel_at, duel["out"]), (diff_at, duel["linear"])):         # aquí el color es a quién favorece
-        for s, sign in enumerate((1, -1)):
-            last = 2.6 * lines(at, out, np.maximum(sign * c, 0)[None])
-            flow[s] += last
-            still[s] += last
-            nodes.append((at, unit(np.maximum(sign * c, 0)), s))
+def scene(players, duel, p_a, names):
+    """Neuronas [x, y, z, brillo, jugador, capa, orden], conexiones [desde, hasta, fuerza] y nombres [neurona, nombre, ¿encendida?]."""
+    nodes, edges, tags, count = [], [], [], 0
 
-    xs = np.arange(W)
-    small, mid, big = font(19), font(24, True), font(46, True)
-    total = READ + LOOK + FLOW + HOLD + FADE
+    def add(at, light, side, layer):
+        nonlocal count
+        side = np.broadcast_to(side, len(at))
+        nodes.extend([*np.round(p, 1).tolist(), round(float(v), 3), int(s), layer, i] for i, (p, v, s) in enumerate(zip(at, light, side)))
+        count += len(at)
+        return count - len(at)
 
-    def frame(f):
-        step = min(f * SEQ_LEN // READ, SEQ_LEN - 1)
-        reading, looking = f < READ, READ <= f < READ + LOOK
-        go = np.clip((f - READ - LOOK) / FLOW, 0, 1)
-        front = X_GRU - 60 + go * (X_OUT - X_GRU + 130) if f >= READ + LOOK else -999
-        wave = np.where(xs < front, .22, 0) + .75 * np.exp(-((xs - front) / 42) ** 2) * (go < 1)
-        dim = 1 - np.clip((f - (total - FADE)) / FADE, 0, 1) * .85
-        light = [np.zeros((H, W)) for _ in "ab"]
-        for s, p in enumerate(players):
-            at, by_match = read[s]
-            light[s] += .045 * still[s] + flow[s] * wave
-            seen = np.zeros(SEQ_LEN)
-            if reading:
-                for back in range(4):
-                    if step - back >= 0:
-                        light[s] += .55 * .5 ** back * by_match[step - back]
-                        seen[step - back] = .5 ** back
-                state = unit(p["state"][step])
-            else:                                                     # la atención decide qué partidos pesan más
-                seen = p["att"] / p["att"].max()
-                strength = .28 if looking else .09
-                light[s] += strength * sum(v * img for v, img in zip(seen, by_match))
-                state = unit(p["att"] @ p["state"])
-            light[s] += dots(at["match"], .25 + 1.6 * seen, min(3.6, 130 / SEQ_LEN)) + dots(at["gru"], .25 + 1.3 * state, 1.9)
-        for at, v, s in nodes:
-            on = 2.5 * np.interp(at[0, 0], xs, wave)
-            light[s] += dots(at, .10 + v * min(3 * on, 1.4), 1.9)
-        done = np.clip((go - .93) / .07, 0, 1)
-        if done:
-            light[0 if p_a >= .5 else 1] += dots(out, [1.6 * done], 11)
-        rgb = np.zeros((H, W, 3))
-        for img, color in zip(light, colors):
-            glow = img + .7 * gaussian_filter(img, 4) + .5 * gaussian_filter(img[::4, ::4], 4).repeat(4, 0).repeat(4, 1)
-            core = 1 - np.exp(-.35 * np.clip(img - .7, 0, None))
-            rgb += (1 - np.exp(-1.1 * glow * dim))[..., None] * color + (core * dim)[..., None] * 150
-        pic = Image.fromarray(np.clip(BACK + rgb, 0, 255).astype(np.uint8))
-        draw = ImageDraw.Draw(pic)
-        draw.text((W / 2, 24), title, font=mid, fill=(235, 240, 250), anchor="mm")
-        for x, label in ((X_MATCH - 36, f"Últimos {SEQ_LEN} partidos"), (X_GRU - 62, "Memoria (GRU)"), (X_D1 - 34, "Capa 1"),
-                         (X_D2 - 34, "Capa 2"), (X_DUEL - 30, "Duelo")):
-            draw.text((x, 62), label, font=small, fill=(165, 178, 205), anchor="lm")
-        for s, (name, (top, bottom)) in enumerate(zip(names, HALVES)):
-            draw.text((X_MATCH - 36, top - 24 if s == 0 else bottom + 20), name, font=mid,
-                      fill=tuple(int(c) for c in colors[s]), anchor="lm")
-        draw.text((X_GRU, HALVES[1][1] + 20), "+ estado actual", font=small, fill=(165, 178, 205), anchor="mm")
-        draw.text((X_DUEL, 680), "diferencias", font=small, fill=(165, 178, 205), anchor="mm")
-        if done:
-            for s, (y, p) in enumerate(((H / 2 - 40, p_a), (H / 2 + 112, 1 - p_a))):
-                c = tuple(int(BACK[k] + (colors[s][k] - BACK[k]) * done * dim) for k in range(3))
-                draw.text((X_OUT + 90, y), f"{100 * p:.0f} %", font=big, fill=c, anchor="mm")
-                draw.text((X_OUT + 90, y + 38), names[s].split()[-1], font=small, fill=c, anchor="mm")
-        return pic
+    def connect(start_a, start_b, c):
+        """c[j, i]: lo que aporta la neurona i a la neurona j."""
+        top = np.argsort(-np.abs(c), axis=1)[:, :STRONGEST]
+        w = unit(np.take_along_axis(c, top, 1))
+        edges.extend([int(start_a + i), int(start_b + j), round(float(w[j, k]), 3)] for j in range(len(c)) for k, i in enumerate(top[j]))
 
-    with ThreadPoolExecutor(8) as pool:
-        return list(pool.map(frame, range(total)))
+    favors = (duel["out"] < 0).astype(int)
+    second = []
+    for s, p in enumerate(players):
+        y = GAP * (1 - 2 * s)
+        read = add(grid(SEQ_LEN, X[0], y), p["att"] / p["att"].max(), s, 0)
+        memory = add(grid(len(p["memory"]), X[1], y), unit(p["memory"]), s, 1)
+        extra = add(grid(len(p["extra"]), X[1] + 30, y * .27, 2), unit(p["extra"]), s, 1)
+        one = add(grid(len(p["d1"]), X[2], y), unit(p["d1"]), s, 2)
+        two = add(grid(len(p["d2"]), X[3], y), unit(p["d2"]), s, 3)
+        tags.extend([int(one + j), name, int(p["d1"][j] > LIT * high)] for j, (name, high) in names.items())
+        connect(read, memory, p["reading"])
+        connect(memory, one, p["gru_d1"])
+        edges.extend([int(extra + i), int(one + np.abs(p["extra_d1"][:, i]).argmax()), .6] for i in range(len(p["extra"])))
+        connect(one, two, p["d1_d2"])
+        second.append(two)
+    fight = add(grid(len(favors), X[4], 0, 10), unit(duel["out"]), favors, 4)
+    n = len(players[0]["d2"])
+    for s in (0, 1):
+        connect(second[s], fight, duel["in"][:, s * n:(s + 1) * n])
+    direct = add(grid(len(duel["linear"]), X[4], -150, 2), unit(duel["linear"]), (duel["linear"] < 0).astype(int), 4)
+    answer = add(np.array([[X[5], 70., 0.], [X[5], -70., 0.]]), [p_a, 1 - p_a], np.array([0, 1]), 5)
+    for start, c in ((fight, duel["out"]), (direct, duel["linear"])):
+        edges.extend([int(start + i), int(answer + (v < 0)), round(float(w), 3)] for i, (v, w) in enumerate(zip(c, unit(c))))
+    top = GAP + 5.2 * STEP
+    labels = [[f"{SEQ_LEN} partidos", X[0], top, 0, 0], ["Memoria", X[1], top, 0, 1],
+              ["Capa 1", X[2], top, 0, 2], ["Capa 2", X[3], top, 0, 3],
+              ["Duelo", X[4], 6.6 * STEP, 0, 4], ["diferencias", X[4], -150 - 2.2 * STEP, 0, 4]]
+    return {"nodes": nodes, "edges": edges, "labels": labels, "tags": tags}
 
 
-def save_gif(frames, path):
-    """Una sola paleta para todos los fotogramas: el fondo no parpadea y el fichero ocupa menos."""
-    sample = Image.new("RGB", (W, H * 4 + 120))
-    for k, c in enumerate((BLUE, ORANGE)):                            # los colores vivos ocupan poco: se asegura su sitio
-        sample.paste(tuple(int(v) for v in c), (0, H * 4 + 60 * k, W, H * 4 + 60 * (k + 1)))
-    for k, f in enumerate((READ // 2, READ + 4, READ + LOOK + FLOW // 2, len(frames) - FADE - 2)):
-        sample.paste(frames[f], (0, H * k))
-    palette = sample.quantize(COLORS, method=Image.Quantize.MEDIANCUT)
-    flat = [f.quantize(palette=palette, dither=Image.Dither.NONE) for f in frames]
-    path.parent.mkdir(exist_ok=True)
-    flat[0].save(path, save_all=True, append_images=flat[1:], duration=FRAME_MS, loop=0, optimize=False, disposal=1)
+# ------------------------------- la página y la imagen -------------------------------
+def browser():
+    options = [shutil.which(n) for n in ("msedge", "chrome", "google-chrome", "chromium")]
+    options += [rf"C:\Program Files{x}\{p}" for x in ("", " (x86)")
+                for p in (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe")]
+    return next((o for o in options if o and Path(o).exists()), None)
+
+
+def capture(page):
+    """El navegador pinta los fotogramas en la propia página y los devuelve escritos en ella."""
+    program = browser()
+    if program is None:
+        raise SystemExit("Hace falta Edge o Chrome para la imagen. La página ya está hecha: usa --no-image.")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+        url = page.resolve().as_uri() + f"#frames={SIZE[0]}x{SIZE[1]}x{FPS}"
+        done = subprocess.run([program, "--headless=new", "--disable-gpu", f"--user-data-dir={profile}",
+                               "--virtual-time-budget=600000", "--dump-dom", url],
+                              capture_output=True, text=True, encoding="utf-8", timeout=600)
+    shots = re.findall(r"data:image/webp;base64,([A-Za-z0-9+/=]+)", done.stdout)
+    if not shots:
+        raise SystemExit(f"El navegador no ha devuelto fotogramas: {done.stderr[-500:]}")
+    return [Image.open(io.BytesIO(base64.b64decode(s))).convert("RGB") for s in shots]
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--tourney", default="Roland Garros")
-    ap.add_argument("--year", type=int, default=2025)
-    ap.add_argument("--round", default="F")
+    ap.add_argument("--no-image", action="store_true", help="solo la página")
     args = ap.parse_args()
 
-    m = pd.read_csv("atp_matches_serve.csv", low_memory=False, parse_dates=["tourney_date"])
-    data, k, _ = prepare(m)
-    hit = (k["tourney_name"] == args.tourney) & (k["tourney_date"].dt.year == args.year) & (k["round"] == args.round)
-    row = int(np.where(hit)[0][0])
-    match = k.iloc[row]
+    data, k, _ = prepare(pd.read_csv("atp_matches_serve.csv", low_memory=False, parse_dates=["tourney_date"]))
     model = NeuralModel.load("neural_trainval")
-    p_a = float(model.winner_proba(data, np.array([row]))[0])
-    names = [match["winner_name"], match["loser_name"]]
-    print(f"{names[0]} {p_a:.1%} - {names[1]} {1 - p_a:.1%} (ganó {names[0]}) | red entrenada hasta {model.trained_until}")
-    players, duel = activations(model.nets[0], data, row, model.scale)
-    rounds = {"F": "Final", "SF": "Semifinal", "QF": "Cuartos de final"}
-    frames = render(players, duel, names, f"{rounds.get(args.round, args.round)} de {args.tourney} {args.year}", p_a)
-    save_gif(frames, OUTPUT)
-    print(f"Guardado: {OUTPUT} ({len(frames)} fotogramas, {OUTPUT.stat().st_size / 1e6:.1f} MB)")
-    return frames
+    known, out = named(model.nets[0]), []
+    for tourney, year, rnd in MATCHES:
+        hit = (k["tourney_name"].str.lower() == tourney.lower()) & (k["tourney_date"].dt.year == year) & (k["round"] == rnd)
+        row = int(np.where(hit)[0][0])
+        p_a = float(model.winner_proba(data, np.array([row]))[0])
+        names = [k.at[k.index[row], c] for c in ("winner_name", "loser_name")]
+        print(f"{tourney} {year}: {names[0]} {p_a:.1%} - {names[1]} {1 - p_a:.1%} (ganó {names[0]})")
+        out.append({**scene(*activations(model.nets[0], data, row, model.scale), p_a, known), "names": names,
+                    "answer": [round(p_a, 4), round(1 - p_a, 4)], "title": f"{ROUNDS.get(rnd, rnd)} de {tourney} {year}",
+                    "steps": STEPS, "verdict": f"Ganó {names[0]}. La red solo conocía partidos anteriores."})
+    PAGE.parent.mkdir(exist_ok=True)
+    found = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
+    PAGE.write_text(TEMPLATE.read_text(encoding="utf-8").replace("/*DATA*/[]", found), encoding="utf-8")
+    print(f"Guardado: {PAGE} ({PAGE.stat().st_size / 1e6:.1f} MB) | red entrenada hasta {model.trained_until}")
+    if not args.no_image:
+        frames = capture(PAGE)
+        frames[0].save(IMAGE, save_all=True, append_images=frames[1:], duration=round(1000 / FPS), loop=0, quality=QUALITY)
+        print(f"Guardado: {IMAGE} ({len(frames)} fotogramas, {IMAGE.stat().st_size / 1e6:.1f} MB)")
 
 
 if __name__ == "__main__":

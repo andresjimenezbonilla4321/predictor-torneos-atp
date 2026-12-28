@@ -48,7 +48,8 @@ def _season():
             players = [w for w, _ in pairs]
         surface, best_of = rng.choice(["Hard", "Clay", "Grass"]), int(rng.choice([3, 5]))
         for i, (name, w, l) in enumerate(games):
-            r = {"tourney_id": f"T{t:02d}", "tourney_date": date, "round": name, "match_num": 300 - i, "best_of": best_of,
+            r = {"tourney_id": f"T{t:02d}", "tourney_name": f"T{t:02d}", "tourney_date": date, "round": name,
+                 "match_num": 300 - i, "best_of": best_of,
                  "surface": surface if t != 7 else np.nan, "level_source": "main" if t % 3 else "challenger", "is_qualifying": 0,
                  "score": rng.choice(["6-4 6-3", "7-6(5) 3-6 6-2", "6-1 6-0"]), "is_retirement": int(rng.random() < .1),
                  "has_stats": int(rng.random() < .8)}

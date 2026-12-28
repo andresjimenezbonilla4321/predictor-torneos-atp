@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La red neuronal trabajando en un partido</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05070f; color: #dfe7f7; font-family: "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+  canvas:active { cursor: grabbing; }
+  #bar { position: fixed; left: 16px; bottom: 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  button, select { background: #121a30; color: #dfe7f7; border: 1px solid #2a3860; border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
+  button:hover, select:hover { background: #1b2647; }
+  button:focus-visible, select:focus-visible { outline: 2px solid #46afff; outline-offset: 2px; }
+  .capture #bar { display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar">
+  <button id="play">Pausa</button>
+  <button id="again">Repetir</button>
+  <select id="match" aria-label="Partido"></select>
+  <select id="speed" aria-label="Velocidad"><option value="0.5">Lento</option><option value="1" selected>Normal</option><option value="2">Rápido</option></select>
+</div>
+<script>
+// Los datos los escribe draw_network.py: son las activaciones y aportaciones reales de la red en cada partido.
+const MATCHES = /*DATA*/[];
+
+const canvas = document.getElementById("c"), g = canvas.getContext("2d");
+const COLORS = [[70, 175, 255], [255, 150, 60]];
+const TRAVEL = 0.8, END_HOLD = 4.5;
+let W = 0, H = 0, foot = 0, net = null, clock = 0, playing = true, speed = 1, turn = [0, 0];
+
+function random(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+
+// Cuándo se enciende cada neurona: cuando le llega la última señal. Solo entonces la envía a las siguientes.
+function schedule(match) {
+  const rnd = random(7), n = match.nodes.map(([x, y, z, act, side, layer]) => ({ x, y, z, act, side, layer, at: 0 }));
+  const inputs = n.filter(v => v.layer === 0), order = Math.max(...match.nodes.map(v => v[6]));
+  match.nodes.forEach((v, i) => { if (v[5] === 0) n[i].at = 0.35 + 2.4 * v[6] / (order || 1); });
+  const edges = match.edges.map(([a, b, w]) => ({ a, b, w, go: 0, end: 0 }));
+  const last = Math.max(...n.map(v => v.layer));
+  for (let layer = 1; layer <= last; layer++) {
+    const into = edges.filter(e => n[e.b].layer === layer), got = new Map();
+    // las neuronas de una capa no se encienden a la vez: la señal cruza la capa como una ola
+    const ready = Math.min(...into.map(e => n[e.a].at));
+    for (const e of into) {
+      e.go = n[e.a].at + 0.35 * rnd(); e.end = e.go + TRAVEL * (0.85 + 0.35 * rnd()); got.set(e.b, Math.max(got.get(e.b) || 0, e.end));
+    }
+    n.forEach((v, i) => { if (v.layer === layer) v.at = got.get(i) || ready + TRAVEL; });
+  }
+  const span = Array.from({ length: last + 1 }, (_, k) => { const t = n.filter(v => v.layer === k).map(v => v.at).sort((a, b) => a - b); return [t[Math.floor(t.length * 0.05)], t[t.length - 1]]; });
+  const xs = Array.from({ length: last + 1 }, (_, k) => { const t = n.filter(v => v.layer === k); return t.reduce((s, v) => s + v.x, 0) / t.length; });
+  return { ...match, nodes: n, edges, span, xs, last, done: span[last][1], total: span[last][1] + END_HOLD };
+}
+
+const ease = u => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
+const mix = (a, b, u) => a + (b - a) * u;
+
+function camera(t) {
+  let front = net.xs[0];
+  for (let k = 1; k <= net.last; k++) front = mix(front, net.xs[k], ease((t - net.span[k - 1][0]) / (net.span[k][1] - net.span[k - 1][0])));
+  const out = ease((t - net.done + 0.5) / 1.8), wide = Math.min(1, W / H / 1.5);
+  return { x: mix(front * 0.80 + 40, 105, out), yaw: mix(-0.95 + 0.035 * t, -0.50, out) + turn[0], pitch: mix(0.17, 0.13, out) + turn[1],
+           dist: mix(730, 1060, out) / wide };
+}
+
+function projector(cam) {
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), f = H * 1.18;
+  return (x, y, z) => {
+    x -= cam.x;
+    const x1 = x * cy + z * sy, z1 = -x * sy + z * cy, y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp + cam.dist, s = f / Math.max(60, z2);
+    return [W / 2 + x1 * s, H * 0.50 - y1 * s, s];
+  };
+}
+
+// Resplandor: un dibujo pequeño por color que se estampa miles de veces.
+const glow = [...COLORS, [225, 235, 255]].map(([r, gr, b]) => {
+  const s = document.createElement("canvas"); s.width = s.height = 64;
+  const q = s.getContext("2d"), a = q.createRadialGradient(32, 32, 0, 32, 32, 32);
+  a.addColorStop(0, "rgba(255,255,255,1)"); a.addColorStop(0.14, `rgba(${r},${gr},${b},.95)`); a.addColorStop(0.4, `rgba(${r},${gr},${b},.22)`); a.addColorStop(1, `rgba(${r},${gr},${b},0)`);
+  q.fillStyle = a; q.fillRect(0, 0, 64, 64); return s;
+});
+function stamp(x, y, r, alpha, color) { if (alpha > 0.01) { g.globalAlpha = Math.min(1, alpha); g.drawImage(glow[color], x - r, y - r, 2 * r, 2 * r); } }
+const bezier = (p, u) => { const v = 1 - u; return [0, 1].map(k => v * v * v * p[0][k] + 3 * v * v * u * p[1][k] + 3 * v * u * u * p[2][k] + u * u * u * p[3][k]); };
+
+function text(s, x, y, size, color, align = "center", weight = 400) {
+  g.font = `${weight} ${size}px "Segoe UI", system-ui, sans-serif`; g.textAlign = align; g.textBaseline = "middle"; g.lineJoin = "round";
+  g.lineWidth = size * 0.28; g.strokeStyle = "rgba(5,7,15,.85)"; g.strokeText(s, x, y); g.fillStyle = color; g.fillText(s, x, y);
+}
+
+function draw(t) {
+  const project = projector(camera(t)), at = net.nodes.map(v => project(v.x, v.y, v.z)), unit = H / 720;
+  g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+  const back = g.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, Math.max(W, H) * 0.75);
+  back.addColorStop(0, "#0c1328"); back.addColorStop(1, "#04060c"); g.fillStyle = back; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = "lighter";
+
+  // conexiones: tenues antes de usarse, encendidas al pasar la señal y después apagándose poco a poco
+  const LEVELS = 10, paths = COLORS.map(() => Array.from({ length: LEVELS }, () => new Path2D())), moving = [];
+  for (const e of net.edges) {
+    const a = net.nodes[e.a], b = net.nodes[e.b], pa = at[e.a], pb = at[e.b], mx = (a.x + b.x) / 2;
+    const p = [pa, project(mx, a.y, a.z), project(mx, b.y, b.z), pb];
+    const light = t < e.go ? 0.03 : t < e.end ? 0.05 + 0.10 * e.w : 0.04 + e.w * (0.07 + 0.30 * Math.exp(-(t - e.end) / 0.35));
+    const path = paths[a.side][Math.min(LEVELS - 1, Math.floor(light * LEVELS / 0.42))];
+    path.moveTo(pa[0], pa[1]); path.bezierCurveTo(p[1][0], p[1][1], p[2][0], p[2][1], pb[0], pb[1]);
+    if (t >= e.go && t < e.end) moving.push([e, p, a.side]);
+  }
+  g.lineWidth = 0.9 * unit;
+  paths.forEach((levels, side) => levels.forEach((path, k) => { g.globalAlpha = (k + 0.5) * 0.42 / LEVELS; g.strokeStyle = `rgb(${COLORS[side]})`; g.stroke(path); }));
+
+  // las señales que viajan ahora mismo de una neurona a otra
+  g.lineCap = "round";
+  for (const [e, p, side] of moving) {
+    const u = (t - e.go) / (e.end - e.go), head = bezier(p, u), tail = bezier(p, Math.max(0, u - 0.10));
+    g.globalAlpha = 0.25 + 0.45 * e.w; g.strokeStyle = `rgb(${COLORS[side]})`; g.lineWidth = (1.1 + 1.6 * e.w) * unit;
+    g.beginPath(); g.moveTo(...tail); g.lineTo(...head); g.stroke();
+    stamp(...head, (6 + 7 * e.w) * unit, 0.6 + 0.4 * e.w, side);
+  }
+
+  // neuronas: destello al recibir la señal y luego su brillo real
+  net.nodes.forEach((v, i) => {
+    const [x, y, s] = at[i], since = t - v.at, big = v.layer === net.last ? 3.2 : 1;
+    stamp(x, y, 6.5 * s * big, since < 0 ? 0.30 : 0.12, 2);
+    if (since >= 0) {
+      const flash = Math.exp(-since / 0.28), rise = Math.min(1, since / 0.06);
+      stamp(x, y, (6.5 + 5 * v.act + 8 * flash) * s * big, rise * Math.min(1, 0.18 + 0.62 * v.act + 0.5 * flash), v.side);
+    }
+  });
+
+  g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+  net.labels.forEach(([label, x, y, z, layer]) => {
+    const [px, py] = project(x, y, z);
+    if (py < 48 * unit || (px < 210 * unit && py < 100 * unit)) return;          // no pisa el título ni los nombres
+    const on = ease((t - net.span[layer][0] + 0.3) / 0.4);
+    g.globalAlpha = 0.25 + 0.65 * on; text(label, px, py, 15 * unit, "#b9c6e4");
+  });
+  // las neuronas que se entienden dicen su nombre cuando les llega la señal; en gris, las que se quedan apagadas
+  const size = 14 * unit, placed = [];
+  const tags = net.tags.map(([i, name, lit]) => ({ v: net.nodes[i], lit, label: lit ? name : `${name} (apagada)`, x: at[i][0], y: at[i][1], r: 7 * at[i][2] }));
+  for (const q of tags.sort((m, n) => n.y - m.y)) {
+    g.font = `${q.lit ? 600 : 400} ${size}px "Segoe UI", system-ui, sans-serif`;
+    const left = q.x < project(q.v.x, q.v.y, 0)[0], width = g.measureText(q.label).width, tx = q.x + (left ? -1 : 1) * (q.r + 7 * unit);
+    const from = left ? tx - width : tx, box = { a: from - 6 * unit, b: from + width + 6 * unit, y: q.y };
+    for (const o of placed) if (box.a < o.b && o.a < box.b && box.y > o.y - 1.35 * size && box.y < o.y + 1.35 * size) box.y = o.y - 1.35 * size;   // sin pisarse
+    placed.push(box);
+    // aparece al llegar la señal y se desvanece si se sale por el borde o llega al título
+    const show = ease((t - q.v.at) / 0.35) * ease((from - 2 * unit) / (24 * unit)) * ease((box.y - 46 * unit) / (14 * unit));
+    if (show <= 0) continue;
+    g.globalAlpha = show * (q.lit ? 1 : 0.8); g.strokeStyle = q.lit ? "#fff" : "#8d9ab8"; g.lineWidth = 1.4 * unit;
+    g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.stroke();
+    if (box.y !== q.y) { g.beginPath(); g.moveTo(q.x, q.y - q.r); g.lineTo(tx - (left ? -4 : 4) * unit, box.y); g.stroke(); }
+    text(q.label, tx, box.y, size, q.lit ? "#fff" : "#b4bfd8", left ? "right" : "left", q.lit ? 600 : 400);
+  }
+  g.globalAlpha = 1;
+  text(net.title, W / 2, 30 * unit, 23 * unit, "#eef3ff", "center", 600);
+  net.names.forEach((name, s) => text(name, 26 * unit, s ? H - foot - 76 * unit : 72 * unit, 22 * unit, `rgb(${COLORS[s]})`, "left", 600));
+
+  let step = 0;
+  for (let k = 1; k <= net.last; k++) if (t > net.span[k - 1][0] + (k === 1 ? 1.2 : 0.35)) step = k;
+  const finished = t > net.done;
+  if (!finished) text(net.steps[step], W / 2, H - foot - 34 * unit, 20 * unit, "#d5def3");
+
+  // la respuesta
+  const show = ease((t - net.done + 0.05) / 0.5);
+  if (show > 0) {
+    net.nodes.forEach((v, i) => {
+      if (v.layer !== net.last) return;
+      const [x, y] = at[i], p = net.answer[v.side], win = p >= 0.5;
+      g.globalAlpha = show; text(`${Math.round(100 * p)} %`, x + 34 * unit, y - 4 * unit, (win ? 50 : 36) * unit, `rgb(${COLORS[v.side]})`, "left", 700);
+      text(net.names[v.side].split(" ").pop(), x + 36 * unit, y + (win ? 34 : 26) * unit, 18 * unit, "#dfe7f7", "left");
+    });
+    g.globalAlpha = show; text(net.verdict, W / 2, H - foot - 34 * unit, 20 * unit, "#d5def3"); g.globalAlpha = 1;
+  }
+}
+
+function resize(w, h, ratio) { W = w * ratio; H = h * ratio; canvas.width = W; canvas.height = H; }
+function choose(i) { net = schedule(MATCHES[i]); clock = 0; }
+
+const wanted = /frames=(\d+)x(\d+)x(\d+)/.exec(location.hash);
+if (wanted) {                                   // draw_network.py pide así los fotogramas del GIF
+  const [w, h, fps] = wanted.slice(1).map(Number);
+  document.body.className = "capture"; resize(w, h, 1); choose(0);
+  const out = document.createElement("pre"); out.id = "frames";
+  const shots = []; for (let t = 0; t < net.total; t += 1 / fps) { draw(t); shots.push(canvas.toDataURL("image/webp", 0.95)); }
+  out.textContent = shots.join("\n"); document.body.append(out);
+} else {
+  const fit = () => {                           // 'foot': el hueco de los botones, para que no tapen el texto
+    const ratio = Math.min(2, devicePixelRatio || 1);
+    resize(innerWidth, innerHeight, ratio); foot = (document.getElementById("bar").offsetHeight + 8) * ratio;
+  };
+  const pick = document.getElementById("match"), play = document.getElementById("play");
+  MATCHES.forEach((m, i) => pick.add(new Option(m.title, i)));
+  addEventListener("resize", fit); fit(); choose(0);
+  pick.onchange = () => choose(+pick.value);
+  document.getElementById("speed").onchange = e => { speed = +e.target.value; };
+  document.getElementById("again").onclick = () => { clock = 0; };
+  play.onclick = () => { playing = !playing; play.textContent = playing ? "Pausa" : "Seguir"; };
+  let from = null;
+  canvas.onpointerdown = e => { from = [e.clientX, e.clientY, ...turn]; canvas.setPointerCapture(e.pointerId); };
+  canvas.onpointermove = e => { if (from) turn = [from[2] + (e.clientX - from[0]) * 0.005, Math.max(-1, Math.min(1, from[3] + (e.clientY - from[1]) * 0.004))]; };
+  canvas.onpointerup = canvas.onpointercancel = () => { from = null; };
+  let before = performance.now();
+  (function tick(now) {
+    const dt = Math.min(0.05, (now - before) / 1000); before = now;
+    if (playing) clock += dt * speed;
+    if (clock > net.total) { const next = (+pick.value + 1) % MATCHES.length; pick.value = next; choose(next); }
+    draw(clock); requestAnimationFrame(tick);
+  })(before);
+}
+</script>
+</body>
+</html>

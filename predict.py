@@ -93,10 +93,10 @@ class Predictor:
             cand = p[mask]
         if cand.empty:
             raise ValueError(f"No encuentro al jugador '{query}'")
-        # si hay varios, el que más partidos tiene en los datos
-        cand = cand.sort_values("n_matches", ascending=False)
-        # solo se avisa si el segundo candidato también tiene bastantes partidos
-        if len(cand) > 1 and cand["n_matches"].iloc[1] >= max(1, 0.2 * cand["n_matches"].iloc[0]):
+        # si hay varios, primero quien está en el ranking de esa semana (sigue en activo) y después quien más partidos tiene
+        cand = cand.assign(active=cand.index.isin(list(self.rank))).sort_values(["active", "n_matches"], ascending=False)
+        # solo se avisa si otro candidato también tiene bastantes partidos
+        if len(cand) > 1 and cand["n_matches"].iloc[1:].max() >= max(1, 0.2 * cand["n_matches"].iloc[0]):
             others = ", ".join(cand["name"].iloc[1:4])
             print(f"Aviso: '{query}' es ambiguo; uso {cand['name'].iloc[0]} (otros: {others})")
         return int(cand.index[0])

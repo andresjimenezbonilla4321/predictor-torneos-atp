@@ -1,25 +1,24 @@
 SIMULADOR REALISTA | precios históricos de Kalshi | reserva final cerrada | no apuesta dinero
-5,530 partidos jugados y 183 que no se jugaron, del 02-07-2025 al 05-06-2026
+5,530 partidos jugados y 183 que no se jugaron, del 03-07-2025 al 05-06-2026
 
 1) DEL PAPEL A LA REALIDAD. Por dólar invertido, IC 95 % por torneos; cada fila añade un coste a la anterior
                                                         apuestas  invertido              CLV              ROI  ganancia
-   sin costes (punto medio, siempre se compra)               603   33,991 $   +8.1% ±  1.8%  +18.0% ±  6.0%  +6,109 $
-   + diferencial                                             603   34,847 $   +5.5% ±  1.7%  +15.1% ±  5.9%  +5,253 $
-   + comisión                                                603   35,732 $   +2.9% ±  1.6%  +12.2% ±  5.7%  +4,368 $
-   + retraso (se mira cada 5 min) y orden con límite         491   29,205 $   +3.1% ±  1.6%  +10.3% ±  6.1%  +2,995 $
-   + límites (solo lo negociado en 30 min)                   271    6,386 $   +2.2% ±  2.3%  +16.6% ± 12.1%  +1,060 $
-   + partidos que no se juegan = REALISTA                    271    6,581 $   +2.0% ±  2.2%  +15.9% ± 11.7%  +1,048 $
+   sin costes (punto medio, siempre se compra)               584   32,536 $   +8.4% ±  1.8%  +16.5% ±  6.0%  +5,364 $
+   + diferencial                                             584   33,369 $   +5.7% ±  1.7%  +13.6% ±  5.8%  +4,531 $
+   + comisión                                                584   34,229 $   +3.1% ±  1.7%  +10.7% ±  5.7%  +3,671 $
+   + retraso (se mira cada 5 min) y orden con límite         479   28,333 $   +3.3% ±  1.6%  +11.5% ±  6.4%  +3,267 $
+   + límites (solo lo negociado en 30 min)                   262    6,160 $   +2.5% ±  2.4%  +18.5% ± 13.1%  +1,140 $
+   + partidos que no se juegan = REALISTA                    262    6,349 $   +2.2% ±  2.3%  +17.8% ± 12.6%  +1,128 $
 
 2) LA MISMA SIMULACIÓN REALISTA, POR PARTES (sin los partidos que no se juegan)
-   ATP                                                       132    3,479 $   +2.3% ±  3.6%  +14.4% ± 15.6%    +502 $
-   Challenger                                                139    2,908 $   +2.1% ±  2.9%  +19.2% ± 19.2%    +557 $
-   2025Q4                                                     21      815 $   -1.6% ±  2.6%   +1.9% ± 19.5%     +16 $
-   2026Q1                                                     80    1,410 $   +8.7% ±  6.7%  +14.6% ± 29.2%    +206 $
-   2026Q2                                                    151    3,590 $   +1.1% ±  2.6%  +18.5% ± 16.7%    +665 $
+   ATP                                                       127    3,338 $   +2.8% ±  3.8%  +15.3% ± 17.9%    +511 $
+   Challenger                                                135    2,822 $   +2.1% ±  3.0%  +22.3% ± 19.4%    +629 $
+   2026Q1                                                     81    1,505 $   +7.4% ±  6.6%  +23.4% ± 28.5%    +352 $
+   2026Q2                                                    149    3,620 $   +1.1% ±  2.7%  +19.6% ± 18.4%    +708 $
    con la red barajada                                         5      348 $   -2.2% ±  2.0%  +13.1% ± 43.3%     +46 $
 
 3) PUERTA 3
-   NO  1,000 apuestas: 271
-   NO  CLV positivo con IC que excluya el 0: +2.0% ± 2.2%
-   sí  ROI no negativo: +15.9% ± 11.7%
+   NO  1,000 apuestas: 262
+   NO  CLV positivo con IC que excluya el 0: +2.2% ± 2.3%
+   sí  ROI no negativo: +17.8% ± 12.6%
    Puerta 3: NO SUPERADA

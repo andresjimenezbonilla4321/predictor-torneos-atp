@@ -260,7 +260,7 @@ def _toy_matches(n=60, players=8, seed=0):
     pairs = np.array([rng.choice(players, 2, replace=False) for _ in range(n)])
     m = pd.DataFrame({
         "winner_id": pairs[:, 0], "loser_id": pairs[:, 1], "tourney_date": pd.date_range("2020-01-06", periods=n, freq="W"),
-        "tourney_id": [f"T{i}" for i in range(n)], "round_order": 11,
+        "tourney_id": [f"T{i}" for i in range(n)], "tourney_name": "Toy", "round_order": 11,
         "surface": rng.choice(["Hard", "Clay", "Grass"], n), "level_source": "main", "best_of": rng.choice([3, 5], n),
         "is_retirement": 0, "is_qualifying": 0, "has_stats": 1, "score": rng.choice(["6-4 6-3", "7-6(5) 3-6 6-2"], n)})
     for o in ("winner", "loser"):
@@ -337,6 +337,36 @@ def test_neural_is_antisymmetric_and_matches_history():
         assert p[0] + p[1] == pytest.approx(1.0, abs=1e-6)
 
 
+def test_score_labels():
+    from neural import SCORES, score_labels
+    low = {name: first for name, (first, _) in SCORES.items()}
+
+    def labels(score, best_of=3, retired=0, name="Toy"):
+        k = pd.DataFrame([{"score": score, "best_of": best_of, "is_retirement": retired, "tourney_name": name}])
+        return {c: v + low[c] for c, v in zip(SCORES, score_labels(k)[0]) if v >= 0}
+
+    assert labels("7-6(5) 3-6 6-2") == {"set1": 1, "lost3": 1, "games3": 30, "margin3": 2}
+    assert labels("4-6 6-3 6-4 6-4", best_of=5) == {"set1": 0, "lost5": 1, "games5": 39, "margin5": 5}
+    assert labels("6-7(4) 6-4 9-7") == {"set1": 0, "lost3": 1, "games3": 36, "margin3": 2}      # el set largo cuenta como 7-6
+    assert labels("6-4 3-2", retired=1) == {"set1": 1}                       # solo vale el set que terminó
+    assert labels("6-4 4-6 [10-8]") == {"set1": 1}                           # super tie-break
+    assert labels("4-2 4-1", name="Next Gen Finals") == {} and labels("W/O") == {}
+
+
+def test_score_outputs_only_help_to_train():
+    """El marcador del partido no puede cambiar quién gana, ni la red mirarlo al predecir."""
+    from neural import _forward, _to_device, prepare
+    data, k, _ = prepare(_toy_matches())
+    model, rows = _untrained_model(1), np.arange(len(k))
+    other = data | {"score": np.full_like(data["score"], -1)}
+    np.testing.assert_array_equal(model.winner_proba(data, rows), model.winner_proba(other, rows))
+    net = model.nets[0].train()
+    z, score = _forward(net, _to_device(data, model.scale), torch.as_tensor(rows, device=net.score_base.device), with_score=True)
+    assert score.shape == (len(k), len(net.score_base))
+    score.sum().backward()
+    assert net.linear.weight.grad is None and net.duel[-1].weight.grad is None         # no toca las capas que deciden quién gana
+
+
 def test_joined_circuits_do_not_mix():
     """Al unir los partidos masculinos y femeninos, cada partido conserva sus entradas y su historial."""
     from neural import join, prepare
@@ -361,6 +391,17 @@ def test_wta_levels_and_impossible_stats():
                                   row | {"tourney_level": "G", "round": "Q1", "l_df": np.nan}, row | {"round": "Q4"}]))
     assert m["level_source"].tolist() == ["futures", "main", "challenger_qual", "challenger_qual"]
     assert m["w_svpt"].notna().tolist() == [True, True, False, False] and m["winner_seed"].tolist() == [7, 7, 7, 7]
+
+
+def test_find_player_prefers_active_players(capsys):
+    """Con solo el apellido, gana quien sigue en el ranking aunque el retirado tenga más partidos."""
+    from predict import Predictor
+    pr = Predictor.__new__(Predictor)
+    names = ["Mischa Zverev", "Alexander Zverev", "Roger Federer"]
+    pr.players = pd.DataFrame({"name": names, "key": [n.lower() for n in names], "n_matches": [900, 800, 1500]}, index=[1, 2, 3])
+    pr.rank = {2: 3}
+    assert pr.find_player("Zverev") == 2 and "ambiguo" in capsys.readouterr().out
+    assert pr.find_player("Mischa Zverev") == 1 and pr.find_player("federer") == 3
 
 
 def test_neural_save_and_load(tmp_path, monkeypatch):

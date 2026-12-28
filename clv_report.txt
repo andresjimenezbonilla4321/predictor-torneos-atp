@@ -5,19 +5,19 @@ PRECIO DE APERTURA Y CLV EN KALSHI | solo simulación | reserva final cerrada
    apertura 0.6004 | cierre 0.5952 | el cierre mejora 0.0053 ± 0.0028
 
 2) ¿ANTICIPA LA RED EL MOVIMIENTO?
-   Por cada punto previsto, el precio se mueve 1.07 ± 0.24 puntos
-   apertura + red mejora a la apertura en 0.0029 ± 0.0013
+   Por cada punto previsto, el precio se mueve 1.10 ± 0.25 puntos
+   apertura + red mejora a la apertura en 0.0030 ± 0.0013
 
 3) ¿SE GANA ENTRANDO PRONTO? Con diferencial y comisión, IC 95 % por torneos
                                                   apuestas         CLV medio   mediana               ROI
-   apertura + red (la prueba de K-05)                643     +5.1% ±  3.8%     -0.1%    +14.8% ±  7.8%
-   sin las 10 apuestas con mejor CLV                 633     +1.8% ±  1.3%     -0.3%    +12.2% ±  7.1%
-   pagando el precio de 5 minutos después            693     +2.3% ±  2.5%     -1.0%    +14.6% ±  7.4%
-   pagando el precio de 15 minutos después           767     +0.6% ±  2.1%     -1.6%    +14.0% ±  7.8%
-   pagando el precio de 30 minutos después           882     -1.8% ±  1.5%     -2.2%     +5.7% ±  6.8%
-   tras 30 minutos de precio estable                 255     +3.8% ±  4.2%     +0.3%    +14.9% ± 11.0%
-   tras 60 minutos de precio estable                 152     +2.0% ±  1.8%     +0.4%    +12.4% ± 14.1%
-   tras 120 minutos de precio estable                 92     +0.6% ±  1.9%     +0.6%     -8.2% ± 16.7%
+   apertura + red (la prueba de K-05)                623     +5.2% ±  3.8%     +0.0%    +12.9% ±  7.8%
+   sin las 10 apuestas con mejor CLV                 613     +1.8% ±  1.3%     -0.2%    +10.2% ±  7.1%
+   pagando el precio de 5 minutos después            668     +2.5% ±  2.6%     -0.8%    +12.3% ±  6.9%
+   pagando el precio de 15 minutos después           745     +0.8% ±  2.2%     -1.4%    +11.9% ±  7.9%
+   pagando el precio de 30 minutos después           859     -1.7% ±  1.5%     -2.0%     +6.5% ±  7.0%
+   tras 30 minutos de precio estable                 236     +4.7% ±  4.5%     +0.7%    +15.9% ± 11.7%
+   tras 60 minutos de precio estable                 135     +2.7% ±  2.0%     +1.2%    +13.1% ± 15.4%
+   tras 120 minutos de precio estable                100     +1.1% ±  1.8%     +0.7%     +3.6% ± 17.1%
    con la red barajada                                49     -3.3% ±  5.1%     -1.8%     +1.5% ± 31.5%
    todos los lados, sin modelo                    10,443     -8.0% ±  0.3%     -6.4%     -8.5% ±  1.2%
 
