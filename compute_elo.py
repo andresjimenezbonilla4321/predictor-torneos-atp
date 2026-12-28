@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 
 from common import (FIRST_YEAR, START_RATING, TRAIN_END_YEAR, accuracy, brier, close_reserve, expected, games_split,
-                    inactivity_shrink, logloss, save_state, to_day)
+                    inactivity_shrink, logloss, round_blocks, save_state, to_day)
 
 # ------------------------- CONFIGURACIÓN -------------------------
 INPUT = "atp_matches_clean.csv"
@@ -59,7 +59,7 @@ def run_elo(m, p=None, arrays=None):
     n = len(m)
     if arrays is None:
         arrays = match_arrays(m)
-    W, L, S, RET, D, MARGIN, BO5 = arrays
+    W, L, S, RET, D, MARGIN, BO5, blocks = arrays
 
     gen_r, gen_n = {}, {}      # Elo general y nº de partidos por jugador
     srf_r, srf_n = {}, {}      # Elo por superficie: clave (jugador, superficie)
@@ -72,52 +72,53 @@ def run_elo(m, p=None, arrays=None):
     kb, ko, ks = p["k_base"], p["k_offset"], p["k_shape"]
     shrink, min_days = p["shrink"], p["min_days"]
 
-    for i in range(n):
-        w, l, s, d = W[i], L[i], S[i], D[i]
-        weight = (p["ret_weight"] if RET[i] else 1.0) * ((1.0 + MARGIN[i]) ** p["mov"]) \
-            * (p["bo5_mult"] if BO5[i] else 1.0)
-        has_surface = isinstance(s, str)
+    for block in blocks:
+        for i in block:
+            w, l, s, d = W[i], L[i], S[i], D[i]
+            # ---- 0) Ajuste por inactividad (solo usa fechas pasadas) ----
+            for pl in (w, l):
+                if pl in last_day and d - last_day[pl] > min_days:
+                    gap = d - last_day[pl]
+                    gen_r[pl] = inactivity_shrink(gen_r[pl], gap, min_days, shrink)
+                    for surf in ("Hard", "Clay", "Grass", "Carpet"):
+                        if (pl, surf) in srf_r:
+                            srf_r[(pl, surf)] = inactivity_shrink(srf_r[(pl, surf)], gap, min_days, shrink)
+                last_day[pl] = d
 
-        # ---- 0) Ajuste por inactividad (solo usa fechas pasadas) ----
-        for pl in (w, l):
-            if pl in last_day and d - last_day[pl] > min_days:
-                gap = d - last_day[pl]
-                gen_r[pl] = inactivity_shrink(gen_r[pl], gap, min_days, shrink)
-                for surf in ("Hard", "Clay", "Grass", "Carpet"):
-                    if (pl, surf) in srf_r:
-                        srf_r[(pl, surf)] = inactivity_shrink(srf_r[(pl, surf)], gap, min_days, shrink)
-            last_day[pl] = d
+            # ---- 1) Estado ANTES del partido (esto es lo que usará el modelo) ----
+            rw, rl = gen_r.get(w, START_RATING), gen_r.get(l, START_RATING)
+            out["elo_w"][i], out["elo_l"][i] = rw, rl
+            out["n_w"][i], out["n_l"][i] = gen_n.get(w, 0), gen_n.get(l, 0)
+            out["trend_w"][i] = elo_trend(hist_d, hist_r, w, rw, d)
+            out["trend_l"][i] = elo_trend(hist_d, hist_r, l, rl, d)
+            if isinstance(s, str):
+                out["elo_surf_w"][i] = srf_r.get((w, s), rw if p["surf_init"] else START_RATING)
+                out["elo_surf_l"][i] = srf_r.get((l, s), rl if p["surf_init"] else START_RATING)
+                out["n_surf_w"][i], out["n_surf_l"][i] = srf_n.get((w, s), 0), srf_n.get((l, s), 0)
 
-        # ---- 1) Estado ANTES del partido (esto es lo que usará el modelo) ----
-        rw, rl = gen_r.get(w, START_RATING), gen_r.get(l, START_RATING)
-        nw, nl = gen_n.get(w, 0), gen_n.get(l, 0)
-        out["elo_w"][i], out["elo_l"][i] = rw, rl
-        out["n_w"][i], out["n_l"][i] = nw, nl
-        out["trend_w"][i] = elo_trend(hist_d, hist_r, w, rw, d)
-        out["trend_l"][i] = elo_trend(hist_d, hist_r, l, rl, d)
-
-        if has_surface:
-            sw = srf_r.get((w, s), rw if p["surf_init"] else START_RATING)
-            sl = srf_r.get((l, s), rl if p["surf_init"] else START_RATING)
-            snw, snl = srf_n.get((w, s), 0), srf_n.get((l, s), 0)
-            out["elo_surf_w"][i], out["elo_surf_l"][i] = sw, sl
-            out["n_surf_w"][i], out["n_surf_l"][i] = snw, snl
-
-        # ---- 2) Actualizar con el resultado (el ganador es siempre "w") ----
-        surprise = 1.0 - 1.0 / (1.0 + 10 ** ((rl - rw) / 400.0))   # cuanto más inesperado, más se mueve
-        gen_r[w] = rw + kb / (nw + ko) ** ks * weight * surprise
-        gen_r[l] = rl - kb / (nl + ko) ** ks * weight * surprise
-        gen_n[w], gen_n[l] = nw + 1, nl + 1
-        for pl in (w, l):
-            hist_d.setdefault(pl, []).append(d)
-            hist_r.setdefault(pl, []).append(gen_r[pl])
-
-        if has_surface:
-            surprise_s = 1.0 - 1.0 / (1.0 + 10 ** ((sl - sw) / 400.0))
-            ksm = p["k_surf_mult"]
-            srf_r[(w, s)] = sw + ksm * kb / (snw + ko) ** ks * weight * surprise_s
-            srf_r[(l, s)] = sl - ksm * kb / (snl + ko) ** ks * weight * surprise_s
-            srf_n[(w, s)], srf_n[(l, s)] = snw + 1, snl + 1
+        # ---- 2) Actualizar con los resultados de la ronda (el ganador es siempre "w") ----
+        for i in block:
+            w, l, s, d = W[i], L[i], S[i], D[i]
+            weight = (p["ret_weight"] if RET[i] else 1.0) * ((1.0 + MARGIN[i]) ** p["mov"]) \
+                * (p["bo5_mult"] if BO5[i] else 1.0)
+            rw, rl = gen_r.get(w, START_RATING), gen_r.get(l, START_RATING)
+            nw, nl = gen_n.get(w, 0), gen_n.get(l, 0)
+            surprise = 1.0 - 1.0 / (1.0 + 10 ** ((rl - rw) / 400.0))   # cuanto más inesperado, más se mueve
+            if isinstance(s, str):
+                sw = srf_r.get((w, s), rw if p["surf_init"] else START_RATING)
+                sl = srf_r.get((l, s), rl if p["surf_init"] else START_RATING)
+                snw, snl = srf_n.get((w, s), 0), srf_n.get((l, s), 0)
+                surprise_s = 1.0 - 1.0 / (1.0 + 10 ** ((sl - sw) / 400.0))
+                ksm = p["k_surf_mult"]
+                srf_r[(w, s)] = sw + ksm * kb / (snw + ko) ** ks * weight * surprise_s
+                srf_r[(l, s)] = sl - ksm * kb / (snl + ko) ** ks * weight * surprise_s
+                srf_n[(w, s)], srf_n[(l, s)] = snw + 1, snl + 1
+            gen_r[w] = rw + kb / (nw + ko) ** ks * weight * surprise
+            gen_r[l] = rl - kb / (nl + ko) ** ks * weight * surprise
+            gen_n[w], gen_n[l] = nw + 1, nl + 1
+            for pl in (w, l):
+                hist_d.setdefault(pl, []).append(d)
+                hist_r.setdefault(pl, []).append(gen_r[pl])
 
     state = {"gen_r": gen_r, "gen_n": gen_n, "srf_r": srf_r, "srf_n": srf_n, "last_day": last_day,
              "hist_d": hist_d, "hist_r": hist_r, "trend_days": TREND_DAYS,
@@ -142,7 +143,7 @@ def match_arrays(m):
     margin = np.where(total > 0, (g[:, 0] - g[:, 1]) / np.maximum(total, 1), 0.0).clip(0, 1)
     return (m["winner_id"].to_numpy(), m["loser_id"].to_numpy(), m["surface"].to_numpy(),
             (m["is_retirement"] == 1).to_numpy(), to_day(m["tourney_date"].to_numpy()), margin,
-            (m["best_of"] == 5).to_numpy())
+            (m["best_of"] == 5).to_numpy(), round_blocks(m))
 
 
 def evaluate(m, out, years):

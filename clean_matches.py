@@ -27,6 +27,12 @@ ROUND_ORDER = {"Q1": 0, "Q2": 1, "Q3": 2, "RR": 3, "ER": 3, "R128": 4, "R64": 5,
 VALID_ENTRY = {"Q", "WC", "ALT", "LL", "PR", "SE", "ITF", "NG", "JR", "CO", "S", "P", "A", "W", "UP", "I"}
 
 
+def sort_matches(m):
+    """Orden en que se recorren los partidos: fecha del torneo, torneo y ronda. De él depende que nada mire al futuro."""
+    m = m.assign(round_order=m["round"].map(ROUND_ORDER))
+    return m.sort_values(["tourney_date", "tourney_id", "round_order", "match_num"], na_position="last").reset_index(drop=True)
+
+
 def main():
     report = []
 
@@ -123,12 +129,10 @@ def main():
     m["has_stats"] = m["w_svpt"].notna().astype(int)
 
     # ---------- 8. Orden cronológico ----------
-    m["round_order"] = m["round"].map(ROUND_ORDER)
+    m = sort_matches(m)
     unknown = m["round_order"].isna().sum()
     if unknown:
         log(f"[13] Rondas desconocidas (se ordenan al final de su torneo): {unknown}")
-    m = m.sort_values(["tourney_date", "tourney_id", "round_order", "match_num"],
-                      na_position="last").reset_index(drop=True)
 
     # ---------- 9. Columnas ----------
     m = m.drop(columns=["source_year"], errors="ignore")

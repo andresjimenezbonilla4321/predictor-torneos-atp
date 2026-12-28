@@ -51,6 +51,17 @@ def to_day(dates):
     return (np.asarray(dates, dtype="datetime64[D]") - DAY0).astype(int)
 
 
+def round_blocks(m):
+    """
+    Filas seguidas que son la misma ronda del mismo torneo. Se tratan como simultáneas: primero se lee el estado de
+    todas y después se actualiza. En una fase de grupos cada jugador juega varias veces y los datos no dicen en qué
+    orden, así que usar un partido del grupo para predecir otro podría ser mirar el futuro.
+    """
+    key = m[["tourney_date", "tourney_id", "round_order"]]
+    starts = np.flatnonzero((key != key.shift()).any(axis=1))
+    return [range(a, b) for a, b in zip(starts, [*starts[1:], len(m)])]
+
+
 def total_games(score):
     """Juegos totales de un marcador tipo '6-4 3-6 7-6(5) [10-8]' (el super tie-break no cuenta)."""
     s = re.sub(r"\[.*?\]", "", str(score))

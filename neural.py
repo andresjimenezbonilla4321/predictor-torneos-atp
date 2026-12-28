@@ -20,7 +20,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from common import FEATURES, FIRST_YEAR, MODELS_DIR, UNRANKED_VALUE, CalibratedModel, games_split, make_features, to_day
+from common import (FEATURES, FIRST_YEAR, MODELS_DIR, UNRANKED_VALUE, CalibratedModel, games_split, make_features,
+                    round_blocks, to_day)
 
 # ------------------------- CONFIGURACIÓN -------------------------
 SEQ_LEN = 24          # partidos anteriores que se leen de cada jugador
@@ -81,22 +82,24 @@ def match_tokens(m):
     return tok, np.append(np.repeat(day, 2), 0), np.append(np.repeat(surf, 2), PAD_SURF)
 
 
-def build_sequences(W, L, length=SEQ_LEN):
+def build_sequences(W, L, blocks=None, length=SEQ_LEN):
     """
     Para cada partido y jugador, índices (en match_tokens) de sus partidos ANTERIORES, del más reciente al más
-    antiguo, rellenos con 2n. Devuelve también el historial final de cada jugador, para predecir el futuro.
+    antiguo, rellenos con 2n. blocks: ver common.round_blocks. Devuelve también el historial final de cada jugador, para predecir el futuro.
     """
     n = len(W)
     seq = np.full((n, 2, length), 2 * n, dtype=np.int64)
     hist = {}
-    for i in range(n):
-        for s, p in enumerate((W[i], L[i])):           # primero se lee lo que se sabía antes...
-            past = hist.get(p)
-            if past:
-                last = past[-length:][::-1]
-                seq[i, s, :len(last)] = last
-        for s, p in enumerate((W[i], L[i])):           # ...y después se añade este partido
-            hist.setdefault(p, []).append(2 * i + s)
+    for block in blocks or [(i,) for i in range(n)]:
+        for i in block:
+            for s, p in enumerate((W[i], L[i])):       # primero se lee lo que se sabía antes...
+                past = hist.get(p)
+                if past:
+                    last = past[-length:][::-1]
+                    seq[i, s, :len(last)] = last
+        for i in block:
+            for s, p in enumerate((W[i], L[i])):       # ...y después se añaden los partidos de la ronda
+                hist.setdefault(p, []).append(2 * i + s)
     return seq, {p: h[-length:][::-1] for p, h in hist.items()}
 
 
@@ -123,7 +126,7 @@ def prepare(m):
     """Todo lo que necesita la red a partir de atp_matches_serve.csv. Las filas son (ganador, perdedor)."""
     from build_model_dataset import PLAYER_COLS
     tok, tday, tsurf = match_tokens(m)
-    seq, last = build_sequences(m["winner_id"].to_numpy(), m["loser_id"].to_numpy())
+    seq, last = build_sequences(m["winner_id"].to_numpy(), m["loser_id"].to_numpy(), round_blocks(m))
     keep = ((m["tourney_date"].dt.year >= FIRST_YEAR) & (m["is_qualifying"] == 0)).to_numpy()
     k = m[keep]
     w, l = ({name: k[cols[s]].to_numpy() for name, cols in PLAYER_COLS.items()} for s in (0, 1))

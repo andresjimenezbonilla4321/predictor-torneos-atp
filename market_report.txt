@@ -8,11 +8,11 @@ DIAGNÓSTICO FRENTE AL MERCADO | circuito principal con cuota | reserva final ce
 
 2) ¿SE APUESTA MEJOR QUE SIN MODELO? ROI con 1 unidad por apuesta (IC 95 %)
    2022-2023
-      red, donde ve valor           -6.6 % ± 4.7 (3,209 apuestas)
+      red, donde ve valor           -6.9 % ± 4.7 (3,209 apuestas)
       siempre al favorito           -5.9 % ± 1.9 (4,643 apuestas)
       a los dos jugadores           -7.4 % ± 2.3 (9,538 apuestas)
    2024 - jun. 2026
-      red, donde ve valor           -3.5 % ± 4.7 (3,875 apuestas)
+      red, donde ve valor           -3.6 % ± 4.7 (3,876 apuestas)
       siempre al favorito           -3.3 % ± 1.7 (5,732 apuestas)
       a los dos jugadores           -6.5 % ± 2.2 (11,782 apuestas)
 

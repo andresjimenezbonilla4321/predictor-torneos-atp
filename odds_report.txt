@@ -5,31 +5,31 @@ Margen medio de la casa: 5.2 % (se quita para obtener su probabilidad)
 1) MISMOS PARTIDOS, MISMOS DATOS
                                    acierto  log-loss   Brier
    Casa de apuestas                 68.79%    0.5859  0.2011
-   Modelo (red neuronal)            67.88%    0.5924  0.2041
-   Regresión logística              67.09%    0.5991  0.2069
-   Elo (fórmula)                    65.64%    0.6130  0.2125
-   Mezcla (peso modelo 0.10)        68.73%    0.5858  0.2010
+   Modelo (red neuronal)            67.90%    0.5924  0.2041
+   Regresión logística              67.07%    0.5991  0.2069
+   Elo (fórmula)                    65.64%    0.6131  0.2126
+   Mezcla (peso modelo 0.10)        68.71%    0.5858  0.2010
 
    Peso de la mezcla elegido en validación 2022-2023 (4,769 partidos con cuotas): 0.10
    Diferencia de log-loss modelo - casa: +0.0065 [+0.0032, +0.0098] IC 95 % (> 0 = la casa es mejor)
 
    Por categoría (acierto modelo / casa):
    ATP250          2018 partidos   modelo  64.7 %   casa  66.2 %
-   ATP500          1055 partidos   modelo  68.0 %   casa  70.4 %
+   ATP500          1055 partidos   modelo  68.1 %   casa  70.4 %
    Grand Slam      1054 partidos   modelo  75.6 %   casa  75.8 %
    Masters 1000    1741 partidos   modelo  66.8 %   casa  66.6 %
    Masters Cup       23 partidos   modelo  73.9 %   casa  69.6 %
 
-2) EL MODELO Y LA CASA ELIGEN AL MISMO FAVORITO en el 90.8 % de los partidos.
-   Cuando no coinciden (540 partidos): acierta el modelo el 44.3 %, la casa el 54.4 %
+2) EL MODELO Y LA CASA ELIGEN AL MISMO FAVORITO en el 90.9 % de los partidos.
+   Cuando no coinciden (537 partidos): acierta el modelo el 44.3 %, la casa el 54.2 %
 
 3) APUESTAS SIMULADAS (1 unidad por apuesta, cuotas de la fuente) - solo como ejercicio
    Se apuesta al jugador cuando prob_modelo x cuota > 1 + umbral.
     umbral  apuestas  acertadas  beneficio      ROI
-        0%      3875       1594     -134.4    -3.5%
-        3%      3004       1144      -86.0    -2.9%
-        5%      2525        905     -103.6    -4.1%
-       10%      1684        527     -113.6    -6.7%
+        0%      3876       1590     -140.5    -3.6%
+        3%      2993       1140      -79.2    -2.6%
+        5%      2531        912      -92.5    -3.7%
+       10%      1682        527     -111.2    -6.6%
    (ROI negativo = se pierde dinero. Superar a las casas de forma sostenida es muy difícil.)
 
 Guardado: odds_report.txt y odds_matches.csv

@@ -259,6 +259,7 @@ def _toy_matches(n=60, players=8, seed=0):
     pairs = np.array([rng.choice(players, 2, replace=False) for _ in range(n)])
     m = pd.DataFrame({
         "winner_id": pairs[:, 0], "loser_id": pairs[:, 1], "tourney_date": pd.date_range("2020-01-06", periods=n, freq="W"),
+        "tourney_id": [f"T{i}" for i in range(n)], "round_order": 11,
         "surface": rng.choice(["Hard", "Clay", "Grass"], n), "level_source": "main", "best_of": rng.choice([3, 5], n),
         "is_retirement": 0, "is_qualifying": 0, "has_stats": 1, "score": rng.choice(["6-4 6-3", "7-6(5) 3-6 6-2"], n)})
     for o in ("winner", "loser"):

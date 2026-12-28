@@ -11,9 +11,9 @@ cuota sigue prediciendo mejor.
 | Estado | 28-12-2026 |
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 24 partidos de cada jugador (`neural.py`) |
-| Fase actual | **Fase 0: base fiable** (la puerta 1 ya está superada) |
-| Siguiente tarea | **D-05**, ampliar el test de fuga de datos al Elo y al historial |
-| Trabajo pendiente | **≈ 9,75 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
+| Fase actual | **Fases 1 y 2: modelo y precios** (la fase 0 está terminada, con D-01 parcial) |
+| Siguiente tarea | **K-01**, descargar los precios históricos de Kalshi |
+| Trabajo pendiente | **≈ 9,5 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo la final de Roland Garros 2025: lee los últimos partidos de cada jugador y la señal avanza por las capas hasta la probabilidad final](docs/red_neuronal.gif)
@@ -34,9 +34,9 @@ Partidos de 2024 – junio de 2026, con modelos entrenados solo hasta 2023. Log-
 
 | Predictor | Acierto | Log-loss (23.134 partidos) |
 |---|---:|---:|
-| Elo | 63,9 % | 0,6353 |
-| Regresión logística | 64,8 % | 0,6240 |
-| **Red neuronal con secuencias** | **65,4 %** | **0,6169** |
+| Elo | 63,9 % | 0,6354 |
+| Regresión logística | 64,8 % | 0,6241 |
+| **Red neuronal con secuencias** | **65,4 %** | **0,6170** |
 
 La red mejora a la logística en 0,0071 ± 0,0014, tanto en el circuito principal como en Challenger.
 
@@ -48,10 +48,10 @@ La red mejora a la logística en 0,0071 ± 0,0014, tanto en el circuito principa
 | Modelo anterior (noviembre de 2026) | 66,9 % | 0,6011 | 0,0157 |
 
 - **Año a año (2015–2023):** entrenando cada vez solo con los años anteriores, la red gana a la logística en los nueve
-  años: 0,6077 frente a 0,6142 en 68.242 partidos, una mejora de 0,0065 ± 0,0008.
+  años: 0,6078 frente a 0,6142 en 68.242 partidos, una mejora de 0,0065 ± 0,0008.
 - **Calibración:** cuando la red da entre un 70 y un 75 % al favorito, gana el 72,6 % de las veces.
 - **Torneos:** en 678 torneos reales, el log-loss del campeón es 2,770, frente a 2,873 con solo Elo.
-- **Apuestas simuladas:** ROI de −3,5 % ± 4,7. Antes era de −8,4 % ± 4,5.
+- **Apuestas simuladas:** ROI de −3,6 % ± 4,7. Antes era de −8,4 % ± 4,5.
 
 Todo sale de un solo comando, `python evaluate.py --yearly` (3 min con GPU). Informes completos: `evaluate_report.txt`, `train_neural_report.txt`, `train_best_report.txt`, `odds_report.txt`, `backtest_report.txt`.
 
@@ -91,7 +91,7 @@ Validación 2022–2023 (17.157 partidos), entrenando hasta 2021 y ajustando la 
 | LightGBM | Resumen de cada jugador | 0,6217 |
 | **Red con secuencias (GRU con atención)** | **Resumen y últimos 24 partidos** | **0,6154** |
 
-Son cifras del experimento, sin calibrar. Los modelos integrados dan hoy 0,6213 (logística) y 0,6152 (red).
+Son cifras del experimento, sin calibrar. Los modelos integrados dan hoy 0,6214 (logística) y 0,6153 (red).
 
 La ventaja no viene de usar una red, sino de **leer los partidos uno a uno**: contra quién, en qué superficie,
 con qué margen y hace cuánto. Al promediar todos los modelos, el mejor peso para los demás fue cero.
@@ -99,6 +99,10 @@ con qué margen y hace cuánto. Al promediar todos los modelos, el mejor peso pa
 **Una fuga de datos descartada.** La primera versión parecía aún mejor porque veía qué jugadores no tenían
 altura registrada. Ese dato se rellenó años después y delata a quien tuvo éxito: cuando solo uno de los dos la
 tiene, gana el 73,6 % de las veces, y su Elo decía 66,6 %. La versión actual no puede ver esos huecos.
+
+**Otra corregida.** En las fases de grupos (ATP Finals, Next Gen, ATP Cup) los datos no dicen en qué orden se jugó, y a
+veces se usaba un partido posterior del grupo. Ahora los partidos de una misma ronda se tratan como simultáneos. Afectaba
+al 0,7 % de los partidos evaluados y el log-loss total sube 0,0001. `tests/test_leakage.py` vigila todo el cálculo.
 
 ---
 
@@ -115,7 +119,7 @@ La combinación ajustada en 2022–2023 mejora a la cuota en 0,0002 ± 0,0004. V
 se distingue del azar. **Este es el número que hay que mover.**
 
 **2. Aún no se apuesta mejor que sin modelo.** En esos mismos partidos, apostar siempre al favorito de la casa
-pierde un 3,3 % ± 1,7, casi lo mismo que la red (3,5 % ± 4,7). Apostar a todos los jugadores pierde un 6,5 % ± 2,2.
+pierde un 3,3 % ± 1,7, casi lo mismo que la red (3,6 % ± 4,7). Apostar a todos los jugadores pierde un 6,5 % ± 2,2.
 
 **3. El precio importa tanto como el modelo.** El margen medio de estas cuotas es del 5,2 %. En 2022–2023, las
 cuotas de 5 a 10 perdieron un 29 % y las de más de 10, un 56 %; desde 2024, un 18 % y un 20 %.
@@ -157,7 +161,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 9,75 horas.**
+iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 9,5 horas.**
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -169,7 +173,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 | D-02 | `evaluate.py`: evaluación año a año (2015–2023) y comparación por pares con IC 95 % | Reproduce las cifras de este README y no abre la reserva sin una opción explícita | 0,25 | **aceptada** (real: 0,1 h) |
 | D-03 | `market_analysis.py`: reproducir el diagnóstico frente al mercado | Coincide con las cifras de este README | 0,25 | **aceptada** (real: 0,1 h) |
 | D-04 | GitHub Actions (tests y estilo), versiones fijadas y licencia del código | Pasa desde una instalación limpia | 0,25 | **aceptada** (real: 0,1 h). La primera ejecución en GitHub será al subir los commits |
-| D-05 | Ampliar el test de fuga de datos al Elo y al historial (la red ya lo tiene) | Falla si se introduce una fuga a propósito | 0,25 | pendiente |
+| D-05 | Ampliar el test de fuga de datos al Elo y al historial (la red ya lo tiene) | Falla si se introduce una fuga a propósito | 0,25 | **aceptada** (real: 0,2 h) |
 
 ### Fase 1: mejoras del modelo (3,75 h)
 
@@ -266,6 +270,7 @@ Resultados en log-loss. "Mejora" es positiva si el cambio es mejor.
 | 28-12-2026 | D-01 | Rellenar esas previas solo con quién ganó, como las daría Kalshi, y un marcador neutro | 2024 – jun. 2026 | Pérdida de 0,0014 ± 0,0009: recupera algo más de la mitad | Se retoma en K-01 y M-03 |
 | 28-12-2026 | D-03 | Hipótesis: el diagnóstico frente al mercado se puede reproducir con un comando. Umbral: mismas conclusiones y mismas cifras al redondeo publicado, salvo lo que cambien los 10 partidos recuperados en D-02 | 2022 – jun. 2026 | Coincide todo menos una cifra: apostar al favorito pierde un 3,3 %, no un 3,6 %. Se contaban como favorito los partidos con cuotas iguales | Aceptado, cifra corregida |
 | 28-12-2026 | D-04 | Hipótesis: el código funciona fuera de este ordenador. Umbral: tests y estilo pasan en un clon nuevo, con un entorno nuevo, versiones fijadas y sin datos | Clon limpio | 51 tests y estilo pasan en Windows, en un entorno nuevo, sin datos ni GPU. Las 52 dependencias existen también para Linux | Aceptado; falta verlo correr en GitHub |
+| 28-12-2026 | D-05 | Hipótesis: ninguna variable del Elo, el historial o el saque usa el propio partido ni partidos posteriores. Umbral: al cambiar el resultado de un partido no cambia nada de ese partido ni de los anteriores, y el test falla con cada fuga introducida a propósito | Partidos ficticios y reales | El test detecta las 11 fugas introducidas a propósito. Además apareció una real en las fases de grupos (266 de 40.291 partidos): sin ella, el log-loss de la red pasa de 0,5649 a 0,5767 en esos partidos de validación, y el total, de 0,6152 a 0,6153 | Aceptado, fuga corregida |
 
 ---
 
@@ -338,6 +343,7 @@ models/ + state/  →  predict · simulate_tournament · app · backtest_tournam
 | `market_analysis.py` | Margen de la casa, combinación modelo + cuota en dos etapas y ROI por tipo de apuesta |
 | `evaluate.py` | Evaluación única: control, frente a la casa, año a año y candidatos. Protege la reserva final |
 | `backtest_tournaments.py`, `compare_odds.py` | Validación con torneos reales y con cuotas |
+| `tests/` | Tests del cálculo, del mercado y de fugas de datos |
 | `common.py` | Configuración y funciones compartidas: entrenamiento y predicción usan el mismo código |
 
 **Cómo es la red.** Una GRU con atención resume los últimos 24 partidos de cada jugador. Ese resumen se une a su

@@ -19,7 +19,7 @@ from collections import defaultdict, deque
 import numpy as np
 import pandas as pd
 
-from common import FORM_WINDOW, LAYOFF_CAP, history_state, save_state, to_day, total_games
+from common import FORM_WINDOW, LAYOFF_CAP, history_state, round_blocks, save_state, to_day, total_games
 
 # ------------------------- CONFIGURACIÓN -------------------------
 INPUT = "atp_matches_elo.csv"
@@ -28,10 +28,8 @@ KEEP_DAYS = max(60, LAYOFF_CAP + 1)   # historial de partidos que se guarda por 
 # -----------------------------------------------------------------
 
 
-def main():
-    m = pd.read_csv(INPUT, low_memory=False, parse_dates=["tourney_date"])
-    assert m["tourney_date"].is_monotonic_increasing, "El archivo debe estar ordenado por fecha"
-
+def run_history(m):
+    """Recorre los partidos en orden y devuelve (columnas pre-partido, estado final)."""
     day = to_day(m["tourney_date"].to_numpy())
     games = m["score"].apply(total_games).to_numpy()
     W, L = m["winner_id"].to_numpy(), m["loser_id"].to_numpy()
@@ -56,33 +54,44 @@ def main():
             layoff = min(d - last_day[p], LAYOFF_CAP)
         return form, rest, layoff, g14
 
-    for i in range(n):
-        w, l, d = W[i], L[i], day[i]
+    for block in round_blocks(m):
         # ---- 1) Estado ANTES del partido ----
-        out["form_w"][i], out["rest_w"][i], out["layoff_w"][i], out["games14_w"][i] = state(w, d)
-        out["form_l"][i], out["rest_l"][i], out["layoff_l"][i], out["games14_l"][i] = state(l, d)
-        out["h2h_w"][i], out["h2h_l"][i] = h2h[(w, l)], h2h[(l, w)]
-        # ---- 2) Actualizar con el resultado ----
-        recent[w].append((d, games[i]))
-        recent[l].append((d, games[i]))
-        results[w].append(1)
-        results[l].append(0)
-        last_day[w] = last_day[l] = d
-        h2h[(w, l)] += 1
+        for i in block:
+            w, l, d = W[i], L[i], day[i]
+            out["form_w"][i], out["rest_w"][i], out["layoff_w"][i], out["games14_w"][i] = state(w, d)
+            out["form_l"][i], out["rest_l"][i], out["layoff_l"][i], out["games14_l"][i] = state(l, d)
+            out["h2h_w"][i], out["h2h_l"][i] = h2h[(w, l)], h2h[(l, w)]
+        # ---- 2) Actualizar con los resultados de la ronda ----
+        for i in block:
+            w, l, d = W[i], L[i], day[i]
+            recent[w].append((d, games[i]))
+            recent[l].append((d, games[i]))
+            results[w].append(1)
+            results[l].append(0)
+            last_day[w] = last_day[l] = d
+            h2h[(w, l)] += 1
 
-    for c in cols:
-        m[c] = out[c]
-
-    m.to_csv(OUTPUT, index=False)
     # estado final (dicts normales para poder guardarlos con pickle)
-    save_state("history", {
+    return out, {
         "recent": {p: list(dq) for p, dq in recent.items()},
         "results": {p: list(dq) for p, dq in results.items()},
         "last_day": last_day,
         "h2h": dict(h2h),
-    })
-    print(f"Partidos procesados: {n:,}")
-    print(m[cols].describe().loc[["mean", "min", "max"]].round(2).T.to_string())
+    }
+
+
+def main():
+    m = pd.read_csv(INPUT, low_memory=False, parse_dates=["tourney_date"])
+    assert m["tourney_date"].is_monotonic_increasing, "El archivo debe estar ordenado por fecha"
+
+    out, final = run_history(m)
+    for c, v in out.items():
+        m[c] = v
+
+    m.to_csv(OUTPUT, index=False)
+    save_state("history", final)
+    print(f"Partidos procesados: {len(m):,}")
+    print(m[list(out)].describe().loc[["mean", "min", "max"]].round(2).T.to_string())
     print(f"Archivo guardado: {OUTPUT}")
 
 
