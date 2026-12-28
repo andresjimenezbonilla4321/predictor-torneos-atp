@@ -5,24 +5,25 @@ deportivas: un modelo propio, una combinación con el precio del mercado y un co
 hay ventaja real.
 
 **Objetivo:** encontrar una ventaja demostrable sobre las cuotas, o descartarla con datos.
-**Hoy todavía no la hay.** La red neuronal ha recortado un 70 % de la distancia con la casa, pero la cuota
-sola sigue prediciendo mejor, lo que la red le añade no se distingue del azar y apostar sigue perdiendo dinero.
+**Hoy todavía no la hay.** La red neuronal ha recortado tres cuartas partes de la distancia con la casa, pero la cuota
+sola sigue prediciendo mejor, no está demostrado que la red le añada algo y apostar con las casas sigue perdiendo dinero.
 
 **La mejor pista hasta ahora:** en Kalshi, la red anticipa hacia dónde se moverá el precio desde que abre el mercado (K-05).
-En una simulación realista (B-04) habría ganado un 14,0 % ± 11,3, pero con solo 280 apuestas y 945 $ de ganancia en un año, y sin
-un CLV claro (+2,0 % ± 2,1). Es poco para fiarse: **la puerta 3 no se supera**.
+En una simulación realista (B-04) habría ganado un 15,9 % ± 11,7, pero con solo 271 apuestas y 1.048 $ de ganancia en un año, y sin
+un CLV claro (+2,0 % ± 2,2). Es poco para fiarse: **la puerta 3 no se supera**. Además, la web de Kalshi está bloqueada en
+España, así que allí solo sirve para investigar ([riesgos](#datos-licencias-y-riesgos)).
 
 | Estado | 28-12-2026 |
 |---|---|
-| Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures (`neural.py`) |
+| Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures, y aprende también de partidos WTA (`neural.py`) |
 | Fase actual | **Fases 1 y 2: modelo y precios** (la fase 0 está terminada, con D-01 parcial) |
-| Siguiente tarea | **K-06**, entrenar la red también con WTA |
-| Trabajo pendiente | **≈ 3,25 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
+| Siguiente tarea | **M-07**, modelo punto a punto para sets, juegos y hándicaps |
+| Trabajo pendiente | **≈ 2,25 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo la final de Roland Garros 2025: lee los últimos partidos de cada jugador y la señal avanza por las capas hasta la probabilidad final](docs/red_neuronal.gif)
 
-*La red en un partido real que no vio al entrenar, la final de Roland Garros 2025. Dio un 62 % a Sinner y ganó Alcaraz:
+*La red en un partido real que no vio al entrenar, la final de Roland Garros 2025. Dio un 65 % a Sinner y ganó Alcaraz:
 una predicción es una probabilidad, no una certeza.* [Cómo está hecha la animación](#cómo-está-hecha-la-animación).
 
 **Contenido:** [Resultados](#resultados) · [Método](#método) · [Diagnóstico](#diagnóstico-frente-al-mercado) ·
@@ -40,24 +41,24 @@ Partidos de 2024 – junio de 2026, con modelos entrenados solo hasta 2023. Log-
 |---|---:|---:|
 | Elo | 64,5 % | 0,6273 |
 | Regresión logística | 65,2 % | 0,6191 |
-| **Red neuronal con secuencias** | **66,1 %** | **0,6113** |
+| **Red neuronal con secuencias** | **66,1 %** | **0,6104** |
 
-La red mejora a la logística en 0,0078 ± 0,0015, tanto en el circuito principal como en Challenger.
+La red mejora a la logística en 0,0087 ± 0,0015, tanto en el circuito principal como en Challenger.
 
 | Frente a la casa (5.891 partidos con cuota) | Acierto | Log-loss | Distancia con la casa |
 |---|---:|---:|---:|
 | **Casa de apuestas** (sin su margen, método de Shin) | **68,8 %** | **0,5855** | |
-| **Red neuronal** | 67,9 % | 0,5902 | 0,0047 |
+| **Red neuronal** | 68,2 % | 0,5892 | 0,0037 |
 | Regresión logística | 67,3 % | 0,5982 | 0,0127 |
 | Modelo anterior (noviembre de 2026) | 66,9 % | 0,6011 | 0,0156 |
 
 - **Año a año (2015–2023):** entrenando cada vez solo con los años anteriores, la red gana a la logística en los nueve
-  años: 0,6020 frente a 0,6085 en 68.242 partidos, una mejora de 0,0065 ± 0,0008.
-- **Calibración:** cuando la red da entre un 70 y un 75 % al favorito, gana el 71,9 % de las veces.
-- **Torneos:** en 678 torneos reales, el log-loss del campeón es 2,725, frente a 2,810 con solo Elo.
-- **Apuestas simuladas:** ROI de −4,7 % ± 4,6. Antes era de −8,4 % ± 4,5.
+  años: 0,6011 frente a 0,6085 en 68.242 partidos, una mejora de 0,0074 ± 0,0009.
+- **Calibración:** cuando la red da entre un 70 y un 75 % al favorito, gana el 72,4 % de las veces.
+- **Torneos:** en 678 torneos reales, el log-loss del campeón es 2,724, frente a 2,810 con solo Elo.
+- **Apuestas simuladas:** ROI de −2,6 % ± 4,7. Con el modelo de noviembre era de −8,4 % ± 4,5.
 
-Todo sale de un solo comando, `python evaluate.py --yearly` (unos 20 min con GPU). Informes completos: `evaluate_report.txt`, `train_neural_report.txt`, `train_best_report.txt`, `odds_report.txt`, `clv_report.txt`, `simulator_report.txt`, `backtest_report.txt`.
+Todo sale de un solo comando, `python evaluate.py --yearly` (unos 30 min con GPU). Informes completos: `evaluate_report.txt`, `train_neural_report.txt`, `train_best_report.txt`, `odds_report.txt`, `clv_report.txt`, `simulator_report.txt`, `backtest_report.txt`.
 
 ---
 
@@ -95,9 +96,10 @@ Validación 2022–2023 (17.157 partidos), entrenando hasta 2021 y ajustando la 
 | LightGBM | Resumen de cada jugador | 0,6217 |
 | Red con secuencias (GRU con atención) | Resumen y últimos 24 partidos | 0,6154 |
 | La misma, más grande | Resumen y últimos 96 partidos | 0,6143 |
-| **La misma, con los Futures en el historial** | **Resumen y últimos 96 partidos** | **0,6116** |
+| La misma, con los Futures en el historial | Resumen y últimos 96 partidos | 0,6116 |
+| **La misma, aprendiendo también de la WTA** | **Resumen y últimos 96 partidos** | **0,6110** |
 
-Son cifras del experimento, sin calibrar. Los modelos integrados dan hoy 0,6174 (logística) y 0,6108 (red).
+Son cifras del experimento, sin calibrar. Los modelos integrados dan hoy 0,6174 (logística) y 0,6102 (red).
 
 La ventaja no viene de usar una red, sino de **leer los partidos uno a uno**: contra quién, en qué superficie,
 con qué margen y hace cuánto. Al promediar todos los modelos, el mejor peso para los demás fue cero.
@@ -108,6 +110,9 @@ rival pasado ni un vector propio para cada jugador, que aprende de memoria y emp
 Lo que más ha ayudado después no es otra red, sino **más historial**: unos 420.000 partidos de Futures (M15 y M25), donde
 empieza casi todo el mundo. Solo sirven para conocer a los jugadores: no se predicen ni se evalúan. La mejora está en
 Challenger; en el circuito principal, donde todos tienen ya muchos partidos, no cambia nada (M-06).
+
+Y **más ejemplos**: la red aprende también de unos 105.000 partidos femeninos (72.000 en esta validación) y al final se afina solo con los masculinos. La
+mejora es pequeña (0,0006 ± 0,0005), pero sale en los ocho años medidos y sí llega al circuito principal (K-06).
 
 **Una fuga de datos descartada.** La primera versión parecía aún mejor porque veía qué jugadores no tenían
 altura registrada. Ese dato se rellenó años después y delata a quien tuvo éxito: cuando solo uno de los dos la
@@ -125,25 +130,28 @@ al 0,7 % de los partidos evaluados y el log-loss total sube 0,0001. `tests/test_
 
 | 2024 – junio 2026 (5.891 partidos) | Peso |
 |---|---:|
-| Cuota | 0,75 ± 0,19 |
-| Red neuronal | 0,29 ± 0,21 |
+| Cuota | 0,70 ± 0,20 |
+| Red neuronal | 0,34 ± 0,21 |
 
-La combinación ajustada en 2022–2023 mejora a la cuota en 0,0006 ± 0,0007: no se distingue del azar. Con la red anterior era
-0,0007 ± 0,0006, justo por encima; un resultado que cambia así por tan poco no era una ventaja.
+La combinación ajustada en 2022–2023 mejora a la cuota en 0,0008 ± 0,0009: no se distingue del azar.
 
 K-03 lo examinó mejor, reajustando cada año solo con los anteriores: 0,0006 ± 0,0007 en 10.660 partidos de 2022 – junio de
 2026. Es positiva los cinco años (en 2023, casi nada), así que puede que la red sepa algo, pero **no está demostrado**. Con un efecto así harían falta
 unos 32.000 partidos para confirmarlo, así que hay que agrandarlo, no solo esperar. **Este es el número que hay que mover.**
 
-En Challenger la red ha avanzado más. Frente a los precios de Kalshi cinco minutos antes de empezar (3.156 partidos de 2026), la
-distancia ha bajado de 0,0085 a 0,0034 ± 0,0047, y la red pesa 0,35 ± 0,26 junto al precio.
-Pero al ajustar los pesos solo con los meses anteriores, la mejora (0,0006 ± 0,0009) tampoco está demostrada.
+Con la red nueva (K-06) sube a 0,00081 ± 0,00076, justo por encima del límite. No cuenta como victoria: no era la prueba fijada de
+antemano y esos partidos ya se han mirado varias veces. Haría falta verlo en partidos nuevos. En WTA, donde la prueba sí se fijó
+antes, la mejora no está demostrada: 0,0006 ± 0,0012 en 9.832 partidos.
 
-Tampoco hay ningún tipo de partido donde la mejora esté demostrada (K-04). Lo más cercano son los partidos con algún jugador
+En Challenger la red ha avanzado más. Frente a los precios de Kalshi cinco minutos antes de empezar (3.156 partidos de 2026), la
+distancia ha bajado de 0,0085 a 0,0030 ± 0,0047, y la red pesa 0,37 ± 0,27 junto al precio.
+Pero al ajustar los pesos solo con los meses anteriores, la mejora (0,0006 ± 0,0008) tampoco está demostrada.
+
+Tampoco hay ningún tipo de partido donde la mejora esté demostrada (K-04, con la red anterior). Lo más cercano son los partidos con algún jugador
 fuera del top 100 o que viene de la previa, justo donde más ayuda conocer los Futures.
 
-**2. Aún no se apuesta mejor que sin modelo.** En esos mismos partidos, apostar siempre al favorito de la casa
-pierde un 3,3 % ± 1,7, algo menos que la red (4,7 % ± 4,6). Apostar a todos los jugadores pierde un 6,5 % ± 2,2.
+**2. No está demostrado que se apueste mejor que sin modelo.** En esos mismos partidos, la red pierde un 2,6 % ± 4,7 y apostar
+siempre al favorito de la casa, un 3,3 % ± 1,7: la diferencia no se distingue del azar. Apostar a todos pierde un 6,5 % ± 2,2.
 
 **3. El precio importa tanto como el modelo.** El margen medio de estas cuotas es del 5,2 % y no se reparte por igual: la
 casa carga más a los no favoritos. Por eso se quita con el método de Shin y no en proporción (K-02). En 2022–2023, las
@@ -164,24 +172,24 @@ con menos apuestas. Y por eso interesa Challenger, que tiene muchos más partido
 2025 a junio de 2026:
 
 - El precio de apertura es peor que el de cierre: 0,0053 ± 0,0028 de log-loss.
-- La red anticipa el movimiento: por cada punto que prevé, el precio se mueve 1,04 ± 0,23. Con la red barajada, nada.
-- Apostando a la apertura cuando la red ve margen, el CLV es del **+4,7 % ± 3,5** con diferencial y comisión (672 apuestas).
+- La red anticipa el movimiento: por cada punto que prevé, el precio se mueve 1,07 ± 0,24. Con la red barajada, nada.
+- Apostando a la apertura cuando la red ve margen, el CLV es del **+5,1 % ± 3,8** con diferencial y comisión (643 apuestas).
 
-En contra: la mitad de las apuestas no tiene CLV positivo, y sin las 10 mejores la media baja a +1,6 %. Varias de esas aperturas son
-precios erróneos que duran minutos. Pagando el precio de 15 minutos después queda en +0,8 % ± 2,0, y a los 30 minutos ya es
+En contra: la mitad de las apuestas no tiene CLV positivo, y sin las 10 mejores la media baja a +1,8 %. Varias de esas aperturas son
+precios erróneos que duran minutos. Pagando el precio de 15 minutos después queda en +0,6 % ± 2,1, y a los 30 minutos ya es
 negativo. Además, en el 51 % de las apuestas nadie negoció un solo contrato a ese precio.
 
 El simulador realista (B-04, `simulator_report.txt`) añade los costes uno a uno. Por dólar invertido:
 
 | Simulación | Apuestas | CLV | ROI |
 |---|---:|---:|---:|
-| Sin costes | 630 | +8,0 % ± 1,7 | +13,6 % ± 5,9 |
-| Con diferencial y comisión | 630 | +2,7 % ± 1,5 | +8,1 % ± 5,6 |
-| Con retraso y orden con límite | 545 | +2,7 % ± 1,4 | +8,1 % ± 5,5 |
-| Solo lo que se negoció de verdad | 280 | +2,2 % ± 2,2 | +14,6 % ± 11,6 |
-| **Y con partidos que no se juegan** | **280** | **+2,0 % ± 2,1** | **+14,0 % ± 11,3** |
+| Sin costes | 603 | +8,1 % ± 1,8 | +18,0 % ± 6,0 |
+| Con diferencial y comisión | 603 | +2,9 % ± 1,6 | +12,2 % ± 5,7 |
+| Con retraso y orden con límite | 491 | +3,1 % ± 1,6 | +10,3 % ± 6,1 |
+| Solo lo que se negoció de verdad | 271 | +2,2 % ± 2,3 | +16,6 % ± 12,1 |
+| **Y con partidos que no se juegan** | **271** | **+2,0 % ± 2,2** | **+15,9 % ± 11,7** |
 
-El ROI es mucho mayor que el CLV, y esa parte (12 puntos) puede ser suerte: cinco apuestas suman el 39 % de la ganancia. El freno
+El ROI es mucho mayor que el CLV, y esa parte (14 puntos) puede ser suerte: cinco apuestas suman el 35 % de la ganancia. El freno
 principal es que se negocia poco: la apuesta mediana es de 12 $.
 
 ---
@@ -193,16 +201,16 @@ Cada fase termina en una puerta. **Si no se supera, no se pasa a la siguiente.**
 | Fase | Qué se construye | Puerta de salida | Horas | Estado |
 |---|---|---|---:|---|
 | **0. Base fiable** | Datos vivos, evaluación única, integración continua | Datos de la última semana y un comando que reproduce todas las métricas | 1,5 | En curso |
-| **1. Modelo** | Red neuronal y rondas previas; quedan mejoras | Distancia con la casa menor de 0,010 | 3,75 | **Superada** (0,006 en 2022–2023; 0,005 en 2024–2026) |
-| **2. Mercado** | Precios con hora y combinación en dos etapas | Cuota + modelo supera a la cuota sola, con IC 95 % que excluya el 0 | 4,25 | **No superada** en el circuito principal (K-03) ni por segmentos (K-04). Con el precio de apertura de Kalshi sí mejora (K-05). Queda K-06 |
-| **3. Simulación** | Apuestas en papel, CLV y tamaño de apuesta | 1.000 apuestas simuladas con precios históricos de Kalshi anteriores al partido, restando comisión y diferencial: CLV medio positivo con IC 95 % que excluya el 0 y ROI no negativo | 1,5 | **No superada** (B-04): 280 apuestas, CLV +2,0 % ± 2,1, ROI +14,0 % ± 11,3 |
-| **4. Confirmación y decisión** | Prueba en vivo (4–7 meses) e informe final con riesgos | La toma el responsable del proyecto. Ningún script apuesta dinero | | |
+| **1. Modelo** | Red neuronal y rondas previas; quedan mejoras | Distancia con la casa menor de 0,010 | 3,75 | **Superada** (0,005 en 2022–2023; 0,004 en 2024–2026) |
+| **2. Mercado** | Precios con hora y combinación en dos etapas | Cuota + modelo supera a la cuota sola, con IC 95 % que excluya el 0 | 4,25 | **No superada** en el circuito principal (K-03), ni por segmentos (K-04), ni en WTA (K-06). Con el precio de apertura de Kalshi sí mejora (K-05) |
+| **3. Simulación** | Apuestas en papel, CLV y tamaño de apuesta | 1.000 apuestas simuladas con precios históricos de Kalshi anteriores al partido, restando comisión y diferencial: CLV medio positivo con IC 95 % que excluya el 0 y ROI no negativo | 1,5 | **No superada** (B-04): 271 apuestas, CLV +2,0 % ± 2,2, ROI +15,9 % ± 11,7 |
+| **4. Confirmación y decisión** | Prueba en vivo (4–7 meses), búsqueda de un operador con licencia en España (margen, límites a quien gana y precios) e informe final con riesgos | La toma el responsable del proyecto. Ningún script apuesta dinero | | |
 
 **Orden:** D-02, D-01, D-03, D-04, D-05, K-01, M-03, M-04, M-05, M-06, K-02, K-03, K-04, K-05, B-04, K-06, M-07, B-01, B-02, B-03.
 Las tareas marcadas como bloqueadas por una puerta también se hacen en este orden, porque son solo simulación.
 
 **Cuándo parar.** Si diez experimentos seguidos de la fase 2 no mejoran a la cuota, se da por descartada la ventaja
-en ese mercado. Quedarían dos salidas: probar otro (WTA, sets y juegos) o convertir el proyecto en una herramienta
+en ese mercado. Quedarían dos salidas: probar otro (sets y juegos; WTA ya se probó en K-06) o convertir el proyecto en una herramienta
 de análisis y simulación de torneos, donde ya funciona.
 
 ---
@@ -210,7 +218,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 3,25 horas.**
+iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 2,25 horas.**
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -245,7 +253,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 | K-03 | Combinar cuota y red en dos etapas, con regularización | Supera a la cuota sola con IC 95 % que excluya el 0 | 0,5 | **descartada** (real: 0,15 h), cerca del umbral |
 | K-04 | Hay segmentos menos eficientes, sobre todo en Challenger. Máximo cinco, escritos antes de mirar | Se mantiene al corregir por comparaciones múltiples | 0,5 | **descartada** (real: 0,05 h). Dos se quedan cerca: jugadores fuera del top 100 y jugadores que vienen de la previa |
 | K-05 | El precio de apertura es peor que el de cierre y deja margen si se entra pronto | CLV simulado positivo con IC 95 % que excluya el 0 | 0,5 | **aceptada con reservas** (real: 0,1 h): cumple, pero depende de precios que duran minutos. Decide B-04 |
-| K-06 | Entrenar la red con WTA y repetir K-03 | Mismo criterio que K-03 | 1 | pendiente |
+| K-06 | Entrenar la red con WTA y repetir K-03 | Mismo criterio que K-03 | 1 | **aceptada en parte** (real: 1,4 h): la red de ATP mejora al aprender también de la WTA. En WTA no se supera a la cuota |
 
 ### Fase 3: simulación (1,5 h)
 
@@ -344,6 +352,10 @@ Resultados en log-loss. "Mejora" es positiva si el cambio es mejor.
 | 28-12-2026 | K-05 | Comprobaciones, vistas después. ¿Hay fuga? ¿Se podían tomar esos precios? | Las mismas apuestas | Sin señal de fuga: el movimiento previsto se cumple igual en primera ronda (0,96 ± 0,31) y con más de 48 horas desde el último partido (1,05 ± 0,29). CLV pagando 15 min después: +0,8 % ± 2,0; 30 min después: −1,6 % ± 1,4; tras 60 min de precio estable: +1,8 % ± 1,8 (160 apuestas); sin las 10 mejores: +1,6 % ± 1,3 | La red anticipa el movimiento; que se pueda ganar con ello no está demostrado |
 | 28-12-2026 | B-04 | Hipótesis: la pista de K-05 aguanta en condiciones realistas. Reglas, fijadas antes de ejecutar: se mira cada 5 minutos; la orden entra 1 minuto después con precio límite, el máximo al que el cierre estimado aún cubre la comisión; está abierta 30 minutos; solo se compran los contratos que de verdad se negociaron en ese rato a un precio aceptable, 100 como máximo; los partidos que no se juegan se liquidan como hizo Kalshi. Métrica: CLV y ROI por dólar invertido, con IC 95 % por torneos. Umbral: el de la puerta 3 (CLV positivo con IC que excluya el 0, ROI no negativo y 1.000 apuestas) | Kalshi, ATP y Challenger, jul. 2025 – 7 jun. 2026 | 280 apuestas y 6.751 $ invertidos: CLV +2,0 % ± 2,1, ROI +14,0 % ± 11,3. Sin costes: +8,0 % ± 1,7 y +13,6 % ± 5,9 (630 apuestas) | Simulador aceptado. Puerta 3 no superada: faltan apuestas y el CLV no excluye el 0 |
 | 28-12-2026 | B-04 | Sensibilidad, vista después: mirar cada 1–30 minutos y dejar la orden abierta 10–180 | Las mismas reglas | De 141 a 667 apuestas; CLV entre −0,3 % ± 0,9 y +2,3 % ± 2,4; ROI entre +3,7 % ± 6,6 y +15,4 % ± 11,6. Dando el mismo peso a cada apuesta: CLV +6,2 % ± 5,1 | No cuenta. Con más tiempo hay más apuestas, pero desaparece el CLV |
+| 28-12-2026 | K-06 | Hipótesis: con partidos WTA (incluidos los ITF como historial) la red aprende de más ejemplos y hay otro mercado donde probarla. Variantes (juntos con un indicador de circuito; juntos y afinado final en ATP; WTA por separado), elegidas con 2019–2021 entrenando hasta 2018. Dos decisiones: (a) la red de ATP cambia si mejora a la vigente en 2022–2023 con IC 95 % que excluya el 0; (b) K-03 repetido en el circuito principal WTA: la misma combinación y el mismo freno, con red y pesos ajustados cada año solo con los anteriores (desde 2019). Umbral de (b): mejora sobre la cuota sola, también reajustada, con IC 95 % por torneos que excluya el 0 | (a) 2022–2023; (b) WTA, 2022 – jun. 2026 | Elegida en ambos casos: juntos y afinado final. (a) Mejora 0,0006 ± 0,0005 en 17.157 partidos (0,0013 ± 0,0005 en 2019–2021, donde se eligió). (b) 0,0006 ± 0,0012 en 9.832 partidos, positiva 2 de 5 años; pesos: cuota 0,69, red 0,39 | (a) Aceptado: cambia la red de ATP. (b) Descartado |
+| 28-12-2026 | K-06 | Confirmación de (a), año a año | 2024 – jun. 2026 | Mejora 0,0008 ± 0,0005 en 23.134 partidos; positiva en los ocho años de 2019 a 2026 | Confirmado |
+| 28-12-2026 | K-06 | K-03 en ATP con la red nueva, visto después de decidir | 2022 – jun. 2026, circuito principal | Mejora sobre la cuota: 0,00081 ± 0,00076 (con la red anterior, 0,00057 ± 0,00071 con la misma historia, desde 2019) | No cuenta: no se fijó antes y esos partidos ya estaban vistos. Pista para datos nuevos |
+| 28-12-2026 | K-06 | Kalshi con la red nueva, mismas reglas que K-05 y B-04 | Jul. 2025 – 7 jun. 2026 | K-05: CLV +5,1 % ± 3,8 (643 apuestas). B-04: 271 apuestas, CLV +2,0 % ± 2,2, ROI +15,9 % ± 11,7 | Sin cambios: puerta 3 no superada |
 
 ---
 
@@ -359,15 +371,16 @@ pip install -r requirements.txt
 ```
 
 ```bash
-python run_pipeline.py                    # descargar, calcular y entrenar (unos 10 min con GPU, más la descarga)
+python run_pipeline.py                    # descargar, calcular y entrenar (unos 20 min con GPU, más la descarga)
 python run_pipeline.py --backtest --odds  # añade el backtest de torneos y la comparación con cuotas
 python run_pipeline.py --live             # añade los partidos recientes: úsalo para predecir partidos actuales
 python run_pipeline.py --skip-download    # usa los datos ya descargados
+python wta.py                             # solo los partidos femeninos con los que aprende la red (≈ 1,5 min)
 python run_pipeline.py --no-neural        # sin red neuronal: predice la regresión logística
 streamlit run app.py                      # interfaz web en http://localhost:8501
 python market_analysis.py                 # diagnóstico frente al mercado; con --candidate, cuánto añade otro modelo
 python kalshi.py                          # precios de Kalshi: descarga o pone al día; con --check, los comprueba
-python clv.py                             # precio de apertura frente a cierre en Kalshi; la primera vez, con --train (≈ 7 min)
+python clv.py                             # precio de apertura frente a cierre en Kalshi; la primera vez, con --train (≈ 14 min)
 python simulator.py                       # simulación realista en Kalshi: ROI con y sin costes
 python evaluate.py                        # métricas del README; con --yearly, también año a año
 python -m pytest -q                       # tests
@@ -400,6 +413,7 @@ data_set → clean_matches → compute_elo → add_features → add_serve_stats 
                                                               │                    │
                                                               │                    └→ train_best    (logística, referencia)
                                                               └─────────────────────→ train_neural  (red, modelo en uso)
+wta  (los mismos pasos con los partidos femeninos)  ────────────────────────────────────┘
 
 models/ + state/  →  predict · simulate_tournament · app · backtest_tournaments · compare_odds
 ```
@@ -412,6 +426,7 @@ models/ + state/  →  predict · simulate_tournament · app · backtest_tournam
 | `compute_elo.py` | Elo general y por superficie; `--tune` ajusta los parámetros con 2005–2021 |
 | `add_features.py`, `add_serve_stats.py` | Forma, descanso, cansancio, cara a cara, saque y resto |
 | `build_model_dataset.py` | Diferencias entre jugadores y división por fechas, con la reserva final aparte |
+| `wta.py` | Partidos femeninos, en su propia carpeta (`data/wta/`): solo sirven para entrenar la red |
 | `train_best.py` | Regresión logística y árboles: la referencia que hay que superar |
 | `neural.py`, `train_neural.py` | Red con secuencias: definición, entrenamiento, calibración y comparación |
 | `train_baseline.py` | Cuánto aporta cada grupo de variables |
@@ -427,6 +442,8 @@ models/ + state/  →  predict · simulate_tournament · app · backtest_tournam
 
 **Cómo es la red.** Una GRU con atención resume los últimos 96 partidos de cada jugador. Ese resumen se une a su
 estado actual y se compara con el del rival. Es la media de cinco redes, y P(A gana) = 1 − P(B gana) por construcción.
+Aprende de partidos masculinos y femeninos a la vez, con una señal que dice de qué circuito es cada uno, y termina con dos
+pasadas solo por los masculinos. No predice partidos femeninos: `neural_final` está afinada para ATP.
 
 ### Cómo está hecha la animación
 
@@ -463,9 +480,10 @@ python draw_network.py --tourney "Wimbledon" --year 2025   # con otro partido (-
 
 | Fuente | Uso | Situación (28-12-2026) |
 |---|---|---|
-| [Espejo de los datos de Jeff Sackmann](https://github.com/Aneeshers/tennis-sackmann-archive) | Partidos (también Futures), jugadores y rankings (en uso) | Copia fija del 25 de junio de 2026; el repositorio original devuelve 404. Licencia CC BY-NC-SA 4.0, **no comercial** |
+| [Espejo de los datos de Jeff Sackmann](https://github.com/Aneeshers/tennis-sackmann-archive) | Partidos (también Futures y WTA), jugadores y rankings (en uso) | Copia fija del 25 de junio de 2026; el repositorio original devuelve 404. Licencia CC BY-NC-SA 4.0, **no comercial** |
 | [TennisMyLife](https://stats.tennismylife.org/tennis-match-database) | Partidos desde junio de 2026, con `--live` (D-01) | ATP y Challenger al día, con la fecha real de cada partido. Sin previas de Challenger y sin 25 torneos Challenger de 2024–2025. **Solo uso personal, educativo o de investigación, y sin redistribuir**: por eso `data/` no se sube a GitHub |
 | [Kaggle: dissfya](https://www.kaggle.com/datasets/dissfya/atp-tennis-2000-2023daily-pull) | Una cuota por partido del circuito principal (en uso) | Hasta el 1 de noviembre de 2026, sin hora ni casa |
+| [Kaggle: dissfya, WTA](https://www.kaggle.com/datasets/dissfya/wta-tennis-2007-2023-daily-update) | Cuotas WTA, solo para la prueba de K-06 | Hasta el 30 de agosto de 2026, sin hora ni casa. No hace falta para usar el proyecto |
 | [Kalshi](https://docs.kalshi.com/getting_started/quick_start_market_data) | Precios con hora (K-01) y ganadores de las previas de Challenger y de los Futures | En uso. Datos públicos sin cuenta. `python kalshi.py` los pone al día |
 
 **Por qué Kalshi.** Es un mercado de predicción con precios de compra y venta fechados, y conserva el histórico:
@@ -480,7 +498,10 @@ python draw_network.py --tourney "Wimbledon" --year 2025   # con otro partido (-
 - La descarga completa tarda unos 45 minutos; ponerla al día, uno o dos.
 - **No es gratis operar ahí.** La API confirma una comisión cuadrática; según fuentes secundarias, es de 0,07 × P × (1 − P) por contrato. Con el
   diferencial, el coste ronda el 5 % en un partido igualado y el 2–3 % con un favorito al 80 %.
-- Falta leer sus condiciones de uso de datos y confirmar si se puede operar desde tu país. Aquí se usa solo como precio de referencia.
+- **En España no se puede contar con él.** En mayo de 2026 el Ministerio de Consumo abrió expediente a Kalshi por operar sin licencia de
+  juego y [ordenó bloquear su web](https://www.dsca.gob.es/comunicacion/notas-prensa/consumo-abre-expediente-sancionador-plataformas-polymarket-kalshi-ordena)
+  hasta que se resuelva. A 28-12-2026 no consta aquí ninguna resolución. Se usa solo como precio de referencia, y falta leer sus
+  condiciones de uso de datos.
 
 **Riesgos**
 
@@ -488,6 +509,8 @@ python draw_network.py --tourney "Wimbledon" --year 2025   # con otro partido (-
   dinero real hay que aclarar los permisos o contratar una fuente con licencia.
 - **Límites de las casas.** Pueden restringir a quien gana. Le ocurrió a los autores de
   [Kaunitz et al. (2017)](https://arxiv.org/abs/1710.02824) a las pocas semanas de apostar con dinero real.
+- **Dónde apostar.** La mejor pista está en Kalshi, que no tiene licencia en España. Que funcione en un operador autorizado está por
+  demostrar: habría que medir allí precios, margen y límites. Primero se termina el modelo.
 - **Sobreajuste.** Es el riesgo principal: con suficientes pruebas, alguna estrategia parecerá rentable por azar.
 
 Las probabilidades son estimaciones estadísticas, no consejos de apuesta. Apostar puede causar pérdidas y

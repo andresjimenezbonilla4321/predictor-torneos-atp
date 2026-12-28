@@ -2,7 +2,7 @@
 Precio de apertura frente al de cierre en Kalshi, y CLV de entrar pronto (K-05).
 
   python clv.py             # informe (unos segundos)
-  python clv.py --train     # antes, reentrena la red para 2024, 2025 y 2026 con los años anteriores (≈ 7 min con GPU)
+  python clv.py --train     # antes, reentrena la red para 2024, 2025 y 2026 con los años anteriores (≈ 14 min con GPU)
 
 CLV = precio de cierre / lo pagado - 1, donde lo pagado incluye el diferencial y la comisión. Es solo simulación.
 

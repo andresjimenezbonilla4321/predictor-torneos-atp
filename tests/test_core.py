@@ -337,6 +337,32 @@ def test_neural_is_antisymmetric_and_matches_history():
         assert p[0] + p[1] == pytest.approx(1.0, abs=1e-6)
 
 
+def test_joined_circuits_do_not_mix():
+    """Al unir los partidos masculinos y femeninos, cada partido conserva sus entradas y su historial."""
+    from neural import join, prepare
+    m = _toy_matches()
+    other = m[:45].assign(winner_id=m["winner_id"][:45] + 1, score="6-0 6-0")
+    a, b = prepare(m)[0], prepare(other, wta=True)[0]
+    both, model = join(a, b), _untrained_model()
+    assert both["ctx"][:len(m), -1].max() == 0 and both["ctx"][len(m):, -1].min() == 1
+    for d, rows in ((a, np.arange(len(m))), (b, len(m) + np.arange(len(other)))):
+        for i, r in enumerate(rows):
+            for c in ("tok", "tday", "tsurf"):
+                np.testing.assert_array_equal(both[c][both["seq"][r]], d[c][d["seq"][i]])
+        np.testing.assert_allclose(model.winner_proba(both, rows), model.winner_proba(d, np.arange(len(rows))), atol=1e-6)
+
+
+def test_wta_levels_and_impossible_stats():
+    import wta
+    good = {"ace": 3, "df": 2, "svpt": 60, "1stIn": 40, "1stWon": 30, "2ndWon": 10}
+    row = {"tourney_id": "x", "score": "6-4 6-4", "round": "R32", "file": "qual_itf", "winner_seed": "7", "tourney_level": "15"}
+    row |= {f"{s}_{c}": v for s in "wl" for c, v in good.items()}
+    m = wta.convert(pd.DataFrame([row, row | {"tourney_level": "PM", "file": "main"}, row | {"tourney_level": "100.0", "w_svpt": 1957},
+                                  row | {"tourney_level": "G", "round": "Q1", "l_df": np.nan}, row | {"round": "Q4"}]))
+    assert m["level_source"].tolist() == ["futures", "main", "challenger_qual", "challenger_qual"]
+    assert m["w_svpt"].notna().tolist() == [True, True, False, False] and m["winner_seed"].tolist() == [7, 7, 7, 7]
+
+
 def test_neural_save_and_load(tmp_path, monkeypatch):
     import neural
     monkeypatch.setattr(neural, "MODELS_DIR", tmp_path)

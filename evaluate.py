@@ -2,7 +2,7 @@
 Evaluación única del proyecto: todas las decisiones se toman con las cifras de este script.
 
   python evaluate.py                        # control: cifras publicadas en el README (unos segundos)
-  python evaluate.py --yearly               # además, reentrena y evalúa año a año, 2015-2023 (≈ 20 min con GPU)
+  python evaluate.py --yearly               # además, reentrena y evalúa año a año, 2015-2023 (≈ 30 min con GPU)
   python evaluate.py --candidate otro.csv   # compara otras predicciones (formato de predictions_neural.csv)
 
 Reglas que aplica siempre:
@@ -10,7 +10,7 @@ Reglas que aplica siempre:
   - Las retiradas se quitan al entrenar y se mantienen al evaluar, en todos los años.
   - La reserva final (desde RESERVE_START) queda fuera salvo con --open-reserve. Solo sirve una vez por puerta.
 
-Entrada : predictions_neural.csv, model_dataset.csv, cuotas (compare_odds.py) y atp_matches_serve.csv (--yearly)
+Entrada : predictions_neural.csv, model_dataset.csv, cuotas (compare_odds.py), atp_matches_serve.csv y data/wta/ (--yearly)
 Salida  : evaluate_report.txt | predictions_yearly.csv (--yearly)
 """
 import argparse
@@ -25,7 +25,7 @@ from common import FEATURES, RESERVE_START, CalibratedModel, SymmetricModel, acc
 
 # ------------------------- CONFIGURACIÓN -------------------------
 YEARS = (2015, 2023)      # evaluación año a año; 2024 en adelante es control
-WORKERS = 2               # años que se entrenan a la vez en la GPU (≈ 3 GB cada uno)
+WORKERS = 1               # años que se entrenan a la vez en la GPU (≈ 4 GB cada uno)
 KEY = ["tourney_id", "round", "player_A_id", "player_B_id"]
 YEARLY_CSV = "predictions_yearly.csv"
 MODELS = {"elo": "Elo", "logistic": "Logística", "neural": "Red"}
@@ -148,9 +148,9 @@ _CACHE = {}
 
 
 def _init_worker():
-    from neural import prepare
+    from neural import prepare_training
     m = pd.read_csv("atp_matches_serve.csv", low_memory=False, parse_dates=["tourney_date"])
-    _CACHE["data"], _CACHE["k"], _ = prepare(m)
+    _CACHE["data"], _CACHE["k"], _ = prepare_training(m)
     atexit.register(os._exit, 0)      # PyTorch con Python 3.15 en Windows falla al cerrar tras entrenar
 
 
@@ -158,14 +158,16 @@ def _run_year(year):
     from neural import NeuralModel
     data, k = _CACHE["data"], _CACHE["k"]
     train, test = yearly_rows(k, year)
+    atp = ~k["is_wta"].to_numpy()
+    tune, test = train[atp[train]], test[atp[test]]      # los femeninos solo sirven para entrenar la red
     dates = k["tourney_date"]
     when = (dates.dt.year + dates.dt.day_of_year / 365.0).to_numpy()
     out = k.iloc[test][["tourney_date", "tourney_id", "level_source", "surface", "round", "winner_id", "loser_id",
                         "is_retirement"]].copy()
     out.insert(0, "year", year)
     out["elo"] = 1 / (1 + 10 ** (-(k["elo_w"] - k["elo_l"]).to_numpy()[test] / 400))
-    out["logistic"] = logistic_winner_proba(data["diffs"], dates, train, test)
-    out["neural"] = NeuralModel.fit(data, train, when).winner_proba(data, test, calibrated=False)
+    out["logistic"] = logistic_winner_proba(data["diffs"], dates, tune, test)
+    out["neural"] = NeuralModel.fit(data, train, when, tune).winner_proba(data, test, calibrated=False)
     return out
 
 

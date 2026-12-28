@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 STEPS = ["data_set", "clean_matches", "compute_elo", "add_features", "add_serve_stats",
-         "build_model_dataset", "train_best", "train_neural"]
+         "build_model_dataset", "train_best", "wta", "train_neural"]
 
 
 def main():
@@ -35,8 +35,8 @@ def main():
     steps = STEPS[STEPS.index(args.start):] if args.start else list(STEPS)
     if args.skip_download and "data_set" in steps:
         steps.remove("data_set")
-    if args.no_neural and "train_neural" in steps:
-        steps.remove("train_neural")
+    if args.no_neural:
+        steps = [s for s in steps if s not in ("wta", "train_neural")]        # los partidos femeninos solo entrenan la red
     if args.baseline:
         steps.insert(steps.index("train_best") if "train_best" in steps else len(steps), "train_baseline")
     if args.backtest:

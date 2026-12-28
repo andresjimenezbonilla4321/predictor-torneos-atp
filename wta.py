@@ -1,0 +1,83 @@
+"""
+Prepara los partidos femeninos (WTA e ITF), con los que la red aprende además de los masculinos (tarea K-06 del README).
+
+  python wta.py             # ≈ 1,5 min; la primera vez descarga los datos
+  python wta.py --refresh   # vuelve a descargarlos
+
+Solo sirven para entrenar: no se predicen ni se evalúan. Pasan por los mismos pasos que los masculinos (limpieza, Elo,
+forma y saque), pero en su propia carpeta, así que ningún dato de un circuito llega al otro.
+
+Fuente : datos de Jeff Sackmann (CC BY-NC-SA 4.0), del mismo espejo que data_set.py. Llegan hasta junio de 2026.
+Salida : data/wta/atp_matches_serve.csv (mismo formato y nombres que los masculinos)
+"""
+import argparse
+import os
+import subprocess
+import sys
+
+import numpy as np
+import pandas as pd
+
+from common import ROOT, WTA_SERVE
+from data_set import RAW, YEARS
+
+BASE = "https://raw.githubusercontent.com/Aneeshers/tennis-sackmann-archive/main/wta/"
+DIR = WTA_SERVE.parent
+STEPS = ("clean_matches", "compute_elo", "add_features", "add_serve_stats")
+
+# categorías: el cuadro principal y las que equivalen a un Challenger; el resto de ITF solo es historial, como los Futures
+TOP = {"G", "PM", "P", "I", "T1", "T2", "T3", "T4", "T5", "F", "O", "W", "CC", "D"}
+SECOND = {"C", "100", "80", "75", "60", "50"}
+ROUNDS = {"Q1", "Q2", "Q3", "RR", "ER", "R128", "R64", "R32", "R16", "QF", "SF", "BR", "F"}
+SERVE = [f"{s}_{c}" for s in "wl" for c in ("ace", "df", "svpt", "1stIn", "1stWon", "2ndWon")]
+TEXT = {"tourney_id", "tourney_name", "surface", "tourney_level", "score", "round", "file",
+        *(f"{s}_{c}" for s in ("winner", "loser") for c in ("entry", "name", "hand", "ioc"))}
+
+
+def download(refresh=False):
+    path = RAW / "wta_matches.csv"
+    if refresh or not path.exists():
+        parts = []
+        for year in YEARS:
+            for name in ("wta_matches", "wta_matches_qual_itf"):
+                d = pd.read_csv(f"{BASE}{name}_{year}.csv", low_memory=False)
+                parts.append(d.assign(source_year=year, file="main" if name == "wta_matches" else "qual_itf"))
+        RAW.mkdir(parents=True, exist_ok=True)
+        pd.concat(parts, ignore_index=True).to_csv(path, index=False)
+    return pd.read_csv(path, low_memory=False)
+
+
+def convert(m):
+    """Al formato de atp_matches.csv: level_source según la categoría y sin estadísticas de saque incompletas o imposibles."""
+    m = m[m["round"].isin(ROUNDS)].copy()
+    level = m["tourney_level"].astype(str).str.replace(r"\.0$", "", regex=True)
+    m["tourney_level"] = level
+    m["level_source"] = np.where(level.isin(TOP) & (m["file"] == "main"), "main",
+                                 np.where(level.isin(TOP | SECOND), "challenger_qual", "futures"))
+    for c in m.columns.difference([*TEXT, "level_source"]):
+        m[c] = pd.to_numeric(m[c], errors="coerce")
+    bad = m[SERVE].isna().any(axis=1)
+    for s in "wl":
+        bad |= ~m[f"{s}_svpt"].between(10, 300) | (m[f"{s}_1stWon"] + m[f"{s}_2ndWon"] > m[f"{s}_svpt"]) | (m[f"{s}_ace"] > m[f"{s}_svpt"])
+    m.loc[bad, SERVE] = np.nan
+    return m.drop(columns="file")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--refresh", action="store_true", help="volver a descargar los datos")
+    m = convert(download(ap.parse_args().refresh))
+    DIR.mkdir(parents=True, exist_ok=True)
+    m.to_csv(DIR / "atp_matches.csv", index=False)
+    print(f"Partidos femeninos: {len(m):,} | " + ", ".join(f"{k}: {v:,}" for k, v in m["level_source"].value_counts().items()), flush=True)
+    env = os.environ | {"PREDICTOR_STATE_DIR": str(DIR / "state")}
+    for step in STEPS:
+        with open(DIR / f"{step}.log", "w", encoding="utf-8") as log:
+            done = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / f"{step}.py")], cwd=DIR, env=env, stdout=log, stderr=log)
+        if done.returncode:
+            sys.exit(f"Falló {step}.py con los partidos femeninos: mira {DIR / f'{step}.log'}")
+        print(f"  {step}: hecho", flush=True)
+
+
+if __name__ == "__main__":
+    main()

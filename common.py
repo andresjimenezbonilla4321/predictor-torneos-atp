@@ -5,6 +5,7 @@ Todo lo que se usa en más de un script vive aquí, para que el pipeline de
 entrenamiento y la predicción de partidos futuros (predict.py) calculen las
 características EXACTAMENTE igual.
 """
+import os
 import pickle
 import re
 from pathlib import Path
@@ -14,8 +15,10 @@ import pandas as pd
 
 # ------------------------- CONFIGURACIÓN GLOBAL -------------------------
 ROOT = Path(__file__).resolve().parent
-STATE_DIR = ROOT / "state"      # estado final de cada jugador (para predecir el futuro)
+# estado final de cada jugador (para predecir el futuro); wta.py usa otra carpeta
+STATE_DIR = Path(os.environ.get("PREDICTOR_STATE_DIR", ROOT / "state"))
 MODELS_DIR = ROOT / "models"    # modelos entrenados
+WTA_SERVE = ROOT / "data" / "wta" / "atp_matches_serve.csv"    # partidos femeninos, solo para entrenar la red
 
 START_RATING = 1500.0
 FIRST_YEAR = 2005        # años anteriores = "calentamiento" del Elo y del historial

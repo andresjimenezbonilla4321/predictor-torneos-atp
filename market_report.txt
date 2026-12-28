@@ -1,18 +1,18 @@
 DIAGNÓSTICO FRENTE AL MERCADO | circuito principal con cuota | reserva final cerrada
 
 1) ¿QUÉ SABE LA CUOTA Y QUÉ AÑADE LA RED? Peso de cada una al combinarlas (IC 95 %)
-   2022-2023           4,769 partidos   cuota 0.82 ± 0.21   red 0.23 ± 0.23
-   2024 - jun. 2026    5,891 partidos   cuota 0.75 ± 0.19   red 0.29 ± 0.21
-   Combinación ajustada en 2022-2023 (cuota 0.82, red 0.23) y examinada después:
-   cuota sola 0.5855 → cuota + red 0.5849   mejora +0.00060 ± 0.00073
+   2022-2023           4,769 partidos   cuota 0.76 ± 0.21   red 0.29 ± 0.23
+   2024 - jun. 2026    5,891 partidos   cuota 0.70 ± 0.20   red 0.34 ± 0.21
+   Combinación ajustada en 2022-2023 (cuota 0.76, red 0.29) y examinada después:
+   cuota sola 0.5855 → cuota + red 0.5847   mejora +0.00084 ± 0.00090
 
 2) ¿SE APUESTA MEJOR QUE SIN MODELO? ROI con 1 unidad por apuesta (IC 95 %)
    2022-2023
-      red, donde ve valor           -5.0 % ± 4.8 (3,086 apuestas)
+      red, donde ve valor           -3.1 % ± 4.9 (3,057 apuestas)
       siempre al favorito           -5.9 % ± 1.9 (4,643 apuestas)
       a los dos jugadores           -7.4 % ± 2.3 (9,538 apuestas)
    2024 - jun. 2026
-      red, donde ve valor           -4.7 % ± 4.6 (3,812 apuestas)
+      red, donde ve valor           -2.6 % ± 4.7 (3,763 apuestas)
       siempre al favorito           -3.3 % ± 1.7 (5,732 apuestas)
       a los dos jugadores           -6.5 % ± 2.2 (11,782 apuestas)
 

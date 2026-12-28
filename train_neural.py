@@ -1,15 +1,17 @@
 """
 Entrena la red neuronal (neural.py) y la compara con la regresión logística en los mismos partidos.
 
+  0. Une los partidos masculinos y los femeninos (wta.py): aprende de todos y se afina solo con los masculinos.
   1. Entrena con 2005-2021, mide en validación (2022-2023) y ajusta ahí la calibración.
   2. Entrena con 2005-2023 y examina en test (2024 hasta la reserva final, que no se toca).
   3. Entrena con todos los datos y guarda el modelo para partidos futuros.
 
-Entrada : atp_matches_serve.csv, model_dataset.csv, models/model_train.joblib y model_trainval.joblib
+Entrada : atp_matches_serve.csv, data/wta/atp_matches_serve.csv (wta.py), model_dataset.csv,
+          models/model_train.joblib y model_trainval.joblib
 Salida  : models/neural_train.pt, neural_trainval.pt, neural_final.pt | state/sequences.pkl
           predictions_neural.csv (validación y test) | train_neural_report.txt
 
-Ejecutar:  python train_neural.py     (≈ 6 min con GPU; bastante más sin ella)
+Ejecutar:  python train_neural.py     (≈ 12 min con GPU; bastante más sin ella)
 """
 import os
 import sys
@@ -20,7 +22,7 @@ import pandas as pd
 
 from build_model_dataset import assign_split
 from common import MODELS_DIR, CalibratedModel, calibration_table, logloss, save_state
-from neural import DEVICE, NeuralModel, prepare
+from neural import DEVICE, NeuralModel, prepare_training
 
 KEY = ["tourney_id", "round", "winner_id", "loser_id"]
 
@@ -49,7 +51,8 @@ def main():
         lines.append(str(t))
 
     m = pd.read_csv("atp_matches_serve.csv", low_memory=False, parse_dates=["tourney_date"])
-    data, k, history = prepare(m)
+    data, k, history = prepare_training(m)
+    atp = ~k["is_wta"].to_numpy()
     save_state("sequences", history)
     split = assign_split(k["tourney_date"])
     years = (k["tourney_date"].dt.year + k["tourney_date"].dt.day_of_year / 365.0).to_numpy()
@@ -59,8 +62,8 @@ def main():
     say(f"RED NEURONAL CON SECUENCIAS | entrenada en {DEVICE}")
 
     p_win = np.full(len(k), np.nan)
-    tr, va, te = ok & (split == "train"), split == "val", split == "test"
-    net = NeuralModel.fit(data, np.where(tr)[0], years, trained_until=until(tr))
+    tr, va, te = ok & (split == "train"), atp & (split == "val"), atp & (split == "test")
+    net = NeuralModel.fit(data, np.where(tr)[0], years, np.where(tr & atp)[0], trained_until=until(tr))
     raw = net.winner_proba(data, np.where(va)[0], calibrated=False)
     # se añade el partido en espejo: la calibración necesita ver las dos clases
     a = CalibratedModel.fit_scale(np.r_[np.ones(len(raw)), np.zeros(len(raw))], np.r_[raw, 1 - raw])
@@ -68,12 +71,12 @@ def main():
     net.save("neural_train")
 
     tv = ok & np.isin(split, ["train", "val"])
-    net = NeuralModel.fit(data, np.where(tv)[0], years, trained_until=until(tv))
+    net = NeuralModel.fit(data, np.where(tv)[0], years, np.where(tv & atp)[0], trained_until=until(tv))
     net.a = a
     p_win[te] = net.winner_proba(data, np.where(te)[0])
     net.save("neural_trainval")
 
-    final = NeuralModel.fit(data, np.where(ok)[0], years, trained_until=until(ok))
+    final = NeuralModel.fit(data, np.where(ok)[0], years, np.where(ok & atp)[0], trained_until=until(ok))
     final.a = a
     final.save("neural_final")
     say(f"Calibración ajustada en validación: a = {a:.3f}\n")

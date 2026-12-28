@@ -12,16 +12,19 @@ Propiedades:
   - Sin altura, mano ni tipo de entrada como dato de cada jugador: esos huecos se rellenaron años después
     en la fuente y delatan quién acabó teniendo éxito (fuga de datos). Solo entran como diferencias A - B,
     que valen 0 cuando falta el dato de uno de los dos.
+  - Aprende con partidos masculinos y femeninos a la vez y al final se afina solo con los masculinos (tarea K-06 del
+    README). Los femeninos no se predicen.
 
 La entrena train_neural.py; la usan predict.py, backtest_tournaments.py y compare_odds.py.
 """
 import numpy as np
+import pandas as pd
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from common import (FEATURES, FIRST_YEAR, MODELS_DIR, UNRANKED_VALUE, CalibratedModel, games_split, make_features,
-                    round_blocks, to_day, to_predict)
+from common import (FEATURES, FIRST_YEAR, MODELS_DIR, UNRANKED_VALUE, WTA_SERVE, CalibratedModel, games_split,
+                    make_features, round_blocks, to_day, to_predict)
 
 # ------------------------- CONFIGURACIÓN -------------------------
 SEQ_LEN = 96          # partidos anteriores que se leen de cada jugador (con 144 o 192 no mejora)
@@ -29,9 +32,10 @@ H_SEQ, H = 96, 128    # tamaño de la memoria (GRU) y de las capas finales
 SEEDS = 5             # redes que se promedian
 TAU = 8               # años: los partidos recientes pesan más al entrenar
 EPOCHS, BATCH, LR, WEIGHT_DECAY = 6, 1024, 2e-3, 0.05    # elegidos con 2019-2021 (entrenando hasta 2018)
+TUNE_EPOCHS, TUNE_LR = 2, LR / 5                         # afinado final con el circuito que se predice
 SURF_CODE = {"Hard": 0, "Clay": 1, "Grass": 2, "Carpet": 3}
 NO_SURF, PAD_SURF = -1, -9
-N_TOKEN, N_STATIC, N_CTX = 20, 16, 5
+N_TOKEN, N_STATIC, N_CTX = 20, 16, 6
 # -----------------------------------------------------------------
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -118,13 +122,14 @@ def static_features(p):
         _z(f("fin"), .6, .05)]).astype(np.float32)
 
 
-def context_features(surface, is_main, best_of):
+def context_features(surface, is_main, best_of, wta=False):
     code = surface_code(surface)
+    n = len(code)
     return np.column_stack([*[(code == k).astype(float) for k in range(3)], np.asarray(is_main, dtype=float),
-                            (np.asarray(best_of) == 5).astype(float)]).astype(np.float32)
+                            (np.asarray(best_of) == 5).astype(float), np.full(n, float(wta))]).astype(np.float32)
 
 
-def prepare(m):
+def prepare(m, wta=False):
     """Todo lo que necesita la red a partir de atp_matches_serve.csv. Las filas son (ganador, perdedor)."""
     from build_model_dataset import PLAYER_COLS
     tok, tday, tsurf = match_tokens(m)
@@ -135,10 +140,31 @@ def prepare(m):
     main = (k["level_source"] == "main").to_numpy(float)
     diffs = np.column_stack(list(make_features(w, l, k["best_of"].to_numpy(), main).values())).astype(np.float32)
     data = {"tok": tok, "tday": tday, "tsurf": tsurf, "seq": seq[keep], "w": static_features(w), "l": static_features(l),
-            "ctx": context_features(k["surface"].to_numpy(), main, k["best_of"].to_numpy()), "diffs": diffs,
+            "ctx": context_features(k["surface"].to_numpy(), main, k["best_of"].to_numpy(), wta), "diffs": diffs,
             "day": to_day(k["tourney_date"].to_numpy()), "surf": surface_code(k["surface"].to_numpy())}
     history = {p: (tok[ix], tday[ix], tsurf[ix]) for p, ix in last.items()}
     return data, k, history
+
+
+def join(a, b):
+    """Une los datos de dos circuitos (salidas de prepare). Los historiales no se mezclan: cada uno conserva los suyos."""
+    pad = len(a["tday"]) - 1                                   # la última fila de cada uno es el relleno
+    out = {c: np.concatenate([a[c][:-1], b[c]]) for c in ("tok", "tday", "tsurf")}
+    seq = np.where(a["seq"] == pad, len(out["tday"]) - 1, a["seq"])
+    out["seq"] = np.concatenate([seq, b["seq"] + pad])
+    return out | {c: np.concatenate([a[c], b[c]]) for c in ("w", "l", "ctx", "diffs", "day", "surf")}
+
+
+def prepare_training(m):
+    """
+    Datos para entrenar: los partidos masculinos (m) y, a continuación, los femeninos. En la tabla de partidos, is_wta
+    los distingue. El historial final es solo el masculino.
+    """
+    if not WTA_SERVE.exists():
+        raise SystemExit("Faltan los partidos femeninos: ejecuta python wta.py")
+    data, k, history = prepare(m)
+    data_w, k_w, _ = prepare(pd.read_csv(WTA_SERVE, low_memory=False, parse_dates=["tourney_date"]), wta=True)
+    return join(data, data_w), pd.concat([k.assign(is_wta=False), k_w.assign(is_wta=True)], ignore_index=True), history
 
 
 # ------------------------------- red -------------------------------
@@ -184,30 +210,22 @@ class NeuralModel:
 
     # ---------- entrenamiento ----------
     @classmethod
-    def fit(cls, data, rows, years, seeds=SEEDS, epochs=EPOCHS, trained_until=""):
-        """rows: índices de los partidos de entrenamiento | years: fecha de cada partido en años (peso por recencia)."""
+    def fit(cls, data, rows, years, tune=None, seeds=SEEDS, trained_until=""):
+        """
+        rows: índices de los partidos de entrenamiento | years: fecha de cada partido en años (peso por recencia)
+        tune: índices con los que se afina al final (los del circuito que se va a predecir)
+        """
         scale = data["diffs"][rows].std(axis=0) + 1e-9
         t = _to_device(data, scale)
         w = np.exp((years - years[rows].max()) / TAU)
         w = torch.as_tensor((w / w[rows].mean()).astype(np.float32), device=DEVICE)
-        tr = torch.as_tensor(rows, device=DEVICE)
-        steps = max(len(rows) // BATCH, 1)
         nets = []
         for seed in range(seeds):
             torch.manual_seed(seed)
             net = SeqNet().to(DEVICE)
-            opt = torch.optim.AdamW(net.parameters(), lr=LR, weight_decay=WEIGHT_DECAY, fused=DEVICE == "cuda")
-            sched = torch.optim.lr_scheduler.OneCycleLR(opt, LR, total_steps=epochs * steps + 1, pct_start=0.2)
-            for _ in range(epochs):
-                order = tr[torch.randperm(len(tr), device=DEVICE)]
-                for k in range(steps):
-                    i = order[k * BATCH:(k + 1) * BATCH]
-                    loss = (w[i] * F.softplus(-_forward(net, t, i))).mean()      # la fila es (ganador, perdedor)
-                    opt.zero_grad()
-                    loss.backward()
-                    nn.utils.clip_grad_norm_(net.parameters(), 1.0)
-                    opt.step()
-                    sched.step()
+            _train(net, t, w, rows, EPOCHS, LR)
+            if tune is not None:
+                _train(net, t, w, tune, TUNE_EPOCHS, TUNE_LR)
             nets.append(net.eval())
         return cls(nets, scale, trained_until=trained_until)
 
@@ -266,6 +284,25 @@ class NeuralModel:
             net.load_state_dict(sd)
             nets.append(net.eval())
         return cls(nets, b["scale"].cpu().numpy(), b["a"], b["trained_until"])
+
+
+def _train(net, t, w, rows, epochs, lr):
+    """Unas pasadas de entrenamiento por los partidos `rows`, con pesos w."""
+    rows = torch.as_tensor(rows, device=DEVICE)
+    steps = max(len(rows) // BATCH, 1)
+    opt = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=WEIGHT_DECAY, fused=DEVICE == "cuda")
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, lr, total_steps=epochs * steps + 1, pct_start=0.2)
+    net.train()
+    for _ in range(epochs):
+        order = rows[torch.randperm(len(rows), device=DEVICE)]
+        for k in range(steps):
+            i = order[k * BATCH:(k + 1) * BATCH]
+            loss = (w[i] * F.softplus(-_forward(net, t, i))).mean()      # la fila es (ganador, perdedor)
+            opt.zero_grad()
+            loss.backward()
+            nn.utils.clip_grad_norm_(net.parameters(), 1.0)
+            opt.step()
+            sched.step()
 
 
 def _to_device(data, scale):
