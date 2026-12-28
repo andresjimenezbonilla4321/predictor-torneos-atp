@@ -442,3 +442,37 @@ def test_tennismylife_only_adds_later_tournaments(monkeypatch, tmp_path):
     new = out[3:]
     assert set(new["tourney_level"]) == {"A"} and set(new["tourney_date"]) == {20250203}     # inicio del torneo, no día del partido
     assert new["loser_ht"].iloc[0] == 170.0 and new["loser_ht"].iloc[1] == 199.0             # altura: la que ya constaba; la nueva, solo si es nueva
+
+
+# ---------------- mercado ----------------
+@pytest.mark.parametrize("method", ["proportional", "power", "shin"])
+def test_remove_margin(method):
+    from market_analysis import remove_margin
+    a, b = np.array([1.90, 1.25, 1.01, 8.0]), np.array([1.90, 4.00, 26.0, 1.08])
+    p = remove_margin(a, b, method)
+    assert p[0] == pytest.approx(0.5)
+    np.testing.assert_allclose(p + remove_margin(b, a, method), 1)
+    np.testing.assert_allclose(remove_margin(1 / np.array([.3, .8]), 1 / np.array([.7, .2]), method), [.3, .8], atol=1e-6)   # sin margen, nada que quitar
+    if method != "proportional":      # al favorito se le resta menos margen
+        assert p[1] > remove_margin(a, b, "proportional")[1]
+
+
+def test_two_stage_weights():
+    """Si la cuota ya lo sabe todo, el modelo no pesa; si el modelo sabe algo más, sí y mejora el log-loss."""
+    from market_analysis import fit_weights, two_stage
+    rng = np.random.default_rng(0)
+    z, extra = rng.normal(0, 1, 40000), rng.normal(0, 0.7, 40000)
+    s = lambda x: 1 / (1 + np.exp(-x))
+    y = (rng.random(40000) < s(z)).astype(int)
+    w, h = fit_weights([s(z), s(z + extra)], y)
+    assert abs(w[0] - 1) < 2 * h[0] and abs(w[1]) < 2 * h[1]
+    d = pd.DataFrame({"p_power": s(z), "p_model": s(z + extra), "target": (rng.random(40000) < s(z + extra)).astype(int)})
+    _, alone, both, (gain, half) = two_stage(d[:20000], d[20000:])
+    assert gain > half > 0 and both < alone
+
+
+def test_profits_and_bets_needed():
+    from market_analysis import bets_needed, profits
+    d = pd.DataFrame({"odd_A": [2.0, 3.0], "odd_B": [1.8, 1.4], "target": [1, 0]})
+    assert profits([True, True], [False, True], d) == pytest.approx([1.0, -1.0, 0.4])
+    assert bets_needed(0.05) == pytest.approx(2800, rel=0.01)

@@ -12,8 +12,8 @@ cuota sigue prediciendo mejor.
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 24 partidos de cada jugador (`neural.py`) |
 | Fase actual | **Fase 0: base fiable** (la puerta 1 ya está superada) |
-| Siguiente tarea | **D-03**, reproducir el diagnóstico frente al mercado con un script |
-| Trabajo pendiente | **≈ 10,25 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
+| Siguiente tarea | **D-04**, tests automáticos en GitHub, versiones fijadas y licencia |
+| Trabajo pendiente | **≈ 10 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo la final de Roland Garros 2025: lee los últimos partidos de cada jugador y la señal avanza por las capas hasta la probabilidad final](docs/red_neuronal.gif)
@@ -106,19 +106,19 @@ tiene, gana el 73,6 % de las veces, y su Elo decía 66,6 %. La versión actual n
 
 **1. La cuota ya contiene casi todo lo que sabe el modelo.** Peso de cada uno al combinarlos (IC 95 %):
 
-| 2024 – junio 2026 (5.881 partidos; se recalcula en D-03) | Peso |
+| 2024 – junio 2026 (5.891 partidos) | Peso |
 |---|---:|
-| Cuota | 0,81 ± 0,18 |
-| Red neuronal | 0,18 ± 0,20 |
+| Cuota | 0,80 ± 0,18 |
+| Red neuronal | 0,19 ± 0,20 |
 
 La combinación ajustada en 2022–2023 mejora a la cuota en 0,0002 ± 0,0004. Va en la dirección correcta, pero no
 se distingue del azar. **Este es el número que hay que mover.**
 
 **2. Aún no se apuesta mejor que sin modelo.** En esos mismos partidos, apostar siempre al favorito de la casa
-pierde un 3,6 % ± 1,7, igual que la red. Apostar a todos los jugadores pierde un 6,5 % ± 2,2.
+pierde un 3,3 % ± 1,7, casi lo mismo que la red (3,5 % ± 4,7). Apostar a todos los jugadores pierde un 6,5 % ± 2,2.
 
 **3. El precio importa tanto como el modelo.** El margen medio de estas cuotas es del 5,2 %. En 2022–2023, las
-cuotas de 5 a 10 perdieron un 29 % y las de más de 10, un 56 %.
+cuotas de 5 a 10 perdieron un 29 % y las de más de 10, un 56 %; desde 2024, un 18 % y un 20 %.
 
 **4. Demostrar una ventaja exige muchas apuestas.** Con cuota 1,90, IC del 95 % y potencia del 80 %:
 
@@ -157,7 +157,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 10,25 horas.**
+iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 10 horas.**
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -167,7 +167,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 |---|---|---|---:|---|
 | D-01 | Pasar a TennisMyLife. Copia local ya descargada en `data/raw/tennismylife/` (171 archivos, 99 MB). Usa otros identificadores de jugador y no trae las previas de Challenger | ≥ 99 % de jugadores emparejados, ≥ 99 % de ganadores iguales en 2024 – junio 2026 y sin empeorar el log-loss | 0,5 | **parcial** (real: 0,3 h). Cumple los dos primeros criterios, no el tercero: queda como opción `--live` hasta tener las previas de Challenger |
 | D-02 | `evaluate.py`: evaluación año a año (2015–2023) y comparación por pares con IC 95 % | Reproduce las cifras de este README y no abre la reserva sin una opción explícita | 0,25 | **aceptada** (real: 0,1 h) |
-| D-03 | `market_analysis.py`: reproducir el diagnóstico frente al mercado | Coincide con las cifras de este README | 0,25 | pendiente |
+| D-03 | `market_analysis.py`: reproducir el diagnóstico frente al mercado | Coincide con las cifras de este README | 0,25 | **aceptada** (real: 0,1 h) |
 | D-04 | GitHub Actions (tests y estilo), versiones fijadas y licencia del código | Pasa desde una instalación limpia | 0,25 | pendiente |
 | D-05 | Ampliar el test de fuga de datos al Elo y al historial (la red ya lo tiene) | Falla si se introduce una fuga a propósito | 0,25 | pendiente |
 
@@ -264,6 +264,7 @@ Resultados en log-loss. "Mejora" es positiva si el cambio es mejor.
 | 28-12-2026 | D-02 | Errores encontrados en la comparación con la casa: un Challenger emparejado con una cuota de la reserva y empates de cuota contados como fallo o acierto según el orden | 2024 – jun. 2026 | Casa: 69,0 % → 68,8 % y 0,5855 → 0,5859. La distancia con la red apenas cambia (0,0066 → 0,0065) | Corregido |
 | 28-12-2026 | D-01 | Hipótesis: TennisMyLife puede continuar los datos sin romper el historial. Umbral: ≥ 99 % de jugadores emparejados, ≥ 99 % de ganadores iguales en 2024 – junio 2026 y log-loss sin empeorar (IC 95 %) | 2024 – jun. 2026 | Jugadores 99,5–99,7 %, ganadores 99,99 %. Log-loss: 0,0031 ± 0,0014 peor, todo por las previas de Challenger que faltan (con ellas, +0,0001 ± 0,0005) | No cumple; queda como opción `--live` |
 | 28-12-2026 | D-01 | Rellenar esas previas solo con quién ganó, como las daría Kalshi, y un marcador neutro | 2024 – jun. 2026 | Pérdida de 0,0014 ± 0,0009: recupera algo más de la mitad | Se retoma en K-01 y M-03 |
+| 28-12-2026 | D-03 | Hipótesis: el diagnóstico frente al mercado se puede reproducir con un comando. Umbral: mismas conclusiones y mismas cifras al redondeo publicado, salvo lo que cambien los 10 partidos recuperados en D-02 | 2022 – jun. 2026 | Coincide todo menos una cifra: apostar al favorito pierde un 3,3 %, no un 3,6 %. Se contaban como favorito los partidos con cuotas iguales | Aceptado, cifra corregida |
 
 ---
 
@@ -285,6 +286,7 @@ python run_pipeline.py --live             # añade los partidos recientes: úsal
 python run_pipeline.py --skip-download    # usa los datos ya descargados
 python run_pipeline.py --no-neural        # sin red neuronal: predice la regresión logística
 streamlit run app.py                      # interfaz web en http://localhost:8501
+python market_analysis.py                 # diagnóstico frente al mercado; con --candidate, cuánto añade otro modelo
 python evaluate.py                        # métricas del README; con --yearly, también año a año
 python -m pytest -q                       # tests
 ```
@@ -331,6 +333,7 @@ models/ + state/  →  predict · simulate_tournament · app · backtest_tournam
 | `train_baseline.py` | Cuánto aporta cada grupo de variables |
 | `predict.py`, `simulate_tournament.py`, `app.py` | Partido, torneo e interfaz web |
 | `draw_network.py` | Animación de la red trabajando en un partido real |
+| `market_analysis.py` | Margen de la casa, combinación modelo + cuota en dos etapas y ROI por tipo de apuesta |
 | `evaluate.py` | Evaluación única: control, frente a la casa, año a año y candidatos. Protege la reserva final |
 | `backtest_tournaments.py`, `compare_odds.py` | Validación con torneos reales y con cuotas |
 | `common.py` | Configuración y funciones compartidas: entrenamiento y predicción usan el mismo código |
