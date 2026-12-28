@@ -52,6 +52,7 @@ def main():
         lines.append(str(text))
 
     d = pd.read_csv(INPUT, parse_dates=["match_date"])
+    d = d[d["split"] != "reserva"]          # la reserva final no se usa ni para entrenar el modelo definitivo
     train, val, test = (d[d["split"] == s].copy() for s in ["train", "val", "test"])
 
     # ---------- 1) Probar candidatos: entrenar con train, medir en val ----------

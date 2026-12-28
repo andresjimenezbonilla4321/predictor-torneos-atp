@@ -400,3 +400,45 @@ def test_odds_only_match_main_tour():
                       "p1_book": [0.6], "Odd_1": [1.6], "Odd_2": [2.4], "p1_won": [1]})
     assert list(match_with_odds(d, o, players)[0]["level_source"]) == ["main"]
     assert len(match_with_odds(d[:1], o, players)[0]) == 0
+
+
+# ---------------- TennisMyLife ----------------
+def _two_sources():
+    """Tres partidos comunes a las dos fuentes y otros dos posteriores que solo están en la nueva."""
+    players = pd.DataFrame([(1, "Ana", "Uno", "19950101"), (2, "Luz", "Dos", "19960101"), (3, "Eva", "Tres", "19970101"),
+                            (4, "Sol", "Cuatro", "19980101")], columns=["player_id", "name_first", "name_last", "dob"])
+    age = {"A": 30.0, "B": 29.0, "C": 28.0, "D": 27.09, "ZZ": 18.0}
+    names = {"A": "Ana Uno", "B": "Luz Dos", "C": "E. Tres", "D": "Sol Cuatro", "ZZ": "Nueva Jugadora"}
+    code = {"A": 1, "B": 2, "C": 3, "D": 4}
+    rows = [("2025-10", "SF", "A", "B", "6-1 6-2", "2025-01-06"), ("2025-20", "SF", "A", "C", "6-3 6-2", "2025-01-13"),
+            ("2025-30", "F", "B", "A", "7-5 7-5", "2025-01-20"), ("2025-40", "SF", "D", "A", "6-0 6-0", "2025-02-03"),
+            ("2025-40", "F", "D", "ZZ", "6-4 6-0", "2025-02-05")]
+    t = pd.DataFrame(rows, columns=["key", "round", "winner_id", "loser_id", "score", "match_date"])
+    t["match_date"] = pd.to_datetime(t["match_date"])
+    t["start"], t["kind"], t["tourney_level"], t["tourney_name"] = t.groupby("key")["match_date"].transform("min"), "main", "250", "X"
+    for s in ("winner", "loser"):
+        t[f"{s}_name"], t[f"{s}_age"] = t[f"{s}_id"].map(names), t[f"{s}_id"].map(age)
+        t[f"{s}_ht"], t[f"{s}_hand"], t[f"{s}_ioc"] = 199.0, "R", "ESP"
+    base = t[:3].assign(tourney_id=t["key"], tourney_date=t["start"].dt.strftime("%Y%m%d").astype(int), winner_ht=170.0, loser_ht=np.nan)
+    base["winner_id"], base["loser_id"] = base["winner_id"].map(code), base["loser_id"].map(code)
+    return t, base, players
+
+
+def test_tennismylife_player_ids():
+    from tennismylife import NEW_ID, map_players, new_id
+    ids = map_players(*_two_sources())["player_id"]
+    assert ids[["A", "B", "C", "D"]].tolist() == [1, 2, 3, 4]
+    assert ids["ZZ"] == new_id("ZZ") > NEW_ID
+
+
+def test_tennismylife_only_adds_later_tournaments(monkeypatch, tmp_path):
+    import tennismylife as T
+    t, base, players = _two_sources()
+    (tmp_path / "2025.csv").write_text("x")
+    monkeypatch.setattr(T, "DIR", tmp_path)
+    monkeypatch.setattr(T, "load", lambda first, last: t)
+    out, _ = T.extend(base, players)
+    assert len(out) == 5 and out[:3]["score"].tolist() == base["score"].tolist()
+    new = out[3:]
+    assert set(new["tourney_level"]) == {"A"} and set(new["tourney_date"]) == {20250203}     # inicio del torneo, no día del partido
+    assert new["loser_ht"].iloc[0] == 170.0 and new["loser_ht"].iloc[1] == 199.0             # altura: la que ya constaba; la nueva, solo si es nueva

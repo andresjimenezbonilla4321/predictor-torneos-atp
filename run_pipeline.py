@@ -3,6 +3,7 @@ Ejecuta todo el pipeline en orden.
 
   python run_pipeline.py                  # todo, incluida la descarga
   python run_pipeline.py --skip-download  # usa los CSV ya descargados
+  python run_pipeline.py --live           # añade los partidos más recientes, para predecir los actuales
   python run_pipeline.py --from compute_elo
   python run_pipeline.py --no-neural      # sin red neuronal (no necesita PyTorch; predice la logística)
   python run_pipeline.py --baseline       # incluye también train_baseline.py (comparativa de features)
@@ -23,6 +24,7 @@ STEPS = ["data_set", "clean_matches", "compute_elo", "add_features", "add_serve_
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--skip-download", action="store_true", help="no volver a descargar los datos")
+    ap.add_argument("--live", action="store_true", help="añadir los partidos recientes de TennisMyLife")
     ap.add_argument("--from", dest="start", choices=STEPS, help="empezar en este paso")
     ap.add_argument("--baseline", action="store_true", help="ejecutar también train_baseline.py")
     ap.add_argument("--backtest", action="store_true", help="ejecutar también backtest_tournaments.py al final")
@@ -46,7 +48,8 @@ def main():
     for step in steps:
         print(f"\n{'=' * 70}\n>>> {step}.py\n{'=' * 70}", flush=True)
         t = time.time()
-        res = subprocess.run([sys.executable, str(ROOT / f"{step}.py")], cwd=ROOT)
+        extra = ["--live"] if args.live and step == "data_set" else []
+        res = subprocess.run([sys.executable, str(ROOT / f"{step}.py"), *extra], cwd=ROOT)
         if res.returncode != 0:
             sys.exit(f"\nFalló {step}.py (código {res.returncode}). Se detiene el pipeline.")
         print(f"--- {step}.py terminado en {time.time() - t:.0f} s", flush=True)

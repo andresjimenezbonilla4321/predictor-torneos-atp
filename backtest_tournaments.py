@@ -30,7 +30,7 @@ import pandas as pd
 
 from build_model_dataset import PLAYER_COLS
 from common import (LAYOFF_CAP, MODELS_DIR, REST_CAP, START_RATING, TRAIN_END_YEAR, VAL_END_YEAR,
-                    CalibratedModel, expected, load_state, make_features, to_day)
+                    CalibratedModel, close_reserve, expected, load_state, make_features, to_day)
 from simulate_tournament import BYE, round_names, simulate
 
 # ------------------------- CONFIGURACIÓN -------------------------
@@ -163,6 +163,7 @@ def prepare(split, show=None, year=None):
     """Torneos del periodo, estado previo de cada jugador y cara a cara antes de cada torneo."""
     raw = pd.read_csv("atp_matches.csv", low_memory=False)
     raw["tourney_date"] = pd.to_datetime(raw["tourney_date"].astype(str), format="%Y%m%d")
+    raw = close_reserve(raw, "tourney_date")
     yr = raw["tourney_date"].dt.year
     period = (yr > VAL_END_YEAR) if split == "test" else ((yr > TRAIN_END_YEAR) & (yr <= VAL_END_YEAR))
     raw = raw[period & ~raw["round"].isin(["Q1", "Q2", "Q3", "BR"]) & (raw["tourney_level"] != "D")]

@@ -1,20 +1,30 @@
 """
 Descarga partidos, jugadores y rankings ATP.
 
-Fuente: datos de Jeff Sackmann (https://github.com/JeffSackmann/tennis_atp), licencia
-CC BY-NC-SA 4.0, a través del espejo actualizado 'Aneeshers/tennis-sackmann-archive'.
+Fuentes:
+  - Hasta junio de 2026, datos de Jeff Sackmann (licencia CC BY-NC-SA 4.0) desde el espejo
+    'Aneeshers/tennis-sackmann-archive', que ya no cambia: se guarda en data/raw/sackmann/ y no se vuelve a bajar.
+  - Con --live, además, TennisMyLife (tennismylife.py) desde esa fecha, para predecir partidos actuales. No es la
+    opción por defecto: no trae las previas de Challenger y eso empeora algo las predicciones (tarea D-01 del README).
 
 Salida: atp_matches.csv, atp_players.csv, atp_rankings.csv
 
-Ejecutar:  python data_set.py
+Ejecutar:  python data_set.py [--live]       (--refresh vuelve a descargar también el espejo)
 """
+import argparse
+from datetime import date
+from pathlib import Path
+
 import pandas as pd
+
+import tennismylife
 
 BASE = "https://raw.githubusercontent.com/Aneeshers/tennis-sackmann-archive/main/atp/"
 
 START_YEAR = 2000
 END_YEAR = 2026
 INCLUDE_FUTURES = False
+RAW = Path("data/raw/sackmann")
 
 YEARS = range(START_YEAR, END_YEAR + 1)
 
@@ -34,7 +44,11 @@ def load_years(prefix, failed):
     return pd.concat(dfs, ignore_index=True)
 
 
-def main():
+def load_base(refresh=False):
+    """Partidos, jugadores y rankings de Sackmann, de la copia local si existe."""
+    files = [RAW / f"{n}.csv" for n in ("matches", "players", "rankings")]
+    if not refresh and all(f.exists() for f in files):
+        return tuple(pd.read_csv(f, low_memory=False) for f in files)
     failed = []
 
     # Partidos
@@ -64,14 +78,35 @@ def main():
     rankings = rankings[rankings["ranking_date"] >= START_YEAR * 10000]
     rankings = rankings.drop_duplicates().reset_index(drop=True)
 
+    # el año en curso puede no existir todavía: no es un error grave
+    print("Descargas fallidas del espejo:", failed if failed else "ninguna")
+    RAW.mkdir(parents=True, exist_ok=True)
+    for d, f in zip((matches, players, rankings), files):
+        d.to_csv(f, index=False)
+    return matches, players, rankings
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--refresh", action="store_true", help="volver a descargar también el espejo de Sackmann")
+    ap.add_argument("--live", action="store_true", help="añadir los partidos posteriores de TennisMyLife")
+    args = ap.parse_args()
+
+    matches, players, rankings = load_base(args.refresh)
+    if args.live:
+        n = len(matches)
+        failed = tennismylife.download(END_YEAR - 4, max(END_YEAR, date.today().year))
+        matches, _ = tennismylife.extend(matches, players)
+        rankings = tennismylife.rankings_from_matches(rankings, matches)
+        print(f"Añadidos de TennisMyLife: {len(matches) - n:,} partidos | descargas fallidas: {failed if failed else 'ninguna'}")
+
     matches.to_csv("atp_matches.csv", index=False)
     players.to_csv("atp_players.csv", index=False)
     rankings.to_csv("atp_rankings.csv", index=False)
 
     print("matches:", matches.shape, "| players:", players.shape, "| rankings:", rankings.shape)
-    print(matches["level_source"].value_counts())
-    # el año en curso puede no existir todavía: no es un error grave
-    print("Descargas fallidas:", failed if failed else "ninguna")
+    print(matches["level_source"].value_counts().to_string())
+    print("Último torneo:", matches["tourney_date"].max())
 
 
 if __name__ == "__main__":

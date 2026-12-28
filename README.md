@@ -12,8 +12,8 @@ cuota sigue prediciendo mejor.
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 24 partidos de cada jugador (`neural.py`) |
 | Fase actual | **Fase 0: base fiable** (la puerta 1 ya está superada) |
-| Siguiente tarea | **D-01**, pasar a la fuente de datos que sigue actualizándose |
-| Trabajo pendiente | **≈ 10,75 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
+| Siguiente tarea | **D-03**, reproducir el diagnóstico frente al mercado con un script |
+| Trabajo pendiente | **≈ 10,25 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo la final de Roland Garros 2025: lee los últimos partidos de cada jugador y la señal avanza por las capas hasta la probabilidad final](docs/red_neuronal.gif)
@@ -63,7 +63,7 @@ Un sistema profesional separa cinco capas. Esta tabla dice en qué se basa cada 
 
 | Capa | Qué hacen los profesionales | Aquí |
 |---|---|---|
-| 1. Datos | Fuentes vivas y todo fechado: qué se sabía y cuándo | Parcial: la fuente actual ya no se actualiza (D-01) |
+| 1. Datos | Fuentes vivas y todo fechado: qué se sabía y cuándo | Parcial: `--live` añade los partidos recientes, sin las previas de Challenger (D-01) |
 | 2. Modelo propio | Probabilidades calibradas sin mirar la cuota | **Hecho:** red neuronal, con la logística como referencia |
 | 3. Mercado | Combinar modelo y cuota en una segunda etapa, como [Benter (1994)](https://econpapers.repec.org/RePEc:wsi:wschap:9789812819192_0019) | Medido, sin ventaja todavía (K-03) |
 | 4. Apuesta | Mejor precio disponible y Kelly fraccionado | Pendiente (fase 3) |
@@ -157,7 +157,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 10,75 horas.**
+iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 10,25 horas.**
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -165,7 +165,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
 | ID | Tarea | Criterio de aceptación | Horas | Estado |
 |---|---|---|---:|---|
-| D-01 | Pasar a TennisMyLife. Copia local ya descargada en `data/raw/tennismylife/` (171 archivos, 99 MB). Usa otros identificadores de jugador y no trae las previas de Challenger | ≥ 99 % de jugadores emparejados, ≥ 99 % de ganadores iguales en 2024 – junio 2026 y sin empeorar el log-loss | 0,5 | pendiente |
+| D-01 | Pasar a TennisMyLife. Copia local ya descargada en `data/raw/tennismylife/` (171 archivos, 99 MB). Usa otros identificadores de jugador y no trae las previas de Challenger | ≥ 99 % de jugadores emparejados, ≥ 99 % de ganadores iguales en 2024 – junio 2026 y sin empeorar el log-loss | 0,5 | **parcial** (real: 0,3 h). Cumple los dos primeros criterios, no el tercero: queda como opción `--live` hasta tener las previas de Challenger |
 | D-02 | `evaluate.py`: evaluación año a año (2015–2023) y comparación por pares con IC 95 % | Reproduce las cifras de este README y no abre la reserva sin una opción explícita | 0,25 | **aceptada** (real: 0,1 h) |
 | D-03 | `market_analysis.py`: reproducir el diagnóstico frente al mercado | Coincide con las cifras de este README | 0,25 | pendiente |
 | D-04 | GitHub Actions (tests y estilo), versiones fijadas y licencia del código | Pasa desde una instalación limpia | 0,25 | pendiente |
@@ -177,7 +177,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 |---|---|---|---:|---|
 | M-01 | El historial aprende de las rondas previas | Mejora con IC 95 % que excluya el 0 | | **aceptada** |
 | M-02 | Red neuronal frente a logística, XGBoost y LightGBM | Ídem | | **aceptada** (secuencias) |
-| M-03 | Ampliar la red: más historial, transformer, representación de cada rival | Mejora a la red actual con IC 95 % que excluya el 0 | 1 | pendiente |
+| M-03 | Ampliar la red: más historial, transformer, representación de cada rival. Entrenarla para tolerar partidos sin marcador ni estadísticas (previas de D-01) | Mejora a la red actual con IC 95 % que excluya el 0 | 1 | pendiente |
 | M-04 | Fechas reales de cada partido, minutos jugados y descanso | Ídem | 0,5 | pendiente |
 | M-05 | Pista cubierta, altitud y velocidad de la pista | Ídem | 0,5 | pendiente |
 | M-06 | Jugadores con poco historial o que vuelven de lesión | Ídem, medido también en ese grupo | 0,5 | pendiente |
@@ -187,7 +187,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
 | ID | Tarea o hipótesis | Criterio de aceptación | Horas | Estado |
 |---|---|---|---:|---|
-| K-01 | Descargar los precios históricos de Kalshi (ATP, Challenger y WTA) y seguir guardándolos a diario. Usar solo precios anteriores al inicio | ≥ 95 % de partidos emparejados y precio previo en ≥ 90 % | 1,5 | pendiente (proveedor elegido) |
+| K-01 | Descargar los precios históricos de Kalshi (ATP, Challenger y WTA) y seguir guardándolos a diario. Usar solo precios anteriores al inicio. Sacar también quién ganó las previas de Challenger, para completar D-01 | ≥ 95 % de partidos emparejados y precio previo en ≥ 90 % | 1,5 | pendiente (proveedor elegido) |
 | K-02 | Quitar el margen con los métodos de potencia o Shin | Mejora el log-loss de la casa año a año | 0,25 | pendiente |
 | K-03 | Combinar cuota y red en dos etapas, con regularización | Supera a la cuota sola con IC 95 % que excluya el 0 | 0,5 | pendiente |
 | K-04 | Hay segmentos menos eficientes, sobre todo en Challenger. Máximo cinco, escritos antes de mirar | Se mantiene al corregir por comparaciones múltiples | 0,5 | pendiente |
@@ -262,7 +262,8 @@ Resultados en log-loss. "Mejora" es positiva si el cambio es mejor.
 | 28-12-2026 | X-02 | Red combinada con la cuota | 2024 – jun. 2026 | Mejora 0,0002 ± 0,0004 | No concluyente; sigue en K-03 |
 | 28-12-2026 | D-02 | Hipótesis: una sola herramienta reproduce las cifras publicadas y la red gana a la logística también año a año. Umbral: mismas cifras hasta el cuarto decimal, reserva cerrada por defecto | 2015–2023 y control | Año a año, mejora 0,0065 ± 0,0008; positiva en 9 de 9 años. Las cifras de los modelos coinciden | Aceptado |
 | 28-12-2026 | D-02 | Errores encontrados en la comparación con la casa: un Challenger emparejado con una cuota de la reserva y empates de cuota contados como fallo o acierto según el orden | 2024 – jun. 2026 | Casa: 69,0 % → 68,8 % y 0,5855 → 0,5859. La distancia con la red apenas cambia (0,0066 → 0,0065) | Corregido |
-| 28-12-2026 | D-01 | Hipótesis: TennisMyLife puede continuar los datos sin romper el historial. Umbral: ≥ 99 % de jugadores emparejados, ≥ 99 % de ganadores iguales en 2024 – junio 2026 y log-loss sin empeorar (IC 95 %) | 2024 – jun. 2026 | | En curso |
+| 28-12-2026 | D-01 | Hipótesis: TennisMyLife puede continuar los datos sin romper el historial. Umbral: ≥ 99 % de jugadores emparejados, ≥ 99 % de ganadores iguales en 2024 – junio 2026 y log-loss sin empeorar (IC 95 %) | 2024 – jun. 2026 | Jugadores 99,5–99,7 %, ganadores 99,99 %. Log-loss: 0,0031 ± 0,0014 peor, todo por las previas de Challenger que faltan (con ellas, +0,0001 ± 0,0005) | No cumple; queda como opción `--live` |
+| 28-12-2026 | D-01 | Rellenar esas previas solo con quién ganó, como las daría Kalshi, y un marcador neutro | 2024 – jun. 2026 | Pérdida de 0,0014 ± 0,0009: recupera algo más de la mitad | Se retoma en K-01 y M-03 |
 
 ---
 
@@ -280,6 +281,7 @@ pip install -r requirements.txt
 ```bash
 python run_pipeline.py                    # descargar, calcular y entrenar (unos 3 min más la descarga)
 python run_pipeline.py --backtest --odds  # añade el backtest de torneos y la comparación con cuotas
+python run_pipeline.py --live             # añade los partidos recientes: úsalo para predecir partidos actuales
 python run_pipeline.py --skip-download    # usa los datos ya descargados
 python run_pipeline.py --no-neural        # sin red neuronal: predice la regresión logística
 streamlit run app.py                      # interfaz web en http://localhost:8501
@@ -319,7 +321,7 @@ models/ + state/  →  predict · simulate_tournament · app · backtest_tournam
 
 | Script | Función |
 |---|---|
-| `data_set.py` | Descarga partidos, jugadores y rankings desde 2000 |
+| `data_set.py`, `tennismylife.py` | Partidos, jugadores y rankings desde 2000; con `--live`, hasta la última semana |
 | `clean_matches.py` | Limpieza, documentada en `cleaning_report_matches.txt` |
 | `compute_elo.py` | Elo general y por superficie; `--tune` ajusta los parámetros con 2005–2021 |
 | `add_features.py`, `add_serve_stats.py` | Forma, descanso, cansancio, cara a cara, saque y resto |
@@ -356,6 +358,8 @@ python draw_network.py --tourney "Wimbledon" --year 2025   # con otro partido (-
 
 **Limitaciones conocidas**
 
+- Con `--live` se aprende también de los partidos posteriores a junio de 2026 (Elo, historial), pero no se entrena ni se
+  mide con ellos: son la reserva final. Por ahora predice algo peor que con los datos completos (D-01).
 - Todos los partidos de un torneo comparten la fecha de inicio, así que el descanso se mide entre torneos.
 - La simulación no acumula cansancio entre rondas.
 - La red no se explica por factores. La web muestra el desglose de la regresión logística como orientación.
@@ -368,7 +372,7 @@ python draw_network.py --tourney "Wimbledon" --year 2025   # con otro partido (-
 | Fuente | Uso | Situación (28-12-2026) |
 |---|---|---|
 | [Espejo de los datos de Jeff Sackmann](https://github.com/Aneeshers/tennis-sackmann-archive) | Partidos, jugadores y rankings (en uso) | Copia fija del 25 de junio de 2026; el repositorio original devuelve 404. Licencia CC BY-NC-SA 4.0, **no comercial** |
-| [TennisMyLife](https://stats.tennismylife.org/tennis-match-database) | Partidos (D-01) | Copia local con ATP hasta el 13 de diciembre y Challenger hasta el 20. **Solo uso personal, educativo o de investigación, y sin redistribuir**: por eso `data/` no se sube a GitHub |
+| [TennisMyLife](https://stats.tennismylife.org/tennis-match-database) | Partidos desde junio de 2026, con `--live` (D-01) | ATP y Challenger al día, con la fecha real de cada partido. Sin previas de Challenger y sin 25 torneos Challenger de 2024–2025. **Solo uso personal, educativo o de investigación, y sin redistribuir**: por eso `data/` no se sube a GitHub |
 | [Kaggle: dissfya](https://www.kaggle.com/datasets/dissfya/atp-tennis-2000-2023daily-pull) | Una cuota por partido del circuito principal (en uso) | Hasta el 1 de noviembre de 2026, sin hora ni casa |
 | [Kalshi](https://docs.kalshi.com/getting_started/quick_start_market_data) | Precios con hora (K-01) | Elegido. Datos públicos sin cuenta |
 

@@ -26,7 +26,7 @@ from bisect import bisect_right
 import numpy as np
 import pandas as pd
 
-from common import (FIRST_YEAR, START_RATING, TRAIN_END_YEAR, accuracy, brier, expected, games_split,
+from common import (FIRST_YEAR, START_RATING, TRAIN_END_YEAR, accuracy, brier, close_reserve, expected, games_split,
                     inactivity_shrink, logloss, save_state, to_day)
 
 # ------------------------- CONFIGURACIÓN -------------------------
@@ -253,7 +253,7 @@ def main():
 
     # ---------------- Validación ----------------
     print(f"Partidos procesados: {len(m):,} | jugadores: {len(gen_r):,}")
-    v = m[(m["tourney_date"].dt.year >= FIRST_YEAR) & (m["is_qualifying"] == 0)]
+    v = close_reserve(m[(m["tourney_date"].dt.year >= FIRST_YEAR) & (m["is_qualifying"] == 0)], "tourney_date")
 
     def report(name, p):
         ones = np.ones(len(p))

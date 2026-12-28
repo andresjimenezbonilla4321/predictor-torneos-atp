@@ -53,7 +53,8 @@ def main():
     save_state("sequences", history)
     split = assign_split(k["tourney_date"])
     years = (k["tourney_date"].dt.year + k["tourney_date"].dt.day_of_year / 365.0).to_numpy()
-    ok = (k["is_retirement"] == 0).to_numpy()          # las retiradas no se usan para entrenar, sí para evaluar
+    # las retiradas no se usan para entrenar, sí para evaluar; la reserva final, para nada
+    ok = ((k["is_retirement"] == 0) & (split != "reserva")).to_numpy()
     until = lambda mk: str(k.loc[mk, "tourney_date"].max().date())
     say(f"RED NEURONAL CON SECUENCIAS | entrenada en {DEVICE}")
 
