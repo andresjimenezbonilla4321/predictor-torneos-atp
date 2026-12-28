@@ -12,6 +12,7 @@ atp_rankings.csv
 model_dataset.csv
 predictions_best.csv
 predictions_neural.csv
+predictions_yearly.csv
 backtest_tournaments.csv
 backtest_tournaments_val.csv
 odds_matches.csv

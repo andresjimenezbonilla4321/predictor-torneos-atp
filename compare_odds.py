@@ -31,7 +31,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from common import MODELS_DIR, TRAIN_END_YEAR, VAL_END_YEAR, CalibratedModel, accuracy, brier, logloss
+from common import MODELS_DIR, TRAIN_END_YEAR, VAL_END_YEAR, CalibratedModel, accuracy, brier, close_reserve, logloss
 
 ODDS_URL = "https://www.kaggle.com/api/v1/datasets/download/dissfya/atp-tennis-2000-2023daily-pull"
 ODDS_DIR = Path("odds")
@@ -60,7 +60,8 @@ def player_key(first, last):
     return f"{normalize(last)}_{normalize(first)[:1]}"
 
 
-def load_odds():
+def load_odds(open_reserve=False):
+    """Cuotas con el margen quitado. Las de la reserva final no se cargan salvo petición explícita."""
     if not ODDS_CSV.exists():
         ODDS_DIR.mkdir(exist_ok=True)
         print(f"Descargando cuotas de {ODDS_URL} ...")
@@ -71,6 +72,7 @@ def load_odds():
             ODDS_CSV.write_bytes(z.read(name))
     o = pd.read_csv(ODDS_CSV)
     o["Date"] = pd.to_datetime(o["Date"])
+    o = close_reserve(o, "Date", open_reserve)
     o = o[(o["Odd_1"] > 1) & (o["Odd_2"] > 1)].copy()
     o["k1"], o["k2"] = o["Player_1"].map(odds_key), o["Player_2"].map(odds_key)
     # probabilidad implícita sin el margen de la casa
@@ -108,7 +110,11 @@ def model_predictions(split):
 
 
 def match_with_odds(d, o, players):
-    """Empareja cada partido nuestro con el de las cuotas (mismos jugadores, fecha dentro del torneo)."""
+    """
+    Empareja cada partido nuestro con el de las cuotas (mismos jugadores, fecha dentro del torneo). La fuente solo
+    tiene circuito principal: un Challenger de los mismos jugadores daría un emparejamiento falso.
+    """
+    d = d[d["level_source"] == "main"]
     key = {pid: player_key(f, l) for pid, f, l in
            zip(players["player_id"], players["name_first"], players["name_last"])}
     d = d.assign(kA=d["player_A_id"].map(key), kB=d["player_B_id"].map(key))

@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from common import FEATURES, CalibratedModel, expected
+from common import FEATURES, CalibratedModel, accuracy, expected
 from predict import Predictor
 from simulate_tournament import BYE, read_draw, simulate_draw, top_players
 
@@ -387,7 +387,7 @@ with tabs[5]:
 
         def stats(p):
             p = np.clip(p, 1e-6, 1 - 1e-6)
-            return ((p > 0.5) == (y == 1)).mean(), -(y * np.log(p) + (1 - y) * np.log(1 - p)).mean()
+            return accuracy(y, p), -(y * np.log(p) + (1 - y) * np.log(1 - p)).mean()
 
         st.caption(f"{len(om):,} partidos del circuito principal (2024 en adelante) con cuotas. "
                    "La probabilidad de la casa se calcula a partir de sus cuotas quitando su margen.")
@@ -402,8 +402,8 @@ with tabs[5]:
                     f"**{((om.loc[~same, 'p_model'] > 0.5) == (om.loc[~same, 'target'] == 1)).mean() * 100:.1f} %**.")
         by = om.groupby("Series").apply(lambda d: pd.Series({
             "Partidos": len(d),
-            "Acierto modelo": ((d["p_model"] > 0.5) == (d["target"] == 1)).mean(),
-            "Acierto casa": ((d["p_book"] > 0.5) == (d["target"] == 1)).mean()}), include_groups=False)
+            "Acierto modelo": accuracy(d["target"], d["p_model"]),
+            "Acierto casa": accuracy(d["target"], d["p_book"])}), include_groups=False)
         st.dataframe(by.style.format({"Partidos": "{:.0f}", "Acierto modelo": "{:.1%}", "Acierto casa": "{:.1%}"}),
                      width="stretch")
 

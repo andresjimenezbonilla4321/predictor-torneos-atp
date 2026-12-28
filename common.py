@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 # ------------------------- CONFIGURACIÓN GLOBAL -------------------------
 ROOT = Path(__file__).resolve().parent
@@ -173,9 +174,18 @@ def make_features(A, B, best_of, is_main=1):
     return out
 
 
+def close_reserve(df, date_col, open_reserve=False):
+    """Quita los partidos de la reserva final. Solo se conservan si se pide de forma explícita."""
+    if open_reserve is True:
+        return df
+    return df[pd.to_datetime(df[date_col]) < pd.Timestamp(RESERVE_START)]
+
+
 # ---------------------- Métricas ----------------------
 def accuracy(y, p):
-    return float(((np.asarray(p) > 0.5) == (np.asarray(y) == 1)).mean())
+    """Porcentaje de favoritos que ganan. Un 50 % exacto (cuotas iguales) cuenta como medio acierto."""
+    y, p = np.asarray(y) == 1, np.asarray(p, dtype=float)
+    return float(np.where(p == 0.5, 0.5, (p > 0.5) == y).mean())
 
 
 def logloss(y, p):

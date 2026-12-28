@@ -343,3 +343,60 @@ def test_neural_save_and_load(tmp_path, monkeypatch):
     model.save("x")
     again = neural.NeuralModel.load("x")
     np.testing.assert_allclose(again.winner_proba(data, np.arange(len(k))), model.winner_proba(data, np.arange(len(k))))
+
+
+# ---------------- evaluación ----------------
+def test_reserve_stays_closed_unless_asked():
+    from common import RESERVE_START, close_reserve
+    from evaluate import yearly_rows
+    day = pd.Timestamp(RESERVE_START)
+    df = pd.DataFrame({"tourney_date": [day - pd.Timedelta(days=1), day, day + pd.Timedelta(days=30)], "is_retirement": 0})
+    assert len(close_reserve(df, "tourney_date")) == 1
+    assert len(close_reserve(df, "tourney_date", open_reserve="sí")) == 1      # solo vale True, no cualquier valor
+    assert len(close_reserve(df, "tourney_date", open_reserve=True)) == 3
+    assert list(yearly_rows(df, day.year)[1]) == [0]
+
+
+def test_yearly_rows_train_on_the_past_and_keep_retirements():
+    from evaluate import yearly_rows
+    k = pd.DataFrame({"tourney_date": pd.to_datetime(["2013-05-01", "2014-05-01", "2014-06-01", "2015-01-05", "2015-02-01", "2016-01-01"]),
+                      "is_retirement": [0, 1, 0, 0, 1, 0]})
+    train, test = yearly_rows(k, 2015)
+    assert list(train) == [0, 2] and list(test) == [3, 4]
+
+
+def test_paired_interval_accounts_for_tournaments():
+    from evaluate import paired
+    x = np.random.default_rng(0).normal(0.1, 1, 400)
+    mean, half = paired(x)
+    assert mean == pytest.approx(x.mean()) and half == pytest.approx(1.96 * x.std(ddof=1) / 20)
+    same, wide = paired(np.repeat(x, 4), np.repeat(np.arange(400), 4))     # 4 copias no son 4 veces más información
+    assert same == pytest.approx(mean) and wide == pytest.approx(half, rel=0.01)
+
+
+def test_calibration_only_looks_back():
+    from evaluate import calibrate_forward
+    rng = np.random.default_rng(1)
+    d = pd.DataFrame({"year": np.repeat([2015, 2016, 2017], 300), "logistic": rng.uniform(.2, .95, 900), "neural": rng.uniform(.2, .95, 900)})
+    other = d.copy()
+    other.loc[other["year"] == 2017, ["logistic", "neural"]] = 0.9
+    a, b = calibrate_forward(d), calibrate_forward(other)
+    np.testing.assert_array_equal(a[a["year"] < 2017], b[b["year"] < 2017])
+    np.testing.assert_array_equal(a.loc[a["year"] == 2015, "neural"], d.loc[d["year"] == 2015, "neural"])
+
+
+def test_accuracy_counts_even_odds_as_half():
+    assert accuracy([1, 0, 1, 0], [0.5, 0.5, 0.8, 0.7]) == 0.5
+    assert accuracy([1, 1], [0.5, 0.5]) == accuracy([0, 0], [0.5, 0.5]) == 0.5
+
+
+def test_odds_only_match_main_tour():
+    """Los mismos jugadores en un Challenger y, días después, en un torneo con cuota no son el mismo partido."""
+    from compare_odds import match_with_odds, player_key
+    players = pd.DataFrame({"player_id": [1, 2], "name_first": ["Ana", "Luz"], "name_last": ["Uno", "Dos"]})
+    d = pd.DataFrame({"player_A_id": [1, 1], "player_B_id": [2, 2], "target": [1, 1], "level_source": ["challenger_qual", "main"],
+                      "match_date": pd.to_datetime(["2025-06-02", "2025-06-09"])})
+    o = pd.DataFrame({"k1": [player_key("Ana", "Uno")], "k2": [player_key("Luz", "Dos")], "Date": pd.to_datetime(["2025-06-11"]),
+                      "p1_book": [0.6], "Odd_1": [1.6], "Odd_2": [2.4], "p1_won": [1]})
+    assert list(match_with_odds(d, o, players)[0]["level_source"]) == ["main"]
+    assert len(match_with_odds(d[:1], o, players)[0]) == 0
