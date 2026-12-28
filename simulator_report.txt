@@ -1,0 +1,25 @@
+SIMULADOR REALISTA | precios históricos de Kalshi | reserva final cerrada | no apuesta dinero
+5,530 partidos jugados y 183 que no se jugaron, del 02-07-2025 al 05-06-2026
+
+1) DEL PAPEL A LA REALIDAD. Por dólar invertido, IC 95 % por torneos; cada fila añade un coste a la anterior
+                                                        apuestas  invertido              CLV              ROI  ganancia
+   sin costes (punto medio, siempre se compra)               630   35,304 $   +8.0% ±  1.7%  +13.6% ±  5.9%  +4,796 $
+   + diferencial                                             630   36,169 $   +5.4% ±  1.6%  +10.9% ±  5.8%  +3,931 $
+   + comisión                                                630   37,099 $   +2.7% ±  1.5%   +8.1% ±  5.6%  +3,001 $
+   + retraso (se mira cada 5 min) y orden con límite         545   32,179 $   +2.7% ±  1.4%   +8.1% ±  5.5%  +2,621 $
+   + límites (solo lo negociado en 30 min)                   280    6,551 $   +2.2% ±  2.2%  +14.6% ± 11.6%    +958 $
+   + partidos que no se juegan = REALISTA                    280    6,751 $   +2.0% ±  2.1%  +14.0% ± 11.3%    +945 $
+
+2) LA MISMA SIMULACIÓN REALISTA, POR PARTES (sin los partidos que no se juegan)
+   ATP                                                       135    3,433 $   +2.9% ±  3.5%  +11.5% ± 16.4%    +393 $
+   Challenger                                                145    3,118 $   +1.6% ±  2.7%  +18.1% ± 17.2%    +565 $
+   2025Q4                                                     23      681 $   -2.0% ±  1.7%   +0.1% ± 26.8%      +1 $
+   2026Q1                                                     94    1,676 $   +7.6% ±  5.7%   +6.7% ± 27.2%    +112 $
+   2026Q2                                                    144    3,651 $   +1.1% ±  2.6%  +22.2% ± 14.3%    +811 $
+   con la red barajada                                         5      348 $   -2.2% ±  2.0%  +13.1% ± 43.3%     +46 $
+
+3) PUERTA 3
+   NO  1,000 apuestas: 280
+   NO  CLV positivo con IC que excluya el 0: +2.0% ± 2.1%
+   sí  ROI no negativo: +14.0% ± 11.3%
+   Puerta 3: NO SUPERADA

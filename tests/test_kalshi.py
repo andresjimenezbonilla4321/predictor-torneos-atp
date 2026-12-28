@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import clv  # noqa: E402
 import kalshi  # noqa: E402
+import simulator  # noqa: E402
 from kalshi import compact, futures_results, load_events, match_events, qualifying_results, quotes, same_player, tokens  # noqa: E402
 
 
@@ -160,3 +161,27 @@ def test_bets_pay_spread_and_fee():
     assert len(b) == 1 and np.isclose(b["cost"].iloc[0], .52 + .07 * .52 * .48)
     assert np.isclose(b["clv"].iloc[0], .60 / b["cost"].iloc[0] - 1) and np.isclose(b["roi"].iloc[0], 1 / b["cost"].iloc[0] - 1)
     assert clv.bets(d, np.array([.51])).empty               # con costes, ningún lado compensa
+
+
+def test_simulator_limit_price_covers_the_fee():
+    limit = simulator.limit_price(np.array([.60, .05, np.nan]))
+    assert np.allclose(limit, [.58, .04, 0])                # 0,58 + 0,017 cabe en 0,60; 0,59 + 0,017 ya no
+    assert limit[0] + clv.fee(limit[0]) < .60 <= limit[0] + .01 + clv.fee(limit[0] + .01)
+
+
+def test_simulator_only_buys_what_was_traded_at_our_price():
+    prices = [[200, 40.0, 42.0, 41.0, 7], [150, 40.0, 42.0, 42.0, 30], [130, 44.0, 46.0, 46.0, 500], [110, 40.0, 42.0, 41.0, 9]]
+    assert simulator.filled(prices, 155, .43, True) == 30   # ni lo anterior, ni lo más caro, ni lo de después de 30 minutos
+    assert simulator.filled(prices, 155, .43, False) == 0   # apostar por B a ese precio costaba 58
+    assert simulator.filled(prices, 155, .58, False) == 530
+    o = pd.DataFrame({"event_ticker": ["x"], "minute": [156], "limit": [.43], "ask": [.42], "side_a": [True]})
+    done = simulator.execute(o, {"x": prices})
+    assert done["contracts"].tolist() == [30] and done["price"].tolist() == [.42]
+
+
+def test_simulator_adds_costs_and_groups_by_tournament():
+    o = pd.DataFrame({"price": [.50, .50], "open": [.49, .51], "side_a": [True, False], "contracts": [100, 50], "final": [.55, .55],
+                      "payout": [1.0, 0.0], "tourney_id": ["a", "b"]})
+    free, spread, real = simulator.summary(o, False, False), simulator.summary(o, True, False), simulator.summary(o)
+    assert np.isclose(free["stake"], 49 + 24.5) and np.isclose(spread["stake"], 75) and np.isclose(real["stake"], 75 + 150 * .0175)
+    assert np.isclose(real["profit"], 100 - real["stake"]) and free["clv"][0] > spread["clv"][0] > real["clv"][0]
