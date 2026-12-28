@@ -188,7 +188,7 @@ def yearly_report(say, first, last, workers):
         d = pd.concat(pool.map(_run_year, range(first, last + 1)), ignore_index=True)
     d.to_csv(YEARLY_CSV, index=False)
     d = calibrate_forward(d)
-    say(f"\n3) AÑO A AÑO: cada año se predice con modelos entrenados solo con los anteriores")
+    say("\n3) AÑO A AÑO: cada año se predice con modelos entrenados solo con los anteriores")
     say(f"   {'':14s} {'partidos':>9s} {'Elo':>8s} {'Logística':>10s} {'Red':>8s} {'acierto red':>12s}   mejora red - logística (IC 95 %)")
     wins = 0
     for name, g in [*((str(y), g) for y, g in d.groupby("year")), ("TOTAL", d),

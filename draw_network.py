@@ -182,7 +182,8 @@ def render(players, duel, names, title, p_a):
         rgb = np.zeros((H, W, 3))
         for img, color in zip(light, colors):
             glow = img + .7 * gaussian_filter(img, 4) + .5 * gaussian_filter(img[::4, ::4], 4).repeat(4, 0).repeat(4, 1)
-            rgb += (1 - np.exp(-1.1 * glow * dim))[..., None] * color + ((1 - np.exp(-.35 * np.clip(img - .7, 0, None))) * dim)[..., None] * 150
+            core = 1 - np.exp(-.35 * np.clip(img - .7, 0, None))
+            rgb += (1 - np.exp(-1.1 * glow * dim))[..., None] * color + (core * dim)[..., None] * 150
         pic = Image.fromarray(np.clip(BACK + rgb, 0, 255).astype(np.uint8))
         draw = ImageDraw.Draw(pic)
         draw.text((W / 2, 24), title, font=mid, fill=(235, 240, 250), anchor="mm")
@@ -190,7 +191,8 @@ def render(players, duel, names, title, p_a):
                          (X_D2 - 34, "Capa 2"), (X_DUEL - 30, "Duelo")):
             draw.text((x, 62), label, font=small, fill=(165, 178, 205), anchor="lm")
         for s, (name, (top, bottom)) in enumerate(zip(names, HALVES)):
-            draw.text((X_MATCH - 36, top - 24 if s == 0 else bottom + 20), name, font=mid, fill=tuple(int(c) for c in colors[s]), anchor="lm")
+            draw.text((X_MATCH - 36, top - 24 if s == 0 else bottom + 20), name, font=mid,
+                      fill=tuple(int(c) for c in colors[s]), anchor="lm")
         draw.text((X_GRU, HALVES[1][1] + 20), "+ estado actual", font=small, fill=(165, 178, 205), anchor="mm")
         draw.text((X_DUEL, 680), "diferencias", font=small, fill=(165, 178, 205), anchor="mm")
         if done:

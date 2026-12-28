@@ -377,7 +377,8 @@ def test_paired_interval_accounts_for_tournaments():
 def test_calibration_only_looks_back():
     from evaluate import calibrate_forward
     rng = np.random.default_rng(1)
-    d = pd.DataFrame({"year": np.repeat([2015, 2016, 2017], 300), "logistic": rng.uniform(.2, .95, 900), "neural": rng.uniform(.2, .95, 900)})
+    d = pd.DataFrame({"year": np.repeat([2015, 2016, 2017], 300), "logistic": rng.uniform(.2, .95, 900),
+                      "neural": rng.uniform(.2, .95, 900)})
     other = d.copy()
     other.loc[other["year"] == 2017, ["logistic", "neural"]] = 0.9
     a, b = calibrate_forward(d), calibrate_forward(other)
@@ -441,7 +442,8 @@ def test_tennismylife_only_adds_later_tournaments(monkeypatch, tmp_path):
     assert len(out) == 5 and out[:3]["score"].tolist() == base["score"].tolist()
     new = out[3:]
     assert set(new["tourney_level"]) == {"A"} and set(new["tourney_date"]) == {20250203}     # inicio del torneo, no día del partido
-    assert new["loser_ht"].iloc[0] == 170.0 and new["loser_ht"].iloc[1] == 199.0             # altura: la que ya constaba; la nueva, solo si es nueva
+    # altura: la que ya constaba; la de la fuente nueva, solo si la jugadora es nueva
+    assert new["loser_ht"].iloc[0] == 170.0 and new["loser_ht"].iloc[1] == 199.0
 
 
 # ---------------- mercado ----------------
@@ -452,7 +454,8 @@ def test_remove_margin(method):
     p = remove_margin(a, b, method)
     assert p[0] == pytest.approx(0.5)
     np.testing.assert_allclose(p + remove_margin(b, a, method), 1)
-    np.testing.assert_allclose(remove_margin(1 / np.array([.3, .8]), 1 / np.array([.7, .2]), method), [.3, .8], atol=1e-6)   # sin margen, nada que quitar
+    fair = remove_margin(1 / np.array([.3, .8]), 1 / np.array([.7, .2]), method)      # sin margen, nada que quitar
+    np.testing.assert_allclose(fair, [.3, .8], atol=1e-6)
     if method != "proportional":      # al favorito se le resta menos margen
         assert p[1] > remove_margin(a, b, "proportional")[1]
 

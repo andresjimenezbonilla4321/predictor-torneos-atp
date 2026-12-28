@@ -233,7 +233,8 @@ def check(base, players, first="2024-01-01"):
     t["pair"], s["pair"] = ([tuple(sorted(x)) for x in zip(d[a], d[b])] for d, a, b in ((t, "w", "l"), (s, "winner_id", "loser_id")))
     seen = set(ids["player_id"])
     # Sackmann repite a algunas personas con dos identificadores: también valen si coinciden nombre y nacimiento
-    who_is = {i: (norm(f"{f} {l}"), str(d)) for i, f, l, d in zip(players["player_id"], players["name_first"], players["name_last"], players["dob"])}
+    who_is = {i: (norm(f"{f} {l}"), str(d)) for i, f, l, d in
+              zip(players["player_id"], players["name_first"], players["name_last"], players["dob"])}
     people = {who_is[i] for i in seen if i in who_is}
     matched = lambda ids_: np.mean([i in seen or who_is.get(i) in people for i in ids_])
     q = s["round"].isin(["Q1", "Q2", "Q3"])

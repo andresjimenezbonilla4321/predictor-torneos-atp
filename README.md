@@ -12,8 +12,8 @@ cuota sigue prediciendo mejor.
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 24 partidos de cada jugador (`neural.py`) |
 | Fase actual | **Fase 0: base fiable** (la puerta 1 ya está superada) |
-| Siguiente tarea | **D-04**, tests automáticos en GitHub, versiones fijadas y licencia |
-| Trabajo pendiente | **≈ 10 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
+| Siguiente tarea | **D-05**, ampliar el test de fuga de datos al Elo y al historial |
+| Trabajo pendiente | **≈ 9,75 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo la final de Roland Garros 2025: lee los últimos partidos de cada jugador y la señal avanza por las capas hasta la probabilidad final](docs/red_neuronal.gif)
@@ -157,7 +157,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 10 horas.**
+iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 9,75 horas.**
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -168,7 +168,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 | D-01 | Pasar a TennisMyLife. Copia local ya descargada en `data/raw/tennismylife/` (171 archivos, 99 MB). Usa otros identificadores de jugador y no trae las previas de Challenger | ≥ 99 % de jugadores emparejados, ≥ 99 % de ganadores iguales en 2024 – junio 2026 y sin empeorar el log-loss | 0,5 | **parcial** (real: 0,3 h). Cumple los dos primeros criterios, no el tercero: queda como opción `--live` hasta tener las previas de Challenger |
 | D-02 | `evaluate.py`: evaluación año a año (2015–2023) y comparación por pares con IC 95 % | Reproduce las cifras de este README y no abre la reserva sin una opción explícita | 0,25 | **aceptada** (real: 0,1 h) |
 | D-03 | `market_analysis.py`: reproducir el diagnóstico frente al mercado | Coincide con las cifras de este README | 0,25 | **aceptada** (real: 0,1 h) |
-| D-04 | GitHub Actions (tests y estilo), versiones fijadas y licencia del código | Pasa desde una instalación limpia | 0,25 | pendiente |
+| D-04 | GitHub Actions (tests y estilo), versiones fijadas y licencia del código | Pasa desde una instalación limpia | 0,25 | **aceptada** (real: 0,1 h). La primera ejecución en GitHub será al subir los commits |
 | D-05 | Ampliar el test de fuga de datos al Elo y al historial (la red ya lo tiene) | Falla si se introduce una fuga a propósito | 0,25 | pendiente |
 
 ### Fase 1: mejoras del modelo (3,75 h)
@@ -265,6 +265,7 @@ Resultados en log-loss. "Mejora" es positiva si el cambio es mejor.
 | 28-12-2026 | D-01 | Hipótesis: TennisMyLife puede continuar los datos sin romper el historial. Umbral: ≥ 99 % de jugadores emparejados, ≥ 99 % de ganadores iguales en 2024 – junio 2026 y log-loss sin empeorar (IC 95 %) | 2024 – jun. 2026 | Jugadores 99,5–99,7 %, ganadores 99,99 %. Log-loss: 0,0031 ± 0,0014 peor, todo por las previas de Challenger que faltan (con ellas, +0,0001 ± 0,0005) | No cumple; queda como opción `--live` |
 | 28-12-2026 | D-01 | Rellenar esas previas solo con quién ganó, como las daría Kalshi, y un marcador neutro | 2024 – jun. 2026 | Pérdida de 0,0014 ± 0,0009: recupera algo más de la mitad | Se retoma en K-01 y M-03 |
 | 28-12-2026 | D-03 | Hipótesis: el diagnóstico frente al mercado se puede reproducir con un comando. Umbral: mismas conclusiones y mismas cifras al redondeo publicado, salvo lo que cambien los 10 partidos recuperados en D-02 | 2022 – jun. 2026 | Coincide todo menos una cifra: apostar al favorito pierde un 3,3 %, no un 3,6 %. Se contaban como favorito los partidos con cuotas iguales | Aceptado, cifra corregida |
+| 28-12-2026 | D-04 | Hipótesis: el código funciona fuera de este ordenador. Umbral: tests y estilo pasan en un clon nuevo, con un entorno nuevo, versiones fijadas y sin datos | Clon limpio | 51 tests y estilo pasan en Windows, en un entorno nuevo, sin datos ni GPU. Las 52 dependencias existen también para Linux | Aceptado; falta verlo correr en GitHub |
 
 ---
 
@@ -275,7 +276,7 @@ Probado con Python 3.15 en Windows, con una GPU NVIDIA RTX 5070. Sin GPU funcion
 ```bash
 python -m venv .venv
 .venv\Scripts\activate          # Linux/Mac: source .venv/bin/activate
-pip install torch --index-url https://download.pytorch.org/whl/cu130   # solo con GPU NVIDIA
+pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu130   # solo con GPU NVIDIA
 pip install -r requirements.txt
 ```
 
@@ -289,6 +290,7 @@ streamlit run app.py                      # interfaz web en http://localhost:850
 python market_analysis.py                 # diagnóstico frente al mercado; con --candidate, cuánto añade otro modelo
 python evaluate.py                        # métricas del README; con --yearly, también año a año
 python -m pytest -q                       # tests
+python -m ruff check .                    # estilo
 ```
 
 ```bash
@@ -394,7 +396,7 @@ python draw_network.py --tourney "Wimbledon" --year 2025   # con otro partido (-
 
 **Riesgos**
 
-- **Licencias.** Las dos fuentes de partidos excluyen el uso comercial. Antes de monetizar el proyecto o usarlo con
+- **Licencias.** El código es [MIT](LICENSE); eso no cubre los datos, que tienen sus propias condiciones. Las dos fuentes de partidos excluyen el uso comercial. Antes de monetizar el proyecto o usarlo con
   dinero real hay que aclarar los permisos o contratar una fuente con licencia.
 - **Límites de las casas.** Pueden restringir a quien gana. Le ocurrió a los autores de
   [Kaunitz et al. (2017)](https://arxiv.org/abs/1710.02824) a las pocas semanas de apostar con dinero real.

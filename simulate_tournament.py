@@ -178,7 +178,7 @@ def main():
         res = simulate_draw(pr, entries, args.surface, args.best_of, args.sims, seed_by_elo,
                             0 if args.challenger else 1, args.seed)
     except ValueError as e:
-        raise SystemExit(str(e))
+        raise SystemExit(str(e)) from None
 
     print(f"\nTorneo simulado: {res['n']} jugadores, cuadro de {res['size']} | {args.surface}, al mejor de "
           f"{args.best_of} | {args.sims:,} simulaciones | fecha {pr.date.date()}")

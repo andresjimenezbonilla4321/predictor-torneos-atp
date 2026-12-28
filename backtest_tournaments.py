@@ -105,7 +105,7 @@ def build_bracket(rows):
 def long_profiles(m):
     """Una fila por (partido, jugador) con su estado ANTES del partido."""
     parts = []
-    for side, pick in (("w", 0), ("l", 1)):
+    for pick in (0, 1):          # ganador y perdedor
         cols = {k: v[pick] for k, v in PLAYER_COLS.items()}
         part = m[list(cols.values()) + ["tourney_id", "tourney_date", "round_order"]].copy()
         part.columns = list(cols.keys()) + ["tourney_id", "tourney_date", "round_order"]
@@ -275,7 +275,7 @@ def run_backtest(split, a_values, sims=SIMS, show=None, year=None, use_neural=Tr
         # calibraciones no son ruido de la simulación
         seed = SEED + t_index
 
-        def reach_for(pp):
+        def reach_for(pp, n=n, ia=ia, ib=ib, slots=slots, seed=seed):
             prob = np.full((n, n), 0.5)
             prob[ia, ib] = pp
             return simulate(prob, slots, sims, np.random.default_rng(seed)) / sims
