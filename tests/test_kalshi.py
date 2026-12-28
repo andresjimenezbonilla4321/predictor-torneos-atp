@@ -9,6 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import clv  # noqa: E402
 import kalshi  # noqa: E402
 from kalshi import compact, futures_results, load_events, match_events, qualifying_results, quotes, same_player, tokens  # noqa: E402
 
@@ -131,3 +132,31 @@ def test_interrupted_download_can_continue(tmp_path, monkeypatch):
     assert todo["event_ticker"].str[-1].tolist() == ["B", "C"]                             # primero lo anterior a la reserva
     assert kalshi.download_prices(Api(), todo, pd.Timestamp("2026-12-01", tz="UTC")) == 2
     assert len(kalshi._lines("atp")) == 3
+
+
+def test_opening_waits_for_a_real_price_and_free_players():
+    prices = [[700, 4.0, 96.0, None, 0], [600, 40.0, 44.0, None, 0], [500, 41.0, 43.0, None, 0], [90, 41.0, 50.0, None, 0],
+              [30, 42.0, 43.0, None, 0]]
+    assert clv.opening(prices) == 600                       # el primero tiene un diferencial de 92 centavos
+    assert clv.opening(prices, free=550) == 550             # antes, un jugador seguía en su partido anterior
+    assert clv.opening(prices, hold=120) == 480             # dos horas seguidas con buen precio
+    assert clv.opening(prices, free=80) is None             # a 80 minutos el diferencial es de 9; a 30 ya es tarde
+    assert clv.price_at(prices, 599)[1:3] == [40.0, 44.0] and clv.price_at(prices, 701) is None
+
+
+def test_expected_close_only_uses_past_months():
+    r = np.random.default_rng(0)
+    d = pd.DataFrame({"open": r.uniform(.2, .8, 400), "net": r.normal(size=400), "month": np.repeat([1, 2], 200)})
+    d["close"] = clv.sigmoid(.8 * clv.logit(d["open"]) + .2 * d["net"])
+    p = clv.expected_close(d)
+    assert np.isnan(p[:200]).all() and np.allclose(p[200:], d["close"][200:])
+    changed = d.assign(close=np.where(d["month"] == 2, .5, d["close"]))
+    assert np.allclose(clv.expected_close(changed)[200:], p[200:])
+
+
+def test_bets_pay_spread_and_fee():
+    d = pd.DataFrame({"cost_a": [.52], "cost_b": [.50], "close": [.60], "target": [1]})
+    b = clv.bets(d, np.array([.60]))
+    assert len(b) == 1 and np.isclose(b["cost"].iloc[0], .52 + .07 * .52 * .48)
+    assert np.isclose(b["clv"].iloc[0], .60 / b["cost"].iloc[0] - 1) and np.isclose(b["roi"].iloc[0], 1 / b["cost"].iloc[0] - 1)
+    assert clv.bets(d, np.array([.51])).empty               # con costes, ningún lado compensa
