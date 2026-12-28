@@ -5,15 +5,15 @@ deportivas: un modelo propio, una combinación con el precio del mercado y un co
 hay ventaja real.
 
 **Objetivo:** encontrar una ventaja demostrable sobre las cuotas, o descartarla con datos.
-**Hoy todavía no la hay.** La red neuronal ha recortado casi tres cuartas partes de la distancia con la casa, pero la cuota
+**Hoy todavía no la hay.** La red neuronal ha recortado un 70 % de la distancia con la casa, pero la cuota
 sola sigue prediciendo mejor, lo que la red le añade no se distingue del azar y apostar sigue perdiendo dinero.
 
 | Estado | 28-12-2026 |
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures (`neural.py`) |
 | Fase actual | **Fases 1 y 2: modelo y precios** (la fase 0 está terminada, con D-01 parcial) |
-| Siguiente tarea | **K-02**, quitar mejor el margen de la casa |
-| Trabajo pendiente | **≈ 5,5 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
+| Siguiente tarea | **K-03**, combinar cuota y red en dos etapas |
+| Trabajo pendiente | **≈ 5,25 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo la final de Roland Garros 2025: lee los últimos partidos de cada jugador y la señal avanza por las capas hasta la probabilidad final](docs/red_neuronal.gif)
@@ -42,10 +42,10 @@ La red mejora a la logística en 0,0078 ± 0,0015, tanto en el circuito principa
 
 | Frente a la casa (5.891 partidos con cuota) | Acierto | Log-loss | Distancia con la casa |
 |---|---:|---:|---:|
-| **Casa de apuestas** (sin su margen) | **68,8 %** | **0,5859** | |
-| **Red neuronal** | 67,9 % | 0,5902 | 0,0043 |
-| Regresión logística | 67,3 % | 0,5982 | 0,0123 |
-| Modelo anterior (noviembre de 2026) | 66,9 % | 0,6011 | 0,0157 |
+| **Casa de apuestas** (sin su margen, método de Shin) | **68,8 %** | **0,5855** | |
+| **Red neuronal** | 67,9 % | 0,5902 | 0,0047 |
+| Regresión logística | 67,3 % | 0,5982 | 0,0127 |
+| Modelo anterior (noviembre de 2026) | 66,9 % | 0,6011 | 0,0156 |
 
 - **Año a año (2015–2023):** entrenando cada vez solo con los años anteriores, la red gana a la logística en los nueve
   años: 0,6020 frente a 0,6085 en 68.242 partidos, una mejora de 0,0065 ± 0,0008.
@@ -121,7 +121,7 @@ al 0,7 % de los partidos evaluados y el log-loss total sube 0,0001. `tests/test_
 
 | 2024 – junio 2026 (5.891 partidos) | Peso |
 |---|---:|
-| Cuota | 0,72 ± 0,18 |
+| Cuota | 0,75 ± 0,19 |
 | Red neuronal | 0,29 ± 0,21 |
 
 La combinación ajustada en 2022–2023 mejora a la cuota en 0,0006 ± 0,0007: no se distingue del azar. Con la red anterior era
@@ -134,7 +134,8 @@ distancia ha bajado de 0,0085 a 0,0034 ± 0,0047, y la red pesa 0,35 ± 0,26 jun
 **2. Aún no se apuesta mejor que sin modelo.** En esos mismos partidos, apostar siempre al favorito de la casa
 pierde un 3,3 % ± 1,7, algo menos que la red (4,7 % ± 4,6). Apostar a todos los jugadores pierde un 6,5 % ± 2,2.
 
-**3. El precio importa tanto como el modelo.** El margen medio de estas cuotas es del 5,2 %. En 2022–2023, las
+**3. El precio importa tanto como el modelo.** El margen medio de estas cuotas es del 5,2 % y no se reparte por igual: la
+casa carga más a los no favoritos. Por eso se quita con el método de Shin y no en proporción (K-02). En 2022–2023, las
 cuotas de 5 a 10 perdieron un 29 % y las de más de 10, un 56 %; desde 2024, un 18 % y un 20 %.
 
 **4. Demostrar una ventaja exige muchas apuestas.** Con cuota 1,90, IC del 95 % y potencia del 80 %:
@@ -157,7 +158,7 @@ Cada fase termina en una puerta. **Si no se supera, no se pasa a la siguiente.**
 | Fase | Qué se construye | Puerta de salida | Horas | Estado |
 |---|---|---|---:|---|
 | **0. Base fiable** | Datos vivos, evaluación única, integración continua | Datos de la última semana y un comando que reproduce todas las métricas | 1,5 | En curso |
-| **1. Modelo** | Red neuronal y rondas previas; quedan mejoras | Distancia con la casa menor de 0,010 | 3,75 | **Superada** (0,006 en 2022–2023; 0,004 en 2024–2026) |
+| **1. Modelo** | Red neuronal y rondas previas; quedan mejoras | Distancia con la casa menor de 0,010 | 3,75 | **Superada** (0,006 en 2022–2023; 0,005 en 2024–2026) |
 | **2. Mercado** | Precios con hora y combinación en dos etapas | Cuota + modelo supera a la cuota sola, con IC 95 % que excluya el 0 | 4,25 | Pendiente |
 | **3. Simulación** | Apuestas en papel, CLV y tamaño de apuesta | 1.000 apuestas simuladas con precios históricos de Kalshi anteriores al partido, restando comisión y diferencial: CLV medio positivo con IC 95 % que excluya el 0 y ROI no negativo | 1,5 | Pendiente |
 | **4. Confirmación y decisión** | Prueba en vivo (4–7 meses) e informe final con riesgos | La toma el responsable del proyecto. Ningún script apuesta dinero | | |
@@ -174,7 +175,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 5,5 horas.**
+iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 5,25 horas.**
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -205,7 +206,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 | ID | Tarea o hipótesis | Criterio de aceptación | Horas | Estado |
 |---|---|---|---:|---|
 | K-01 | Descargar los precios históricos de Kalshi (ATP, Challenger y WTA) y seguir guardándolos a diario. Usar solo precios anteriores al inicio. Sacar también quién ganó las previas de Challenger, para completar D-01 | ≥ 95 % de partidos emparejados y precio previo en ≥ 90 % | 1,5 | **aceptada** (real: 0,9 h, 0,75 de descarga) |
-| K-02 | Quitar el margen con los métodos de potencia o Shin | Mejora el log-loss de la casa año a año | 0,25 | pendiente |
+| K-02 | Quitar el margen con los métodos de potencia o Shin | Mejora el log-loss de la casa año a año | 0,25 | **aceptada** (real: 0,05 h): Shin |
 | K-03 | Combinar cuota y red en dos etapas, con regularización | Supera a la cuota sola con IC 95 % que excluya el 0 | 0,5 | pendiente |
 | K-04 | Hay segmentos menos eficientes, sobre todo en Challenger. Máximo cinco, escritos antes de mirar | Se mantiene al corregir por comparaciones múltiples | 0,5 | pendiente |
 | K-05 | El precio de apertura es peor que el de cierre y deja margen si se entra pronto | CLV simulado positivo con IC 95 % que excluya el 0 | 0,5 | pendiente |
@@ -299,6 +300,7 @@ Resultados en log-loss. "Mejora" es positiva si el cambio es mejor.
 | 28-12-2026 | M-06 | Búsqueda de fugas: Futures retrasados 8 días, y Futures solo en el Elo y no en las secuencias | 2022–2023 | Mejoras de 0,0031 ± 0,0014 y 0,0026 ± 0,0011: no depende de fechas dudosas | Sin fuga |
 | 28-12-2026 | M-06 | Confirmación | 2024 – jun. 2026 | Mejora 0,0039 ± 0,0012. Challenger 0,0057 ± 0,0017; circuito principal −0,0005 ± 0,0008. Año a año, 2015–2023: 0,0043 ± 0,0008, positiva los nueve años | Confirmado, pero no acerca a la casa en el circuito principal |
 | 28-12-2026 | M-06 | En vivo, los Futures recientes salen de Kalshi, sin marcador | 2024 – jun. 2026 | Pérdida de 0,0006 ± 0,0003; sin ellos sería de 0,0053 ± 0,0013 | Añadidos a `--live` |
+| 28-12-2026 | K-02 | Hipótesis: la casa carga más margen a los no favoritos, así que quitarlo con potencia o Shin da mejores probabilidades que repartirlo en proporción. Se elige el método con 2005–2021 y se decide con ese. Umbral: mejora del log-loss de la casa con IC 95 % que excluya el 0 en 2022 – junio de 2026 y positiva en al menos 4 de esos 5 años. El promedio del periodo ya se había visto en D-03; el desglose por años, no | 2022 – jun. 2026 | Shin mejora 0,0007 ± 0,0005 en 11.503 partidos y en los 5 años (en 2025, casi nada). En 2005–2021, donde se eligió: 0,0010 ± 0,0004 y 15 de 17 años; potencia, 0,0008 ± 0,0007 y 13 de 17 | Aceptado: Shin en todas las comparaciones. La casa queda 0,0004 más lejos en 2024 – jun. 2026 |
 
 ---
 

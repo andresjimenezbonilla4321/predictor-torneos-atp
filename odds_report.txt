@@ -1,17 +1,17 @@
 COMPARACIÓN CON LAS CASAS DE APUESTAS - partidos de test (2024 en adelante)
 Partidos emparejados con cuotas: 5,891 de 6,776 del circuito principal en test (coincidencia de ganador: 99.97 %)
-Margen medio de la casa: 5.2 % (se quita para obtener su probabilidad)
+Margen medio de la casa: 5.2 % (se quita con el método de Shin para obtener su probabilidad)
 
 1) MISMOS PARTIDOS, MISMOS DATOS
                                    acierto  log-loss   Brier
-   Casa de apuestas                 68.79%    0.5859  0.2011
+   Casa de apuestas                 68.79%    0.5855  0.2010
    Modelo (red neuronal)            67.85%    0.5902  0.2031
    Regresión logística              67.29%    0.5982  0.2066
    Elo (fórmula)                    65.51%    0.6122  0.2123
-   Mezcla (peso modelo 0.20)        68.68%    0.5855  0.2009
+   Mezcla (peso modelo 0.20)        68.68%    0.5850  0.2008
 
    Peso de la mezcla elegido en validación 2022-2023 (4,769 partidos con cuotas): 0.20
-   Diferencia de log-loss modelo - casa: +0.0043 [+0.0011, +0.0075] IC 95 % (> 0 = la casa es mejor)
+   Diferencia de log-loss modelo - casa: +0.0047 [+0.0013, +0.0081] IC 95 % (> 0 = la casa es mejor)
 
    Por categoría (acierto modelo / casa):
    ATP250          2018 partidos   modelo  64.4 %   casa  66.2 %

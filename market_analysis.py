@@ -15,44 +15,11 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 
-from compare_odds import load_odds, match_with_odds, model_predictions
+from compare_odds import load_odds, match_with_odds, model_predictions, remove_margin
 from evaluate import KEY, loss, paired
 from common import close_reserve
 
 BANDS = [(1.0, 1.3), (1.3, 1.6), (1.6, 2.0), (2.0, 3.0), (3.0, 5.0), (5.0, 10.0), (10.0, 1000.0)]
-
-
-# ------------------------------- margen de la casa -------------------------------
-def _bisect(f, lo, hi, n):
-    """Raíz de una función decreciente, para muchos partidos a la vez."""
-    lo, hi = np.full(n, float(lo)), np.full(n, float(hi))
-    for _ in range(60):
-        mid = (lo + hi) / 2
-        up = f(mid) > 0
-        lo, hi = np.where(up, mid, lo), np.where(up, hi, mid)
-    return (lo + hi) / 2
-
-
-def remove_margin(odd_a, odd_b, method="power"):
-    """
-    Probabilidad de A sin el margen de la casa.
-      proportional: reparte el margen en proporción a la probabilidad.
-      power:        p = (1/cuota)^k, con k tal que sumen 1. Carga más margen a los no favoritos.
-      shin:         supone que una parte de quien apuesta tiene información privilegiada (Shin, 1993).
-    """
-    a, b = 1 / np.asarray(odd_a, dtype=float), 1 / np.asarray(odd_b, dtype=float)
-    if method == "proportional":
-        return a / (a + b)
-    if method == "power":
-        k = _bisect(lambda k: a ** k + b ** k - 1, 0.5, 5, len(a))
-        return a ** k / (a ** k + b ** k)
-    if method == "shin":
-        s = a + b
-        part = lambda q, z: (np.sqrt(z ** 2 + 4 * (1 - z) * q ** 2 / s) - z) / (2 * (1 - z))
-        z = _bisect(lambda z: part(a, z) + part(b, z) - 1, 0, 0.5, len(a))
-        pa, pb = part(a, z), part(b, z)
-        return pa / (pa + pb)
-    raise ValueError(method)
 
 
 # ------------------------------- modelo + cuota -------------------------------
@@ -79,10 +46,10 @@ def won(p, y):
 
 def two_stage(val, test, col="p_model"):
     """Ajusta cuota sola y cuota + modelo con validación; mejora de log-loss en test y su IC 95 %."""
-    w1, _ = fit_weights([val["p_power"]], val["target"])
-    w2, _ = fit_weights([val["p_power"], val[col]], val["target"])
-    alone = won(combine([test["p_power"]], w1), test["target"])
-    both = won(combine([test["p_power"], test[col]], w2), test["target"])
+    w1, _ = fit_weights([val["p_book"]], val["target"])
+    w2, _ = fit_weights([val["p_book"], val[col]], val["target"])
+    alone = won(combine([test["p_book"]], w1), test["target"])
+    both = won(combine([test["p_book"], test[col]], w2), test["target"])
     return w2, loss(alone).mean(), loss(both).mean(), paired(loss(alone) - loss(both))
 
 
@@ -109,7 +76,6 @@ def bets_needed(edge, odd=1.90, power_z=0.8416):
 # ------------------------------- informe -------------------------------
 def load(split, odds, players):
     d, _ = match_with_odds(close_reserve(model_predictions(split), "match_date"), odds, players)
-    d["p_power"] = remove_margin(d["odd_A"], d["odd_B"], "power")
     return d.reset_index(drop=True)
 
 
@@ -117,7 +83,7 @@ def report(say, val, test):
     names = {"2022-2023": val, "2024 - jun. 2026": test}
     say("1) ¿QUÉ SABE LA CUOTA Y QUÉ AÑADE LA RED? Peso de cada una al combinarlas (IC 95 %)")
     for name, d in names.items():
-        w, h = fit_weights([d["p_power"], d["p_model"]], d["target"])
+        w, h = fit_weights([d["p_book"], d["p_model"]], d["target"])
         say(f"   {name:18s} {len(d):6,d} partidos   cuota {w[0]:.2f} ± {h[0]:.2f}   red {w[1]:.2f} ± {h[1]:.2f}")
     w, alone, both, (m, h) = two_stage(val, test)
     say(f"   Combinación ajustada en 2022-2023 (cuota {w[0]:.2f}, red {w[1]:.2f}) y examinada después:")
@@ -156,7 +122,7 @@ def candidate_report(say, path, val, test):
         if len(test):
             w, alone, both, (m, h) = two_stage(val, test, col)
             say(f"   {name:12s} peso junto a la cuota {w[1]:.2f} | {alone:.4f} → {both:.4f}   mejora {m:+.5f} ± {h:.5f}")
-        w, h = fit_weights([val["p_power"], val[col]], val["target"])
+        w, h = fit_weights([val["p_book"], val[col]], val["target"])
         say(f"   {'':12s} en 2022-2023: cuota {w[0]:.2f} ± {h[0]:.2f}, modelo {w[1]:.2f} ± {h[1]:.2f}")
 
 

@@ -460,6 +460,8 @@ def test_remove_margin(method):
     np.testing.assert_allclose(fair, [.3, .8], atol=1e-6)
     if method != "proportional":      # al favorito se le resta menos margen
         assert p[1] > remove_margin(a, b, "proportional")[1]
+    if method == "shin":              # el que se usa si no se dice otra cosa
+        np.testing.assert_array_equal(p, remove_margin(a, b))
 
 
 def test_two_stage_weights():
@@ -471,7 +473,7 @@ def test_two_stage_weights():
     y = (rng.random(40000) < s(z)).astype(int)
     w, h = fit_weights([s(z), s(z + extra)], y)
     assert abs(w[0] - 1) < 2 * h[0] and abs(w[1]) < 2 * h[1]
-    d = pd.DataFrame({"p_power": s(z), "p_model": s(z + extra), "target": (rng.random(40000) < s(z + extra)).astype(int)})
+    d = pd.DataFrame({"p_book": s(z), "p_model": s(z + extra), "target": (rng.random(40000) < s(z + extra)).astype(int)})
     _, alone, both, (gain, half) = two_stage(d[:20000], d[20000:])
     assert gain > half > 0 and both < alone
 

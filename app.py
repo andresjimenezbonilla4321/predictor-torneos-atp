@@ -390,7 +390,7 @@ with tabs[5]:
             return accuracy(y, p), -(y * np.log(p) + (1 - y) * np.log(1 - p)).mean()
 
         st.caption(f"{len(om):,} partidos del circuito principal (2024 en adelante) con cuotas. "
-                   "La probabilidad de la casa se calcula a partir de sus cuotas quitando su margen.")
+                   "La probabilidad de la casa se calcula a partir de sus cuotas quitando su margen (método de Shin).")
         k = st.columns(3)
         for col, (lab, colname) in zip(k, [("Casa de apuestas", "p_book"), ("Modelo", "p_model"),
                                            ("Elo", "elo_prob_A")]):

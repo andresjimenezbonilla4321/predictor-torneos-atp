@@ -99,7 +99,7 @@ def odds_report(say, open_reserve=False):
     from compare_odds import load_odds, match_with_odds, model_predictions
     players = pd.read_csv("atp_players.csv", low_memory=False)
     odds = load_odds(open_reserve)
-    say("\n2) FRENTE A LA CASA (circuito principal con cuota, margen quitado)")
+    say("\n2) FRENTE A LA CASA (circuito principal con cuota, margen quitado con Shin)")
     say(f"   {'':26s} {'partidos':>9s} {'casa':>17s} {'Red':>17s} {'Logística':>17s}   distancia red - casa (IC 95 %)")
     for split, name in (("val", "Validación 2022-2023"), ("test", "Test 2024 en adelante")):
         g, _ = match_with_odds(close_reserve(model_predictions(split), "match_date", open_reserve), odds, players)

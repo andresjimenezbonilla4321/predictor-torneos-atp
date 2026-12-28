@@ -60,6 +60,40 @@ def player_key(first, last):
     return f"{normalize(last)}_{normalize(first)[:1]}"
 
 
+# ------------------------------- margen de la casa -------------------------------
+def _bisect(f, lo, hi, n):
+    """Raíz de una función decreciente, para muchos partidos a la vez."""
+    lo, hi = np.full(n, float(lo)), np.full(n, float(hi))
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        up = f(mid) > 0
+        lo, hi = np.where(up, mid, lo), np.where(up, hi, mid)
+    return (lo + hi) / 2
+
+
+def remove_margin(odd_a, odd_b, method="shin"):
+    """
+    Probabilidad de A sin el margen de la casa.
+      proportional: reparte el margen en proporción a la probabilidad.
+      power:        p = (1/cuota)^k, con k tal que sumen 1. Carga más margen a los no favoritos.
+      shin:         supone que una parte de quien apuesta tiene información privilegiada (Shin, 1993). También carga más
+                    margen a los no favoritos. Es el que mejor predice y el que se usa (tarea K-02 del README).
+    """
+    a, b = 1 / np.asarray(odd_a, dtype=float), 1 / np.asarray(odd_b, dtype=float)
+    if method == "proportional":
+        return a / (a + b)
+    if method == "power":
+        k = _bisect(lambda k: a ** k + b ** k - 1, 0.5, 5, len(a))
+        return a ** k / (a ** k + b ** k)
+    if method == "shin":
+        s = a + b
+        part = lambda q, z: (np.sqrt(z ** 2 + 4 * (1 - z) * q ** 2 / s) - z) / (2 * (1 - z))
+        z = _bisect(lambda z: part(a, z) + part(b, z) - 1, 0, 0.5, len(a))
+        pa, pb = part(a, z), part(b, z)
+        return pa / (pa + pb)
+    raise ValueError(method)
+
+
 def load_odds(open_reserve=False):
     """Cuotas con el margen quitado. Las de la reserva final no se cargan salvo petición explícita."""
     if not ODDS_CSV.exists():
@@ -76,9 +110,8 @@ def load_odds(open_reserve=False):
     o = o[(o["Odd_1"] > 1) & (o["Odd_2"] > 1)].copy()
     o["k1"], o["k2"] = o["Player_1"].map(odds_key), o["Player_2"].map(odds_key)
     # probabilidad implícita sin el margen de la casa
-    inv1, inv2 = 1 / o["Odd_1"], 1 / o["Odd_2"]
-    o["p1_book"] = inv1 / (inv1 + inv2)
-    o["margin"] = inv1 + inv2 - 1
+    o["p1_book"] = remove_margin(o["Odd_1"], o["Odd_2"])
+    o["margin"] = 1 / o["Odd_1"] + 1 / o["Odd_2"] - 1
     o["p1_won"] = (o["Winner"] == o["Player_1"]).astype(int)
     return o
 
@@ -160,7 +193,7 @@ def main():
     say("COMPARACIÓN CON LAS CASAS DE APUESTAS - partidos de test (2024 en adelante)")
     say(f"Partidos emparejados con cuotas: {len(test):,} de {n_main:,} del circuito principal en test "
         f"(coincidencia de ganador: {agree_t * 100:.2f} %)")
-    say(f"Margen medio de la casa: {test['margin'].mean() * 100:.1f} % (se quita para obtener su probabilidad)\n")
+    say(f"Margen medio de la casa: {test['margin'].mean() * 100:.1f} % (se quita con el método de Shin para obtener su probabilidad)\n")
 
     y = test["target"].to_numpy()
     rows = [("Casa de apuestas", test["p_book"].to_numpy()),
