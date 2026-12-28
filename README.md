@@ -157,6 +157,18 @@ siempre al favorito de la casa, un 3,3 % ± 1,7: la diferencia no se distingue d
 casa carga más a los no favoritos. Por eso se quita con el método de Shin y no en proporción (K-02). En 2022–2023, las
 cuotas de 5 a 10 perdieron un 29 % y las de más de 10, un 56 %; desde 2024, un 18 % y un 20 %.
 
+Esas cuotas son las de **bet365**. Con otros precios (K-07, `bookmakers_report.txt`), en 2024 – junio de 2026 y devolviendo las
+apuestas de los partidos con retirada:
+
+| Precio | Margen | Sin modelo | Red | Cuota + red |
+|---|---:|---:|---:|---:|
+| bet365 | 5,2 % | −6,5 % ± 1,5 | −2,5 % ± 4,9 | +4,2 % ± 9,7 (509 apuestas) |
+| Mejor cuota del mercado | 1,3 % | −2,0 % ± 1,8 | +1,0 % ± 3,9 | +2,5 % ± 3,6 |
+| Betfair Exchange, con un 5 % de comisión supuesta (desde agosto de 2025) | 2,7 % | −3,3 % ± 4,1 | −2,1 % ± 7,3 | +3,3 % ± 7,4 |
+
+Elegir la mejor cuota quita casi toda la pérdida, pero **ninguna ganancia está demostrada**. Y frente a Pinnacle, la casa con menos margen, los
+precios pagados siguen siendo algo malos (entre −0,5 % y −2,5 % en estos dos precios). La mejor cuota incluye casas que pueden no operar en España.
+
 **4. Demostrar una ventaja exige muchas apuestas.** Con cuota 1,90, IC del 95 % y potencia del 80 %:
 
 | ROI real | Apuestas necesarias |
@@ -202,7 +214,7 @@ Cada fase termina en una puerta. **Si no se supera, no se pasa a la siguiente.**
 |---|---|---|---:|---|
 | **0. Base fiable** | Datos vivos, evaluación única, integración continua | Datos de la última semana y un comando que reproduce todas las métricas | 1,5 | En curso |
 | **1. Modelo** | Red neuronal y rondas previas; quedan mejoras | Distancia con la casa menor de 0,010 | 3,75 | **Superada** (0,005 en 2022–2023; 0,004 en 2024–2026) |
-| **2. Mercado** | Precios con hora y combinación en dos etapas | Cuota + modelo supera a la cuota sola, con IC 95 % que excluya el 0 | 4,25 | **No superada** en el circuito principal (K-03), ni por segmentos (K-04), ni en WTA (K-06). Con el precio de apertura de Kalshi sí mejora (K-05) |
+| **2. Mercado** | Precios con hora y combinación en dos etapas | Cuota + modelo supera a la cuota sola, con IC 95 % que excluya el 0 | 4,25 | **No superada** en el circuito principal (K-03), ni por segmentos (K-04), ni en WTA (K-06), ni con mejores precios (K-07). Con el precio de apertura de Kalshi sí mejora (K-05) |
 | **3. Simulación** | Apuestas en papel, CLV y tamaño de apuesta | 1.000 apuestas simuladas con precios históricos de Kalshi anteriores al partido, restando comisión y diferencial: CLV medio positivo con IC 95 % que excluya el 0 y ROI no negativo | 1,5 | **No superada** (B-04): 271 apuestas, CLV +2,0 % ± 2,2, ROI +15,9 % ± 11,7 |
 | **4. Confirmación y decisión** | Prueba en vivo (4–7 meses), búsqueda de un operador con licencia en España (margen, límites a quien gana y precios) e informe final con riesgos | La toma el responsable del proyecto. Ningún script apuesta dinero | | |
 
@@ -254,6 +266,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 | K-04 | Hay segmentos menos eficientes, sobre todo en Challenger. Máximo cinco, escritos antes de mirar | Se mantiene al corregir por comparaciones múltiples | 0,5 | **descartada** (real: 0,05 h). Dos se quedan cerca: jugadores fuera del top 100 y jugadores que vienen de la previa |
 | K-05 | El precio de apertura es peor que el de cierre y deja margen si se entra pronto | CLV simulado positivo con IC 95 % que excluya el 0 | 0,5 | **aceptada con reservas** (real: 0,1 h): cumple, pero depende de precios que duran minutos. Decide B-04 |
 | K-06 | Entrenar la red con WTA y repetir K-03 | Mismo criterio que K-03 | 1 | **aceptada en parte** (real: 1,4 h): la red de ATP mejora al aprender también de la WTA. En WTA no se supera a la cuota |
+| K-07 | Repetir las apuestas simuladas con la mejor cuota del mercado y con Betfair Exchange, que opera en España | ROI positivo con IC 95 % corregido por comparaciones que excluya el 0 | 0,5 | **descartada** (real: 0,2 h): el mejor precio quita casi toda la pérdida, pero no se demuestra ganancia |
 
 ### Fase 3: simulación (1,5 h)
 
@@ -361,6 +374,7 @@ Resultados en log-loss. "Mejora" es positiva si el cambio es mejor.
 | 28-12-2026 | B-01 | Hipótesis: un registro donde cada fila guarda la huella de la anterior hace imposible cambiar una apuesta sin que se note. Umbral: se detecta el 100 % de 1.000 alteraciones al azar (cambiar cualquier dato, borrar, insertar, cambiar el orden o quitar las últimas filas), también si se hacen saltándose el programa; dos procesos a la vez no pierden ni duplican filas; y no se admite una apuesta de un partido ya empezado | Registro ficticio de 200 filas | 1.000 de 1.000 alteraciones detectadas. Con tres procesos a la vez no se pierde ni se repite ninguna fila (el test encontró un error con la hora, ya corregido). Los partidos empezados se rechazan | Aceptado: `paper.py` |
 | 28-12-2026 | B-02 | Hipótesis: el cierre y el resultado de cada apuesta en papel se pueden buscar solos en Kalshi, se haya apuntado en la casa que sea, y su precio medio 5 minutos antes sirve de cierre sin margen. Se comprueba apuntando en un registro de prueba las 271 apuestas del simulador (B-04), con los nombres de nuestros datos y la hora de inicio desviada hasta 2 horas. Umbral: encuentra al menos el 95 %, ningún resultado ni cierre distinto del simulador, y el CLV y el ROI del informe coinciden con los suyos (± 0,1 puntos) | Kalshi, jul. 2025 – 7 jun. 2026 | Encuentra 271 de 271, con el mismo partido, cierre y pago en todas. CLV +2,20 % y ROI +16,60 %, iguales a los del simulador sin los partidos que no se juegan. Probado también con una descarga real | Aceptado: `paper_report.py` |
 | 28-12-2026 | B-03 | Hipótesis: un cuarto de Kelly, con un tope por apuesta y otro por día, evita la ruina aunque la ventaja sea menor de lo que cree la red o no exista. Ruina: perder la mitad del capital en algún momento de 1.000 apuestas. Los topes salen de una lista fija (0,25–2 % por apuesta, 1–5 % por día): los más altos con ruina inferior al 0,5 % en 2022–2023. Se prueban una vez con 10.000 simulaciones en cuatro supuestos: casas, apostando donde la red ve valor, (1) con los resultados reales y (2) sin ninguna ventaja (acierta lo que dice la cuota sin margen); Kalshi, con las apuestas del simulador, (3) si el precio de cierre es la probabilidad real y (4) sin ninguna ventaja. Umbral: ruina inferior al 1 % en los cuatro, contando el error de la simulación | 2024 – jun. 2026 | Topes elegidos: 0,25 % por apuesta y 5 % por día. Ruina en los cuatro: 0 de 10.000 (como mucho 0,04 %). Capital final mediano, partiendo de 100: casas 94 con los resultados reales y 82 sin ventaja; Kalshi 117 si el cierre es exacto y 90 sin ventaja. **Se probó dos veces:** la primera simulación repartía el tope del día entre todas las apuestas, como si se supiera cuántas iba a haber, y elegía 1 % y 1 % (también 0 % de ruina en la prueba). Apostando una a una, esos topes arruinan hasta el 90 % de las veces en 2022–2023. Se corrigió la simulación, no la regla ni el umbral | Aceptado: `staking.py`, y `paper.py` propone la cantidad |
+| 28-12-2026 | K-07 | Hipótesis: la red sí gana si se apuesta a mejor precio que el de bet365. Se apuesta 1 unidad cuando probabilidad × cuota > 1, con dos probabilidades (red sola, y cuota de bet365 + red con los pesos de 2022–2023) y dos precios nuevos: la mejor cuota del mercado y Betfair Exchange con un 5 % de comisión sobre la ganancia (desde agosto de 2025). Con bet365 la red sola ya se conocía (−2,6 % ± 4,7: las cuotas que se usaban eran las suyas); se añade la combinación. Son 5 pruebas nuevas, así que el IC se ensancha para las cinco (Bonferroni). Umbral: ROI positivo con ese IC sin incluir el 0, y precio medio mejor que el de Pinnacle sin margen donde lo haya. Control sin modelo: apostar a los dos jugadores al mismo precio | 2024 – jun. 2026 | Ninguna de las cinco cumple. ROI contando las retiradas, con el IC corregido: bet365 combinada +4,1 % ± 12,6; mejor cuota, red +2,0 % ± 4,9 y combinada +2,5 % ± 4,5; Betfair, red −0,4 % ± 9,8 y combinada +3,5 % ± 9,2. Frente a Pinnacle, todas negativas. La fuente anterior (Kaggle) eran las cuotas de bet365 sin las retiradas: por eso el informe da el ROI de las dos formas | Descartado: no hay ganancia demostrada. `bookmakers.py` se queda como herramienta de medida |
 
 ---
 
@@ -389,6 +403,7 @@ python clv.py                             # precio de apertura frente a cierre e
 python simulator.py                       # simulación realista en Kalshi: ROI con y sin costes
 python paper.py show                      # apuestas en papel: ver, añadir (add) y comprobar (verify)
 python paper_report.py                    # cierra las apuestas en papel y escribe el informe semanal (≈ 1 min)
+python bookmakers.py                      # apuestas simuladas con el precio de cada casa (archivos a mano)
 python staking.py                         # cuánto apostar: topes y riesgo de ruina (≈ 1 min)
 python evaluate.py                        # métricas del README; con --yearly, también año a año
 python -m pytest -q                       # tests
@@ -453,6 +468,7 @@ models/ + state/  →  predict · simulate_tournament · app · backtest_tournam
 | `clv.py` | Precio de apertura frente al de cierre en Kalshi y CLV de entrar pronto |
 | `simulator.py` | Simulador realista en Kalshi: comisión, diferencial, retraso, límites y partidos que no se juegan. No puede apostar |
 | `paper.py` | Registro de apuestas en papel, solo para añadir. No apuesta dinero |
+| `bookmakers.py` | Apuestas simuladas con el precio de bet365, la mejor cuota y Betfair Exchange |
 | `staking.py` | Cuánto apostar en papel (un cuarto de Kelly con topes) y simulación del riesgo de ruina |
 | `paper_report.py` | Cierre, resultado y CLV de las apuestas en papel, con un informe por semanas |
 | `market_analysis.py` | Margen de la casa, combinación modelo + cuota en dos etapas y ROI por tipo de apuesta |
@@ -503,7 +519,8 @@ python draw_network.py --tourney "Wimbledon" --year 2025   # con otro partido (-
 |---|---|---|
 | [Espejo de los datos de Jeff Sackmann](https://github.com/Aneeshers/tennis-sackmann-archive) | Partidos (también Futures y WTA), jugadores y rankings (en uso) | Copia fija del 25 de junio de 2026; el repositorio original devuelve 404. Licencia CC BY-NC-SA 4.0, **no comercial** |
 | [TennisMyLife](https://stats.tennismylife.org/tennis-match-database) | Partidos desde junio de 2026, con `--live` (D-01) | ATP y Challenger al día, con la fecha real de cada partido. Sin previas de Challenger y sin 25 torneos Challenger de 2024–2025. **Solo uso personal, educativo o de investigación, y sin redistribuir**: por eso `data/` no se sube a GitHub |
-| [Kaggle: dissfya](https://www.kaggle.com/datasets/dissfya/atp-tennis-2000-2023daily-pull) | Una cuota por partido del circuito principal (en uso) | Hasta el 1 de noviembre de 2026, sin hora ni casa |
+| [Kaggle: dissfya](https://www.kaggle.com/datasets/dissfya/atp-tennis-2000-2023daily-pull) | Una cuota por partido del circuito principal (en uso) | Hasta el 1 de noviembre de 2026, sin hora. Son las de bet365, sin los partidos con retirada (comprobado en K-07) |
+| [Tennis-Data](http://www.tennis-data.co.uk/alldata.php) | Cuotas de bet365, Pinnacle, Betfair Exchange y la mejor del mercado (K-07) | Circuito principal, 2022–2026, sin hora. La web pide que no entren programas: se descarga a mano y no se sube a GitHub |
 | [Kaggle: dissfya, WTA](https://www.kaggle.com/datasets/dissfya/wta-tennis-2007-2023-daily-update) | Cuotas WTA, solo para la prueba de K-06 | Hasta el 30 de agosto de 2026, sin hora ni casa. No hace falta para usar el proyecto |
 | [Kalshi](https://docs.kalshi.com/getting_started/quick_start_market_data) | Precios con hora (K-01) y ganadores de las previas de Challenger y de los Futures | En uso. Datos públicos sin cuenta. `python kalshi.py` los pone al día |
 
