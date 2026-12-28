@@ -8,8 +8,11 @@ import sys
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 
+import pandas as pd
 import pytest
 
+import kalshi
+import paper_report
 from common import ROOT
 from paper import Ledger, digest
 
@@ -127,3 +130,70 @@ def test_two_processes_at_once(tmp_path):
     ledger = Ledger(tmp_path / "a.db")
     assert ledger.verify() == [] and ledger.read()["pick"].nunique() == 24
     assert len(ledger.seal.read_text(encoding="utf-8").splitlines()) == 25
+
+
+# ---------------- cierre automático e informe ----------------
+def _market(monkeypatch, tmp_path):
+    """Cuatro partidos de Kalshi: gana A, gana B, uno que no se jugó (pagó 0,40 a A) y otro sin precios."""
+    monkeypatch.setattr(kalshi, "DIR", tmp_path)
+    markets, matches, lines = [], [], []
+    for n, (a, b, result, paid, prices) in enumerate([
+            ("Ana Uno", "Bea Dos", "yes", 1.0, [[300, 50, 52, None, 0], [6, 60.0, 62.0, 61, 9], [3, 90.0, 92.0, 91, 9]]),
+            ("Cid Tres", "Dan Cuatro", "no", 0.0, [[40, 30.0, 34.0, None, 0]]),
+            ("Eva Cinco", "Fe Seis", "scalar", 0.4, [[40, 39.0, 41.0, None, 0]]), ("Gil Siete", "Hugo Ocho", "yes", 1.0, [])]):
+        event = f"KXATPMATCH-{n}"
+        for ticker, name, res, value in ((f"{event}-A", a, result, paid),
+                                         (f"{event}-B", b, {"yes": "no", "no": "yes"}.get(result, result), 1 - paid)):
+            markets.append({"ticker": ticker, "event_ticker": event, "yes_sub_title": name, "open_time": "2030-01-01T00:00:00Z",
+                            "close_time": "2030-01-12T00:00:00Z", "result": res, "settlement_value_dollars": value, "volume_fp": 1})
+        matches.append({"event_ticker": event, "start": f"2030-01-10T1{n}:00:00Z", "end": None, "round": "Final", "tournament": f"T{n}",
+                        "tour": "ATP", "updated": 0})
+        lines.append(json.dumps({"event": event, "ticker": f"{event}-A", "start": 0, "prices": prices}, separators=(",", ":")))
+    pd.DataFrame(markets).to_csv(tmp_path / "markets.csv.gz", index=False)
+    pd.DataFrame(matches).to_csv(tmp_path / "matches.csv.gz", index=False)
+    (tmp_path / "prices_atp.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _play(ledger, pick, rival, where="Casa", hour=10, when=NOW, odds=2.0):
+    start = datetime(2030, 1, 10, hour, 30, tzinfo=timezone.utc).isoformat()
+    return ledger.append("bet", _bet(0, pick=pick, rival=rival, where=where, start=start, odds=odds), when)
+
+
+def test_bets_close_by_themselves(tmp_path, monkeypatch):
+    _market(monkeypatch, tmp_path)
+    ledger, before = Ledger(tmp_path / "a.db"), NOW + timedelta(days=5)
+    rows = [_play(ledger, "Ana Uno", "Bea Dos"), _play(ledger, "Cid Tres", "Dan Cuatro", hour=11),
+            _play(ledger, "D. Cuatro", "C. Tres", "Otra", 11),
+            _play(ledger, "Fe Seis", "Eva Cinco", hour=12), _play(ledger, "Fe Seis", "Eva Cinco", "Kalshi", 12),
+            _play(ledger, "Gil Siete", "Hugo Ocho", hour=13), _play(ledger, "Nadie", "Ninguno", hour=13)]
+    assert paper_report.settle(ledger, offline=True, now=before) == 0            # aún no se han jugado
+    late = _play(ledger, "Bea Dos", "Ana Uno", "Tarde", 11, when=datetime(2030, 1, 10, 10, 5, tzinfo=timezone.utc))
+    after = datetime(2030, 1, 20, tzinfo=timezone.utc)
+    assert paper_report.settle(ledger, offline=True, now=after) == 7
+    assert paper_report.settle(ledger, offline=True, now=after) == 0             # no se cierran dos veces
+
+    d = ledger.read("settle").set_index("bet")
+    assert d.loc[rows[:5], "close"].tolist() == pytest.approx([0.61, 0.32, 0.68, 0.60, 0.60])       # 5 minutos antes, no después
+    assert d.loc[rows[:6], "paid"].tolist() == pytest.approx([2.0, 0.0, 2.0, 1.0, 1.2, 2.0])        # una casa devuelve, Kalshi no
+    assert pd.isna(d.at[rows[5], "close"]) and rows[6] not in d.index and d.at[late, "late"]
+    x = paper_report.results(ledger).set_index("row")
+    assert late not in x.index and x.at[rows[0], "clv"] == pytest.approx(0.22) and x.at[rows[1], "profit"] == -1
+    said = []
+    paper_report.report(ledger, said.append, after)
+    text = "\n".join(said)
+    assert "Registro intacto" in text and "1 apuestas de hace más de 4 días" in text and "6 de 1,000" in text
+
+
+def test_settle_by_hand_only_once(tmp_path):
+    ledger, after = _filled(tmp_path / "a.db", 2), NOW + timedelta(days=30)
+    done = {"bet": 1, "close": 0.5, "paid": 0.0, "start": _bet(0)["start"], "late": False, "group": "x", "source": "a mano"}
+    with pytest.raises(ValueError, match="no ha empezado"):
+        ledger.append("settle", done, NOW + timedelta(days=1))
+    ledger.append("settle", done, after)
+    with pytest.raises(ValueError, match="ya está cerrada"):
+        ledger.append("settle", done, after)
+    with pytest.raises(ValueError, match="no hay ninguna apuesta"):
+        ledger.append("settle", done | {"bet": 3}, after)
+    said = []
+    paper_report.report(Ledger(tmp_path / "vacio.db"), said.append, after)
+    assert "Todavía no hay apuestas cerradas" in said[-1]

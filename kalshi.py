@@ -232,25 +232,30 @@ def update(seconds=None, reserve=True):
 
 
 # ------------------------------- lectura -------------------------------
-def load_events(tours=("atp", "challenger"), open_reserve=False):
+def load_events(tours=("atp", "challenger"), open_reserve=False, unplayed=False):
     """
     Un partido por fila: jugadores A (el del mercado descargado) y B, inicio, ronda, torneo y si ganó A. Los que no se
-    jugaron se liquidan a un precio intermedio y quedan fuera. La reserva final no se devuelve salvo que se pida.
+    jugaron se liquidan a un precio intermedio y quedan fuera; con `unplayed` se incluyen, sin ganador (target = NaN), y se
+    añade lo que pagó cada contrato por A (`payout`). La reserva final no se devuelve salvo que se pida.
     """
     k = _read("markets.csv.gz").sort_values("ticker")
     a, b = k.drop_duplicates("event_ticker"), k.drop_duplicates("event_ticker", keep="last")
     d = a.merge(b[["event_ticker", "ticker", "yes_sub_title"]], on="event_ticker", suffixes=("", "_b"))
-    d = d[(d["ticker"] != d["ticker_b"]) & d["result"].isin(["yes", "no"])]
+    ok = d["result"].isin(["yes", "no"])
+    if unplayed:
+        d["payout"] = np.where(ok, d["result"] == "yes", pd.to_numeric(d["settlement_value_dollars"]))
+        ok = d["payout"].notna()
+    d = d[(d["ticker"] != d["ticker_b"]) & ok]
     d = d.merge(_read("matches.csv.gz").drop(columns=["updated"]), on="event_ticker")
     d["tour"] = d["event_ticker"].str.split("-").str[0].map({s: t for t, s in SERIES.items()})
     d = d[d["tour"].isin(tours)].rename(columns={"yes_sub_title": "player_A", "yes_sub_title_b": "player_B"})
     for c in ("start", "end", "open_time", "close_time"):
         d[c] = pd.to_datetime(d[c], format="ISO8601").dt.tz_localize(None)
-    d["target"] = (d["result"] == "yes").astype(int)
+    d["target"] = d["payout"].where(d["result"].isin(["yes", "no"])) if unplayed else (d["result"] == "yes").astype(int)
     d["volume"] = pd.to_numeric(d["volume_fp"])
     d["qualifying"] = d["round"].astype(str).str.startswith("Qualif")
     cols = ["event_ticker", "tour", "tournament", "round", "qualifying", "open_time", "start", "end", "player_A", "player_B",
-            "target", "volume"]
+            "target", "volume", *(["payout"] if unplayed else [])]
     return close_reserve(d[cols].sort_values(["start", "event_ticker"]), "start", open_reserve).reset_index(drop=True)
 
 

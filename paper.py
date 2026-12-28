@@ -4,6 +4,7 @@ Registro de apuestas EN PAPEL: apunta qué se habría apostado y a qué precio. 
   python paper.py add "Sinner" "Alcaraz" --odds 1.85 --where "Casa X" --start "2027-01-05 15:00" --surface Hard
   python paper.py show        # lo apuntado
   python paper.py verify      # comprueba que nadie lo ha cambiado
+  python paper.py settle 7 --result won --close 1.75 2.15    # a mano, solo si paper_report.py no encuentra el partido
 
 La apuesta es siempre por el primer jugador. La probabilidad la da la red en ese momento, no se escribe a mano.
 
@@ -101,6 +102,8 @@ class Ledger:
             if kind == "bet":
                 check_bet(data, now)
             rows = self._rows(con)
+            if kind == "settle":
+                check_settle(data, rows, now)
             problems = self._problems(rows)
             if problems:
                 raise ValueError("El registro está alterado y no se escribe en él: " + "; ".join(problems))
@@ -145,6 +148,17 @@ def check_bet(bet, now):
         raise ValueError("La cuota tiene que ser mayor que 1, la probabilidad estar entre 0 y 1 y la cantidad ser positiva")
 
 
+def check_settle(data, rows, now):
+    """El resultado y el cierre de una apuesta se apuntan una sola vez y con el partido ya empezado."""
+    bet = next((json.loads(d) for i, _, kind, d, _ in rows if i == data["bet"] and kind == "bet"), None)
+    if bet is None:
+        raise ValueError(f"En la fila {data['bet']} no hay ninguna apuesta")
+    if any(kind == "settle" and json.loads(d)["bet"] == data["bet"] for _, _, kind, d, _ in rows):
+        raise ValueError(f"La apuesta de la fila {data['bet']} ya está cerrada")
+    if datetime.fromisoformat(data["start"]) > now:
+        raise ValueError("El partido todavía no ha empezado")
+
+
 def same_bet(a, b):
     """El mismo partido en el mismo sitio, aunque se apueste por el otro jugador."""
     return {a["pick"], a["rival"]} == {b["pick"], b["rival"]} and a["start"][:10] == b["start"][:10] and a["where"] == b["where"]
@@ -175,6 +189,10 @@ def main():
     add.add_argument("--best-of", type=int, default=3, choices=[3, 5])
     add.add_argument("--challenger", action="store_true")
     add.add_argument("--stake", type=float, default=1.0, help="unidades (por defecto, 1)")
+    settle = sub.add_parser("settle", help="cerrar una apuesta a mano")
+    settle.add_argument("row", type=int, help="fila de la apuesta")
+    settle.add_argument("--result", required=True, choices=["won", "lost", "void"], help="ganada, perdida o anulada (se devuelve)")
+    settle.add_argument("--close", nargs=2, type=float, metavar=("CUOTA", "CUOTA_RIVAL"), help="cuotas justo antes de empezar")
     sub.add_parser("show", help="ver lo apuntado")
     sub.add_parser("verify", help="comprobar que nadie lo ha cambiado")
     args = ap.parse_args()
@@ -197,9 +215,24 @@ def main():
               f"valor esperado {p * args.odds - 1:+.1%}")
         if (age := (start.date() - pr.data_end.date()).days) > MAX_DATA_AGE:
             print(f"Aviso: los datos son de hace {age} días. Para apuntar partidos actuales, ejecuta antes: python run_pipeline.py --live")
+    elif args.action == "settle":
+        from compare_odds import remove_margin
+        bets = ledger.read("bet")
+        bet = bets[bets["row"] == args.row].iloc[0] if len(bets) and (bets["row"] == args.row).any() else None
+        if bet is None:
+            raise SystemExit(f"En la fila {args.row} no hay ninguna apuesta")
+        close = float(remove_margin([args.close[0]], [args.close[1]])[0]) if args.close else None
+        paid = {"won": float(bet["odds"]), "lost": 0.0, "void": 1.0}[args.result]
+        try:
+            ledger.append("settle", {"bet": args.row, "close": close, "paid": paid, "start": bet["start"], "late": False,
+                                     "group": bet["start"][:10], "source": "a mano"})
+        except ValueError as e:
+            raise SystemExit(str(e)) from None
+        print(f"Cerrada la apuesta de la fila {args.row}")
     elif args.action == "show":
         d = ledger.read()
-        print("Todavía no hay nada apuntado" if d.empty else d.drop(columns=["model"], errors="ignore").to_string(index=False))
+        d = d.drop(columns=["model", "surface", "best_of", "main"], errors="ignore")
+        print("Todavía no hay nada apuntado" if d.empty else d.to_string(index=False))
     problems = ledger.verify()
     print("Registro intacto" if not problems else "REGISTRO ALTERADO: " + "; ".join(problems))
     if problems:

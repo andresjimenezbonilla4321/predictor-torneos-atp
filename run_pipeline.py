@@ -43,6 +43,8 @@ def main():
         steps.append("backtest_tournaments")
     if args.odds:
         steps.append("compare_odds")
+    if args.live and (ROOT / "paper" / "bets.db").exists():
+        steps.append("paper_report")          # cierra las apuestas en papel y escribe el informe semanal
 
     t_all = time.time()
     for step in steps:

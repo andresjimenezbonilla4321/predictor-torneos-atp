@@ -17,8 +17,8 @@ España, así que allí solo sirve para investigar ([riesgos](#datos-licencias-y
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures, y aprende también de partidos WTA (`neural.py`) |
 | Fase actual | **Fase 3: herramientas de simulación.** Las tareas de las fases 0, 1 y 2 están hechas, pero la puerta 2 no se supera |
-| Siguiente tarea | **B-02**, CLV e informe semanal de las apuestas en papel |
-| Trabajo pendiente | **≈ 0,5 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
+| Siguiente tarea | **B-03**, cuánto apostar (Kelly fraccionado con topes) |
+| Trabajo pendiente | **≈ 0,25 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo la final de Roland Garros 2025: lee los últimos partidos de cada jugador y la señal avanza por las capas hasta la probabilidad final](docs/red_neuronal.gif)
@@ -72,7 +72,7 @@ Un sistema profesional separa cinco capas. Esta tabla dice en qué se basa cada 
 | 2. Modelo propio | Probabilidades calibradas sin mirar la cuota | **Hecho:** red neuronal, con la logística como referencia |
 | 3. Mercado | Combinar modelo y cuota en una segunda etapa, como [Benter (1994)](https://econpapers.repec.org/RePEc:wsi:wschap:9789812819192_0019) | Hecha y probada, pero su mejora sobre la cuota no se distingue del azar (K-03) |
 | 4. Apuesta | Mejor precio disponible y Kelly fraccionado | Pendiente (fase 3) |
-| 5. Control | Comparar cada apuesta con la cuota de cierre (CLV) y registrar todo | Parcial: hay un registro en papel que no se puede alterar sin que se note (B-01); falta el informe |
+| 5. Control | Comparar cada apuesta con la cuota de cierre (CLV) y registrar todo | **Hecho, en papel:** registro que no se puede alterar sin que se note (B-01) y CLV e informe semanal (B-02) |
 
 Tres ideas que guían las decisiones:
 
@@ -218,7 +218,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 0,5 horas.**
+iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 0,25 horas.**
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -260,7 +260,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 | ID | Tarea | Criterio de aceptación | Horas | Estado |
 |---|---|---|---:|---|
 | B-01 | Registro de apuestas en papel que solo admite añadir: hora, precio, probabilidad y versión del modelo | Ninguna fila se puede modificar después | 0,5 | **aceptada** (real: 0,1 h): cualquier cambio se detecta |
-| B-02 | CLV frente al cierre sin margen e informe semanal | Se genera solo | 0,25 | pendiente |
+| B-02 | CLV frente al cierre sin margen e informe semanal | Se genera solo | 0,25 | **aceptada** (real: 0,1 h): busca solo el cierre y el resultado |
 | B-03 | Kelly fraccionado (máximo ¼) con topes por apuesta y por día | Riesgo de ruina simulado inferior al 1 % | 0,25 | pendiente |
 | B-04 | Simulador realista: comisión, diferencial, retraso, límites y retiradas | ROI con y sin costes en el mismo informe | 0,5 | **aceptada** (real: 0,1 h). Con él, la puerta 3 no se supera |
 
@@ -359,6 +359,7 @@ Resultados en log-loss. "Mejora" es positiva si el cambio es mejor.
 | 28-12-2026 | M-07 | Hipótesis: si cada punto se juega con una probabilidad fija para quien saca, basta la probabilidad de ganar que da la red y un nivel de saque esperado para calcular sets, juegos y hándicaps. El nivel de saque sale de las estadísticas anteriores al partido; la ventaja al saque se ajusta para que la probabilidad de ganar sea la de la red. Todo se ajusta con 2019–2021 y se prueba una vez con seis mercados. Al mejor de 3: (1) hay tercer set; (2) el favorito gana 2–0; (3) más de 22,5 juegos; (4) el favorito gana por 4 juegos o más. Al mejor de 5: (5) más de 3 sets; (6) más de 38,5 juegos. Umbral, en los seis: diferencia media entre lo previsto y lo real con IC 95 % por torneos que incluya el 0, o de 1 punto como mucho; pendiente de calibración con IC 95 % que incluya el 1, o entre 0,9 y 1,1. Además, en los cuatro al mejor de 3, mejor log-loss que dar siempre la frecuencia de 2019–2021, con IC 95 % que excluya el 0. En ganador, el mismo log-loss que la red (± 0,0001) | 2022–2023, sin retiradas | Diferencia en puntos, 16.547 partidos: (1) +0,9 ± 0,8; (2) −1,6 ± 0,7; (3) +1,2 ± 0,8; (4) −1,4 ± 0,8; (5) +5,7 ± 2,7; (6) +1,5 ± 3,0. Las seis pendientes cumplen (0,95–1,07), mejora a la frecuencia en los cuatro al mejor de 3 y el ganador no cambia. En 2019–2021, donde se ajustó, cumplía los seis | Descartado: fallan (2), (3), (4) y (5) |
 | 28-12-2026 | M-07 | Por qué falla, visto después | 2022–2023 | Al mejor de 3, sobre todo porque los favoritos ganaron algo menos que en 2019–2021: con la probabilidad de ganar recalibrada en esos mismos años, los errores bajan a 1 punto o menos. Al mejor de 5 el error sigue (+5,1 ± 2,7): el modelo da demasiados 3–0. Sin suponer que el rendimiento cambia de un día a otro, el error al mejor de 3 sería de unos 10 puntos (2019–2021) | Pista: recalibrar cada año y ajustar aparte los partidos a 5 sets. Habría que probarlo en partidos no usados para esto. Kalshi tiene mercados de sets, juegos y hándicap con los que compararlo |
 | 28-12-2026 | B-01 | Hipótesis: un registro donde cada fila guarda la huella de la anterior hace imposible cambiar una apuesta sin que se note. Umbral: se detecta el 100 % de 1.000 alteraciones al azar (cambiar cualquier dato, borrar, insertar, cambiar el orden o quitar las últimas filas), también si se hacen saltándose el programa; dos procesos a la vez no pierden ni duplican filas; y no se admite una apuesta de un partido ya empezado | Registro ficticio de 200 filas | 1.000 de 1.000 alteraciones detectadas. Con tres procesos a la vez no se pierde ni se repite ninguna fila (el test encontró un error con la hora, ya corregido). Los partidos empezados se rechazan | Aceptado: `paper.py` |
+| 28-12-2026 | B-02 | Hipótesis: el cierre y el resultado de cada apuesta en papel se pueden buscar solos en Kalshi, se haya apuntado en la casa que sea, y su precio medio 5 minutos antes sirve de cierre sin margen. Se comprueba apuntando en un registro de prueba las 271 apuestas del simulador (B-04), con los nombres de nuestros datos y la hora de inicio desviada hasta 2 horas. Umbral: encuentra al menos el 95 %, ningún resultado ni cierre distinto del simulador, y el CLV y el ROI del informe coinciden con los suyos (± 0,1 puntos) | Kalshi, jul. 2025 – 7 jun. 2026 | Encuentra 271 de 271, con el mismo partido, cierre y pago en todas. CLV +2,20 % y ROI +16,60 %, iguales a los del simulador sin los partidos que no se juegan. Probado también con una descarga real | Aceptado: `paper_report.py` |
 
 ---
 
@@ -386,6 +387,7 @@ python kalshi.py                          # precios de Kalshi: descarga o pone a
 python clv.py                             # precio de apertura frente a cierre en Kalshi; la primera vez, con --train (≈ 14 min)
 python simulator.py                       # simulación realista en Kalshi: ROI con y sin costes
 python paper.py show                      # apuestas en papel: ver, añadir (add) y comprobar (verify)
+python paper_report.py                    # cierra las apuestas en papel y escribe el informe semanal (≈ 1 min)
 python evaluate.py                        # métricas del README; con --yearly, también año a año
 python -m pytest -q                       # tests
 python -m ruff check .                    # estilo
@@ -411,6 +413,9 @@ python backtest_tournaments.py --show "Roland Garros" --year 2025
 - **Nombres:** valen sin tildes y solo con el apellido. Si hay varios, se elige al que más partidos tiene y se avisa.
 - **Apuestas en papel:** `paper/bets.db` guarda qué se habría apostado y no se sube a GitHub. Sus huellas, en
   `paper/bets.seal.csv`, sí: una vez subidas, ni rehaciendo el registro entero se podría disimular un cambio.
+- **Informe semanal:** `run_pipeline.py --live` lo genera al terminar si hay apuestas apuntadas. El cierre es el precio medio de
+  Kalshi 5 minutos antes, aunque la apuesta se apuntara en otra casa. Lo que no esté en Kalshi se cierra a mano con
+  `python paper.py settle`. Solo se miran los partidos apuntados: el resto de la reserva final sigue cerrado.
 - **Fecha:** `--date AAAA-MM-DD` fija la del partido. Por defecto, una semana después del último torneo de los datos.
 
 ---
@@ -444,6 +449,7 @@ models/ + state/  →  predict · simulate_tournament · app · backtest_tournam
 | `clv.py` | Precio de apertura frente al de cierre en Kalshi y CLV de entrar pronto |
 | `simulator.py` | Simulador realista en Kalshi: comisión, diferencial, retraso, límites y partidos que no se juegan. No puede apostar |
 | `paper.py` | Registro de apuestas en papel, solo para añadir. No apuesta dinero |
+| `paper_report.py` | Cierre, resultado y CLV de las apuestas en papel, con un informe por semanas |
 | `market_analysis.py` | Margen de la casa, combinación modelo + cuota en dos etapas y ROI por tipo de apuesta |
 | `evaluate.py` | Evaluación única: control, frente a la casa, año a año y candidatos. Protege la reserva final |
 | `backtest_tournaments.py`, `compare_odds.py` | Validación con torneos reales y con cuotas |
