@@ -24,6 +24,10 @@ data/
 # Cuotas descargadas
 odds/
 
+# Apuestas en papel: el registro lleva precios de terceros; las huellas (paper/bets.seal.csv) sí se suben
+paper/*
+!paper/bets.seal.csv
+
 # Python
 __pycache__/
 *.pyc
