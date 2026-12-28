@@ -12,8 +12,8 @@ algo a la cuota, pero la cuota sola sigue prediciendo mejor que la red sola y ap
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador (`neural.py`) |
 | Fase actual | **Fases 1 y 2: modelo y precios** (la fase 0 está terminada, con D-01 parcial) |
-| Siguiente tarea | **M-04**, fechas reales, minutos jugados y descanso |
-| Trabajo pendiente | **≈ 7 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
+| Siguiente tarea | **M-05**, pista cubierta, altitud y velocidad de la pista |
+| Trabajo pendiente | **≈ 6,5 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo la final de Roland Garros 2025: lee los últimos partidos de cada jugador y la señal avanza por las capas hasta la probabilidad final](docs/red_neuronal.gif)
@@ -165,7 +165,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 7 horas.**
+iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 6,5 horas.**
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -186,7 +186,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 | M-01 | El historial aprende de las rondas previas | Mejora con IC 95 % que excluya el 0 | | **aceptada** |
 | M-02 | Red neuronal frente a logística, XGBoost y LightGBM | Ídem | | **aceptada** (secuencias) |
 | M-03 | Ampliar la red: más historial, transformer, representación de cada rival. Entrenarla para tolerar partidos sin marcador ni estadísticas (previas de D-01) | Mejora a la red actual con IC 95 % que excluya el 0 | 1 | **aceptada** (real: 1,4 h): 96 partidos y red más grande. Descartado lo demás, incluido entrenar sin marcadores |
-| M-04 | Fechas reales de cada partido, minutos jugados y descanso | Ídem | 0,5 | pendiente |
+| M-04 | Fechas reales de cada partido, minutos jugados y descanso | Ídem | 0,5 | **descartada** (real: 0,25 h). La red ya acierta con los jugadores cansados |
 | M-05 | Pista cubierta, altitud y velocidad de la pista | Ídem | 0,5 | pendiente |
 | M-06 | Jugadores con poco historial o que vuelven de lesión | Ídem, medido también en ese grupo | 0,5 | pendiente |
 | M-07 | Modelo punto a punto para sets, juegos y hándicaps | Calibrado en sets y juegos sin empeorar en ganador | 1,25 | pendiente |
@@ -281,6 +281,8 @@ Resultados en log-loss. "Mejora" es positiva si el cambio es mejor.
 | 28-12-2026 | M-03a | Confirmación, y cuánto añade a la cuota | 2024 – jun. 2026 | Mejora 0,0018 ± 0,0007, positiva los tres años y en los dos circuitos. Cuota + red frente a cuota sola: 0,0007 ± 0,0006 (antes 0,0002 ± 0,0004) | Confirmado |
 | 28-12-2026 | M-03a | Búsqueda de fugas: sin estadísticas de saque en el historial, 96 partidos siguen mejorando a 24 | 2022–2023 | Mejora 0,0009 ± 0,0008. Que a un partido le falten estadísticas no anticipa nada del futuro (0,010 ± 0,013) | Sin fuga |
 | 28-12-2026 | M-03b | Hipótesis: ocultar marcador y estadísticas de parte de los partidos al entrenar reduce la pérdida de `--live`. Umbral: con las previas de Challenger sin marcador, mejora con IC 95 % que excluya el 0; con los datos completos, no empeora más de 0,0002 | 2022–2023 | Sin marcador, mejora 0,0001 ± 0,0003; con los datos completos, empeora 0,0003 ± 0,0002 | Descartado |
+| 28-12-2026 | M-04 | Hipótesis: el cansancio real predice algo que la red no ve. Con el día real de cada partido (TennisMyLife) y los minutos jugados se calculan descanso, minutos recientes y desgaste en el propio torneo, para la red y para el historial. Se elige una sola variante con 2019–2021 y se decide con ella. Umbral: mejora de log-loss con IC 95 % que excluya el 0 | 2022–2023 | Empeora 0,0002 ± 0,0003; con la cuota, 0,0001 ± 0,0001 peor. Los días son fiables (98 % con un margen de un día) | Descartado |
+| 28-12-2026 | M-04 | Por qué no ayuda: quien ha jugado 90 minutos más que su rival en los últimos tres días gana el 42,1 % de las veces | 2019–2023 | La red ya decía 42,7 %: diferencia de −0,6 ± 0,8 puntos | La red ya lo tiene en cuenta |
 
 ---
 
@@ -385,6 +387,7 @@ python draw_network.py --tourney "Wimbledon" --year 2025   # con otro partido (-
   mide con ellos: son la reserva final. Predice algo peor que con los datos completos: falta el marcador de las previas de
   Challenger (D-01).
 - Todos los partidos de un torneo comparten la fecha de inicio, así que el descanso se mide entre torneos.
+  Usar el día real no mejora la red (M-04).
 - La simulación no acumula cansancio entre rondas.
 - La red no se explica por factores. La web muestra el desglose de la regresión logística como orientación.
 - PyTorch 2.14 con Python 3.15 en Windows falla al cerrar el programa después de entrenar. `train_neural.py` lo evita.
