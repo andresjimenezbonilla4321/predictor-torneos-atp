@@ -16,6 +16,11 @@ cuota sigue prediciendo mejor.
 | Trabajo pendiente | **≈ 10,75 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
+![Animación de la red neuronal prediciendo la final de Roland Garros 2025: lee los últimos partidos de cada jugador y la señal avanza por las capas hasta la probabilidad final](docs/red_neuronal.gif)
+
+*La red en un partido real que no vio al entrenar, la final de Roland Garros 2025. Dio un 60 % a Sinner y ganó Alcaraz:
+una predicción es una probabilidad, no una certeza.* [Cómo está hecha la animación](#cómo-está-hecha-la-animación).
+
 **Contenido:** [Resultados](#resultados) · [Método](#método) · [Diagnóstico](#diagnóstico-frente-al-mercado) ·
 [Hoja de ruta](#hoja-de-ruta) · [Tareas y horas](#tareas-y-horas) · [Cómo se itera](#cómo-se-itera) ·
 [Registro](#registro-de-experimentos) · [Uso](#instalación-y-uso) · [Arquitectura](#arquitectura) ·
@@ -257,6 +262,7 @@ Resultados en log-loss. "Mejora" es positiva si el cambio es mejor.
 | 28-12-2026 | X-02 | Red combinada con la cuota | 2024 – jun. 2026 | Mejora 0,0002 ± 0,0004 | No concluyente; sigue en K-03 |
 | 28-12-2026 | D-02 | Hipótesis: una sola herramienta reproduce las cifras publicadas y la red gana a la logística también año a año. Umbral: mismas cifras hasta el cuarto decimal, reserva cerrada por defecto | 2015–2023 y control | Año a año, mejora 0,0065 ± 0,0008; positiva en 9 de 9 años. Las cifras de los modelos coinciden | Aceptado |
 | 28-12-2026 | D-02 | Errores encontrados en la comparación con la casa: un Challenger emparejado con una cuota de la reserva y empates de cuota contados como fallo o acierto según el orden | 2024 – jun. 2026 | Casa: 69,0 % → 68,8 % y 0,5855 → 0,5859. La distancia con la red apenas cambia (0,0066 → 0,0065) | Corregido |
+| 28-12-2026 | D-01 | Hipótesis: TennisMyLife puede continuar los datos sin romper el historial. Umbral: ≥ 99 % de jugadores emparejados, ≥ 99 % de ganadores iguales en 2024 – junio 2026 y log-loss sin empeorar (IC 95 %) | 2024 – jun. 2026 | | En curso |
 
 ---
 
@@ -322,12 +328,31 @@ models/ + state/  →  predict · simulate_tournament · app · backtest_tournam
 | `neural.py`, `train_neural.py` | Red con secuencias: definición, entrenamiento, calibración y comparación |
 | `train_baseline.py` | Cuánto aporta cada grupo de variables |
 | `predict.py`, `simulate_tournament.py`, `app.py` | Partido, torneo e interfaz web |
+| `draw_network.py` | Animación de la red trabajando en un partido real |
 | `evaluate.py` | Evaluación única: control, frente a la casa, año a año y candidatos. Protege la reserva final |
 | `backtest_tournaments.py`, `compare_odds.py` | Validación con torneos reales y con cuotas |
 | `common.py` | Configuración y funciones compartidas: entrenamiento y predicción usan el mismo código |
 
 **Cómo es la red.** Una GRU con atención resume los últimos 24 partidos de cada jugador. Ese resumen se une a su
 estado actual y se compara con el del rival. Es la media de cinco redes, y P(A gana) = 1 − P(B gana) por construcción.
+
+### Cómo está hecha la animación
+
+La dibuja `draw_network.py` con lo que la red calcula de verdad, no es un adorno. Cada punto es una neurona de una de las
+cinco redes y cada línea, una conexión. Cuanto más brilla, más aporta en ese partido.
+
+1. **Leer.** Los últimos 24 partidos de cada jugador entran uno a uno en la memoria (GRU), que actualiza su resumen.
+2. **Atender.** La red decide qué partidos pesan más según la superficie y el tipo de torneo.
+3. **Resumir.** Dos capas combinan ese resumen con el estado actual: Elo, ranking, saque, descanso.
+4. **Comparar.** El duelo enfrenta a los dos jugadores. En el último tramo, el color indica a quién favorece cada conexión.
+
+Técnicamente es un GIF: se guarda lo que calcula cada capa, se pintan las conexiones, un frente de luz avanza de izquierda
+a derecha y el resplandor es la misma imagen desenfocada. El porcentaje final es el de las cinco redes ya calibradas.
+
+```bash
+python draw_network.py                                  # repite la animación (≈ 40 s)
+python draw_network.py --tourney "Wimbledon" --year 2025   # con otro partido (--round SF para una semifinal)
+```
 
 **Limitaciones conocidas**
 
