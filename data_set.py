@@ -4,8 +4,9 @@ Descarga partidos, jugadores y rankings ATP.
 Fuentes:
   - Hasta junio de 2026, datos de Jeff Sackmann (licencia CC BY-NC-SA 4.0) desde el espejo
     'Aneeshers/tennis-sackmann-archive', que ya no cambia: se guarda en data/raw/sackmann/ y no se vuelve a bajar.
-  - Con --live, además, TennisMyLife (tennismylife.py) desde esa fecha, para predecir partidos actuales. No es la
-    opción por defecto: no trae las previas de Challenger y eso empeora algo las predicciones (tarea D-01 del README).
+  - Con --live, además, TennisMyLife (tennismylife.py) desde esa fecha, para predecir partidos actuales, y Kalshi
+    (kalshi.py) para saber quién ganó las previas de Challenger, que TennisMyLife no trae. No es la opción por defecto:
+    de esas previas falta el marcador y eso empeora algo las predicciones (tarea D-01 del README).
 
 Salida: atp_matches.csv, atp_players.csv, atp_rankings.csv
 
@@ -17,6 +18,7 @@ from pathlib import Path
 
 import pandas as pd
 
+import kalshi
 import tennismylife
 
 BASE = "https://raw.githubusercontent.com/Aneeshers/tennis-sackmann-archive/main/atp/"
@@ -94,11 +96,21 @@ def main():
 
     matches, players, rankings = load_base(args.refresh)
     if args.live:
-        n = len(matches)
+        n, last = len(matches), pd.Timestamp(str(matches["tourney_date"].max()))
         failed = tennismylife.download(END_YEAR - 4, max(END_YEAR, date.today().year))
         matches, _ = tennismylife.extend(matches, players)
         rankings = tennismylife.rankings_from_matches(rankings, matches)
         print(f"Añadidos de TennisMyLife: {len(matches) - n:,} partidos | descargas fallidas: {failed if failed else 'ninguna'}")
+        # las previas de Challenger, que TennisMyLife no tiene, salen de Kalshi (solo quién ganó)
+        try:
+            kalshi.update_events()
+        except (OSError, RuntimeError) as e:
+            print("Kalshi no responde; se usa lo ya descargado:", e)
+        if (kalshi.DIR / "markets.csv.gz").exists():
+            events = kalshi.load_events(("challenger",), open_reserve=True)
+            extra = kalshi.qualifying_results(matches, events[events["start"] > last + pd.Timedelta(days=4)])
+            matches = pd.concat([matches, extra.assign(source_year=extra["tourney_date"] // 10000)], ignore_index=True)
+            print(f"Añadidas de Kalshi: {len(extra):,} previas de Challenger")
 
     matches.to_csv("atp_matches.csv", index=False)
     players.to_csv("atp_players.csv", index=False)

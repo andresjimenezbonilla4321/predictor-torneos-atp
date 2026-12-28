@@ -12,8 +12,8 @@ cuota sigue prediciendo mejor.
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 24 partidos de cada jugador (`neural.py`) |
 | Fase actual | **Fases 1 y 2: modelo y precios** (la fase 0 está terminada, con D-01 parcial) |
-| Siguiente tarea | **K-01**, descargar los precios históricos de Kalshi |
-| Trabajo pendiente | **≈ 9,5 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
+| Siguiente tarea | **M-03**, ampliar la red neuronal |
+| Trabajo pendiente | **≈ 8 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo la final de Roland Garros 2025: lee los últimos partidos de cada jugador y la señal avanza por las capas hasta la probabilidad final](docs/red_neuronal.gif)
@@ -63,7 +63,7 @@ Un sistema profesional separa cinco capas. Esta tabla dice en qué se basa cada 
 
 | Capa | Qué hacen los profesionales | Aquí |
 |---|---|---|
-| 1. Datos | Fuentes vivas y todo fechado: qué se sabía y cuándo | Parcial: `--live` añade los partidos recientes, sin las previas de Challenger (D-01) |
+| 1. Datos | Fuentes vivas y todo fechado: qué se sabía y cuándo | Parcial: `--live` añade los partidos recientes; de las previas de Challenger solo se sabe quién ganó (D-01) |
 | 2. Modelo propio | Probabilidades calibradas sin mirar la cuota | **Hecho:** red neuronal, con la logística como referencia |
 | 3. Mercado | Combinar modelo y cuota en una segunda etapa, como [Benter (1994)](https://econpapers.repec.org/RePEc:wsi:wschap:9789812819192_0019) | Medido, sin ventaja todavía (K-03) |
 | 4. Apuesta | Mejor precio disponible y Kelly fraccionado | Pendiente (fase 3) |
@@ -161,7 +161,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 9,5 horas.**
+iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 8 horas.**
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -169,7 +169,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
 | ID | Tarea | Criterio de aceptación | Horas | Estado |
 |---|---|---|---:|---|
-| D-01 | Pasar a TennisMyLife. Copia local ya descargada en `data/raw/tennismylife/` (171 archivos, 99 MB). Usa otros identificadores de jugador y no trae las previas de Challenger | ≥ 99 % de jugadores emparejados, ≥ 99 % de ganadores iguales en 2024 – junio 2026 y sin empeorar el log-loss | 0,5 | **parcial** (real: 0,3 h). Cumple los dos primeros criterios, no el tercero: queda como opción `--live` hasta tener las previas de Challenger |
+| D-01 | Pasar a TennisMyLife. Copia local ya descargada en `data/raw/tennismylife/` (171 archivos, 99 MB). Usa otros identificadores de jugador y no trae las previas de Challenger | ≥ 99 % de jugadores emparejados, ≥ 99 % de ganadores iguales en 2024 – junio 2026 y sin empeorar el log-loss | 0,5 | **parcial** (real: 0,3 h). Cumple los dos primeros criterios, no el tercero: queda como opción `--live`. Kalshi ya aporta quién ganó esas previas (K-01) y la pérdida baja de 0,0031 a 0,0014; M-03 intentará quitar el resto |
 | D-02 | `evaluate.py`: evaluación año a año (2015–2023) y comparación por pares con IC 95 % | Reproduce las cifras de este README y no abre la reserva sin una opción explícita | 0,25 | **aceptada** (real: 0,1 h) |
 | D-03 | `market_analysis.py`: reproducir el diagnóstico frente al mercado | Coincide con las cifras de este README | 0,25 | **aceptada** (real: 0,1 h) |
 | D-04 | GitHub Actions (tests y estilo), versiones fijadas y licencia del código | Pasa desde una instalación limpia | 0,25 | **aceptada** (real: 0,1 h). La primera ejecución en GitHub será al subir los commits |
@@ -191,12 +191,12 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
 | ID | Tarea o hipótesis | Criterio de aceptación | Horas | Estado |
 |---|---|---|---:|---|
-| K-01 | Descargar los precios históricos de Kalshi (ATP, Challenger y WTA) y seguir guardándolos a diario. Usar solo precios anteriores al inicio. Sacar también quién ganó las previas de Challenger, para completar D-01 | ≥ 95 % de partidos emparejados y precio previo en ≥ 90 % | 1,5 | pendiente (proveedor elegido) |
+| K-01 | Descargar los precios históricos de Kalshi (ATP, Challenger y WTA) y seguir guardándolos a diario. Usar solo precios anteriores al inicio. Sacar también quién ganó las previas de Challenger, para completar D-01 | ≥ 95 % de partidos emparejados y precio previo en ≥ 90 % | 1,5 | **aceptada** (real: 0,9 h, 0,75 de descarga) |
 | K-02 | Quitar el margen con los métodos de potencia o Shin | Mejora el log-loss de la casa año a año | 0,25 | pendiente |
 | K-03 | Combinar cuota y red en dos etapas, con regularización | Supera a la cuota sola con IC 95 % que excluya el 0 | 0,5 | pendiente |
 | K-04 | Hay segmentos menos eficientes, sobre todo en Challenger. Máximo cinco, escritos antes de mirar | Se mantiene al corregir por comparaciones múltiples | 0,5 | pendiente |
-| K-05 | El precio de apertura es peor que el de cierre y deja margen si se entra pronto | CLV simulado positivo con IC 95 % que excluya el 0 | 0,5 | bloqueada por K-01 |
-| K-06 | Entrenar la red con WTA y repetir K-03 | Mismo criterio que K-03 | 1 | bloqueada por K-01 |
+| K-05 | El precio de apertura es peor que el de cierre y deja margen si se entra pronto | CLV simulado positivo con IC 95 % que excluya el 0 | 0,5 | pendiente |
+| K-06 | Entrenar la red con WTA y repetir K-03 | Mismo criterio que K-03 | 1 | pendiente |
 
 ### Fase 3: simulación (1,5 h)
 
@@ -271,6 +271,8 @@ Resultados en log-loss. "Mejora" es positiva si el cambio es mejor.
 | 28-12-2026 | D-03 | Hipótesis: el diagnóstico frente al mercado se puede reproducir con un comando. Umbral: mismas conclusiones y mismas cifras al redondeo publicado, salvo lo que cambien los 10 partidos recuperados en D-02 | 2022 – jun. 2026 | Coincide todo menos una cifra: apostar al favorito pierde un 3,3 %, no un 3,6 %. Se contaban como favorito los partidos con cuotas iguales | Aceptado, cifra corregida |
 | 28-12-2026 | D-04 | Hipótesis: el código funciona fuera de este ordenador. Umbral: tests y estilo pasan en un clon nuevo, con un entorno nuevo, versiones fijadas y sin datos | Clon limpio | 51 tests y estilo pasan en Windows, en un entorno nuevo, sin datos ni GPU. Las 52 dependencias existen también para Linux | Aceptado; falta verlo correr en GitHub |
 | 28-12-2026 | D-05 | Hipótesis: ninguna variable del Elo, el historial o el saque usa el propio partido ni partidos posteriores. Umbral: al cambiar el resultado de un partido no cambia nada de ese partido ni de los anteriores, y el test falla con cada fuga introducida a propósito | Partidos ficticios y reales | El test detecta las 11 fugas introducidas a propósito. Además apareció una real en las fases de grupos (266 de 40.291 partidos): sin ella, el log-loss de la red pasa de 0,5649 a 0,5767 en esos partidos de validación, y el total, de 0,6152 a 0,6153 | Aceptado, fuga corregida |
+| 28-12-2026 | K-01 | Hipótesis: los precios de Kalshi sirven para simular apuestas en ATP y Challenger. Umbral: ≥ 95 % de sus partidos jugados antes de la reserva encontrados en nuestros datos y ≥ 90 % con precio de compra y de venta antes de empezar. La hora de inicio se contrasta con la duración oficial del partido | Jun. 2025 – 7 jun. 2026 | 8.270 partidos: 95,4 % encontrados, 99,99 % con el mismo ganador y 99,1 % con precio previo. El inicio es posterior al real en el 0,1 %. En los mismos partidos, Kalshi supera a la red en 0,0063 ± 0,0058 (ATP) y 0,0112 ± 0,0057 (Challenger) | Aceptado |
+| 28-12-2026 | K-01 | Trampa evitada: la hora prevista que da cada mercado no es la del inicio; muchos partidos ya han terminado a esa hora | Muestra de 500 partidos | El precio elegido acierta igual 4 horas antes que 5 minutos antes: no hay información del partido en juego | Se usa la hora de la ficha del partido |
 
 ---
 
@@ -293,6 +295,7 @@ python run_pipeline.py --skip-download    # usa los datos ya descargados
 python run_pipeline.py --no-neural        # sin red neuronal: predice la regresión logística
 streamlit run app.py                      # interfaz web en http://localhost:8501
 python market_analysis.py                 # diagnóstico frente al mercado; con --candidate, cuánto añade otro modelo
+python kalshi.py                          # precios de Kalshi: descarga o pone al día; con --check, los comprueba
 python evaluate.py                        # métricas del README; con --yearly, también año a año
 python -m pytest -q                       # tests
 python -m ruff check .                    # estilo
@@ -331,6 +334,7 @@ models/ + state/  →  predict · simulate_tournament · app · backtest_tournam
 | Script | Función |
 |---|---|
 | `data_set.py`, `tennismylife.py` | Partidos, jugadores y rankings desde 2000; con `--live`, hasta la última semana |
+| `kalshi.py` | Precios de Kalshi minuto a minuto hasta el inicio, emparejados con nuestros partidos |
 | `clean_matches.py` | Limpieza, documentada en `cleaning_report_matches.txt` |
 | `compute_elo.py` | Elo general y por superficie; `--tune` ajusta los parámetros con 2005–2021 |
 | `add_features.py`, `add_serve_stats.py` | Forma, descanso, cansancio, cara a cara, saque y resto |
@@ -370,7 +374,8 @@ python draw_network.py --tourney "Wimbledon" --year 2025   # con otro partido (-
 **Limitaciones conocidas**
 
 - Con `--live` se aprende también de los partidos posteriores a junio de 2026 (Elo, historial), pero no se entrena ni se
-  mide con ellos: son la reserva final. Por ahora predice algo peor que con los datos completos (D-01).
+  mide con ellos: son la reserva final. Predice algo peor que con los datos completos: falta el marcador de las previas de
+  Challenger (D-01).
 - Todos los partidos de un torneo comparten la fecha de inicio, así que el descanso se mide entre torneos.
 - La simulación no acumula cansancio entre rondas.
 - La red no se explica por factores. La web muestra el desglose de la regresión logística como orientación.
@@ -385,7 +390,7 @@ python draw_network.py --tourney "Wimbledon" --year 2025   # con otro partido (-
 | [Espejo de los datos de Jeff Sackmann](https://github.com/Aneeshers/tennis-sackmann-archive) | Partidos, jugadores y rankings (en uso) | Copia fija del 25 de junio de 2026; el repositorio original devuelve 404. Licencia CC BY-NC-SA 4.0, **no comercial** |
 | [TennisMyLife](https://stats.tennismylife.org/tennis-match-database) | Partidos desde junio de 2026, con `--live` (D-01) | ATP y Challenger al día, con la fecha real de cada partido. Sin previas de Challenger y sin 25 torneos Challenger de 2024–2025. **Solo uso personal, educativo o de investigación, y sin redistribuir**: por eso `data/` no se sube a GitHub |
 | [Kaggle: dissfya](https://www.kaggle.com/datasets/dissfya/atp-tennis-2000-2023daily-pull) | Una cuota por partido del circuito principal (en uso) | Hasta el 1 de noviembre de 2026, sin hora ni casa |
-| [Kalshi](https://docs.kalshi.com/getting_started/quick_start_market_data) | Precios con hora (K-01) | Elegido. Datos públicos sin cuenta |
+| [Kalshi](https://docs.kalshi.com/getting_started/quick_start_market_data) | Precios con hora y ganadores de las previas de Challenger (K-01) | En uso. Datos públicos sin cuenta. `python kalshi.py` los pone al día |
 
 **Por qué Kalshi.** Es un mercado de predicción con precios de compra y venta fechados, y conserva el histórico:
 
@@ -394,9 +399,10 @@ python draw_network.py --tourney "Wimbledon" --year 2025   # con otro partido (-
 | ATP, desde junio de 2025 | 3.311 | más de 1.900 |
 | Challenger, desde enero de 2026 | 5.167 | más de 6.100 |
 
-- En una muestra de 80 partidos había precio previo en 76, con un diferencial mediano de 1 centavo en ATP y 2 en Challenger.
-- Descargar todo exige unas 22.000 consultas, algo más de una hora al ritmo que admite.
-- **No es gratis operar ahí.** Según fuentes secundarias, la comisión es de 0,07 × P × (1 − P) por contrato. Con el
+- El 99,1 % de los partidos tiene precio de compra y de venta antes de empezar, con un diferencial mediano de 1 centavo en
+  ATP y 2 en Challenger. Antes de empezar se negocian de mediana unos 12.000 contratos en ATP y 1.400 en Challenger.
+- La descarga completa tarda unos 45 minutos; ponerla al día, uno o dos.
+- **No es gratis operar ahí.** La API confirma una comisión cuadrática; según fuentes secundarias, es de 0,07 × P × (1 − P) por contrato. Con el
   diferencial, el coste ronda el 5 % en un partido igualado y el 2–3 % con un favorito al 80 %.
 - Falta leer sus condiciones de uso de datos y confirmar si se puede operar desde tu país. Aquí se usa solo como precio de referencia.
 
