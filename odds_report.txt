@@ -5,31 +5,31 @@ Margen medio de la casa: 5.2 % (se quita para obtener su probabilidad)
 1) MISMOS PARTIDOS, MISMOS DATOS
                                    acierto  log-loss   Brier
    Casa de apuestas                 68.79%    0.5859  0.2011
-   Modelo (red neuronal)            67.90%    0.5924  0.2041
+   Modelo (red neuronal)            68.07%    0.5898  0.2029
    Regresión logística              67.07%    0.5991  0.2069
    Elo (fórmula)                    65.64%    0.6131  0.2126
-   Mezcla (peso modelo 0.10)        68.71%    0.5858  0.2010
+   Mezcla (peso modelo 0.15)        68.75%    0.5854  0.2009
 
-   Peso de la mezcla elegido en validación 2022-2023 (4,769 partidos con cuotas): 0.10
-   Diferencia de log-loss modelo - casa: +0.0065 [+0.0032, +0.0098] IC 95 % (> 0 = la casa es mejor)
+   Peso de la mezcla elegido en validación 2022-2023 (4,769 partidos con cuotas): 0.15
+   Diferencia de log-loss modelo - casa: +0.0039 [+0.0006, +0.0071] IC 95 % (> 0 = la casa es mejor)
 
    Por categoría (acierto modelo / casa):
-   ATP250          2018 partidos   modelo  64.7 %   casa  66.2 %
-   ATP500          1055 partidos   modelo  68.1 %   casa  70.4 %
-   Grand Slam      1054 partidos   modelo  75.6 %   casa  75.8 %
-   Masters 1000    1741 partidos   modelo  66.8 %   casa  66.6 %
+   ATP250          2018 partidos   modelo  65.1 %   casa  66.2 %
+   ATP500          1055 partidos   modelo  69.2 %   casa  70.4 %
+   Grand Slam      1054 partidos   modelo  75.0 %   casa  75.8 %
+   Masters 1000    1741 partidos   modelo  66.5 %   casa  66.6 %
    Masters Cup       23 partidos   modelo  73.9 %   casa  69.6 %
 
-2) EL MODELO Y LA CASA ELIGEN AL MISMO FAVORITO en el 90.9 % de los partidos.
-   Cuando no coinciden (537 partidos): acierta el modelo el 44.3 %, la casa el 54.2 %
+2) EL MODELO Y LA CASA ELIGEN AL MISMO FAVORITO en el 90.6 % de los partidos.
+   Cuando no coinciden (553 partidos): acierta el modelo el 45.4 %, la casa el 53.5 %
 
 3) APUESTAS SIMULADAS (1 unidad por apuesta, cuotas de la fuente) - solo como ejercicio
    Se apuesta al jugador cuando prob_modelo x cuota > 1 + umbral.
     umbral  apuestas  acertadas  beneficio      ROI
-        0%      3876       1590     -140.5    -3.6%
-        3%      2993       1140      -79.2    -2.6%
-        5%      2531        912      -92.5    -3.7%
-       10%      1682        527     -111.2    -6.6%
+        0%      3802       1606     -122.4    -3.2%
+        3%      2935       1140      -59.9    -2.0%
+        5%      2473        918      -37.4    -1.5%
+       10%      1668        549      -48.4    -2.9%
    (ROI negativo = se pierde dinero. Superar a las casas de forma sostenida es muy difícil.)
 
 Guardado: odds_report.txt y odds_matches.csv

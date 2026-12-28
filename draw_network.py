@@ -135,6 +135,7 @@ def render(players, duel, names, title, p_a):
         read.append((at, [lines(at["match"][[k]], at["gru"], p["read"][k][:, None]) for k in range(SEQ_LEN)]))
         parts = [lines(at["gru"], at["d1"], p["gru_d1"]), lines(at["extra"], at["d1"], p["extra_d1"]),
                  lines(at["d1"], at["d2"], p["d1_d2"]), lines(at["d2"], duel_at, duel["in"][:, s * n_d:(s + 1) * n_d])]
+        parts = [min(1, 64 / n_d) ** (.5 if k < 3 else 1.5) * part for k, part in enumerate(parts)]     # más líneas, menos brillo
         flow[s] += sum(parts)
         still[s] += sum(parts) + .12 * sum(read[s][1])
         nodes += [(at["extra"], unit(p["extra"]), s), (at["d1"], unit(p["d1"]), s), (at["d2"], unit(p["d2"]), s)]
@@ -172,7 +173,7 @@ def render(players, duel, names, title, p_a):
                 strength = .28 if looking else .09
                 light[s] += strength * sum(v * img for v, img in zip(seen, by_match))
                 state = unit(p["att"] @ p["state"])
-            light[s] += dots(at["match"], .25 + 1.6 * seen, 3.6) + dots(at["gru"], .25 + 1.3 * state, 1.9)
+            light[s] += dots(at["match"], .25 + 1.6 * seen, min(3.6, 130 / SEQ_LEN)) + dots(at["gru"], .25 + 1.3 * state, 1.9)
         for at, v, s in nodes:
             on = 2.5 * np.interp(at[0, 0], xs, wave)
             light[s] += dots(at, .10 + v * min(3 * on, 1.4), 1.9)

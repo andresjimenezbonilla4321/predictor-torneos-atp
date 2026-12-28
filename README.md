@@ -5,20 +5,20 @@ deportivas: un modelo propio, una combinación con el precio del mercado y un co
 hay ventaja real.
 
 **Objetivo:** encontrar una ventaja demostrable sobre las cuotas, o descartarla con datos.
-**Hoy todavía no la hay.** La nueva red neuronal recorta más de la mitad de la distancia con la casa, pero la
-cuota sigue prediciendo mejor.
+**Hoy todavía no la hay.** La red neuronal ha recortado tres cuartas partes de la distancia con la casa y ya añade
+algo a la cuota, pero la cuota sola sigue prediciendo mejor que la red sola y apostar sigue perdiendo dinero.
 
 | Estado | 28-12-2026 |
 |---|---|
-| Modelo en uso | Red neuronal que lee los últimos 24 partidos de cada jugador (`neural.py`) |
+| Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador (`neural.py`) |
 | Fase actual | **Fases 1 y 2: modelo y precios** (la fase 0 está terminada, con D-01 parcial) |
-| Siguiente tarea | **M-03**, ampliar la red neuronal |
-| Trabajo pendiente | **≈ 8 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
+| Siguiente tarea | **M-04**, fechas reales, minutos jugados y descanso |
+| Trabajo pendiente | **≈ 7 horas** de trabajo del agente, más 4–7 meses de confirmación en vivo |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo la final de Roland Garros 2025: lee los últimos partidos de cada jugador y la señal avanza por las capas hasta la probabilidad final](docs/red_neuronal.gif)
 
-*La red en un partido real que no vio al entrenar, la final de Roland Garros 2025. Dio un 60 % a Sinner y ganó Alcaraz:
+*La red en un partido real que no vio al entrenar, la final de Roland Garros 2025. Dio un 62 % a Sinner y ganó Alcaraz:
 una predicción es una probabilidad, no una certeza.* [Cómo está hecha la animación](#cómo-está-hecha-la-animación).
 
 **Contenido:** [Resultados](#resultados) · [Método](#método) · [Diagnóstico](#diagnóstico-frente-al-mercado) ·
@@ -36,24 +36,24 @@ Partidos de 2024 – junio de 2026, con modelos entrenados solo hasta 2023. Log-
 |---|---:|---:|
 | Elo | 63,9 % | 0,6354 |
 | Regresión logística | 64,8 % | 0,6241 |
-| **Red neuronal con secuencias** | **65,4 %** | **0,6170** |
+| **Red neuronal con secuencias** | **65,7 %** | **0,6152** |
 
-La red mejora a la logística en 0,0071 ± 0,0014, tanto en el circuito principal como en Challenger.
+La red mejora a la logística en 0,0089 ± 0,0016, tanto en el circuito principal como en Challenger.
 
 | Frente a la casa (5.891 partidos con cuota) | Acierto | Log-loss | Distancia con la casa |
 |---|---:|---:|---:|
 | **Casa de apuestas** (sin su margen) | **68,8 %** | **0,5859** | |
-| **Red neuronal** | 67,9 % | 0,5924 | 0,0065 |
+| **Red neuronal** | 68,1 % | 0,5898 | 0,0039 |
 | Regresión logística | 67,1 % | 0,5991 | 0,0132 |
 | Modelo anterior (noviembre de 2026) | 66,9 % | 0,6011 | 0,0157 |
 
 - **Año a año (2015–2023):** entrenando cada vez solo con los años anteriores, la red gana a la logística en los nueve
-  años: 0,6078 frente a 0,6142 en 68.242 partidos, una mejora de 0,0065 ± 0,0008.
-- **Calibración:** cuando la red da entre un 70 y un 75 % al favorito, gana el 72,6 % de las veces.
-- **Torneos:** en 678 torneos reales, el log-loss del campeón es 2,770, frente a 2,873 con solo Elo.
-- **Apuestas simuladas:** ROI de −3,6 % ± 4,7. Antes era de −8,4 % ± 4,5.
+  años: 0,6062 frente a 0,6142 en 68.242 partidos, una mejora de 0,0080 ± 0,0009.
+- **Calibración:** cuando la red da entre un 70 y un 75 % al favorito, gana el 71,9 % de las veces.
+- **Torneos:** en 678 torneos reales, el log-loss del campeón es 2,755, frente a 2,873 con solo Elo.
+- **Apuestas simuladas:** ROI de −3,2 % ± 4,6. Antes era de −8,4 % ± 4,5.
 
-Todo sale de un solo comando, `python evaluate.py --yearly` (3 min con GPU). Informes completos: `evaluate_report.txt`, `train_neural_report.txt`, `train_best_report.txt`, `odds_report.txt`, `backtest_report.txt`.
+Todo sale de un solo comando, `python evaluate.py --yearly` (unos 20 min con GPU). Informes completos: `evaluate_report.txt`, `train_neural_report.txt`, `train_best_report.txt`, `odds_report.txt`, `backtest_report.txt`.
 
 ---
 
@@ -65,7 +65,7 @@ Un sistema profesional separa cinco capas. Esta tabla dice en qué se basa cada 
 |---|---|---|
 | 1. Datos | Fuentes vivas y todo fechado: qué se sabía y cuándo | Parcial: `--live` añade los partidos recientes; de las previas de Challenger solo se sabe quién ganó (D-01) |
 | 2. Modelo propio | Probabilidades calibradas sin mirar la cuota | **Hecho:** red neuronal, con la logística como referencia |
-| 3. Mercado | Combinar modelo y cuota en una segunda etapa, como [Benter (1994)](https://econpapers.repec.org/RePEc:wsi:wschap:9789812819192_0019) | Medido, sin ventaja todavía (K-03) |
+| 3. Mercado | Combinar modelo y cuota en una segunda etapa, como [Benter (1994)](https://econpapers.repec.org/RePEc:wsi:wschap:9789812819192_0019) | Primera mejora medible sobre la cuota, todavía pequeña (K-03) |
 | 4. Apuesta | Mejor precio disponible y Kelly fraccionado | Pendiente (fase 3) |
 | 5. Control | Comparar cada apuesta con la cuota de cierre (CLV) y registrar todo | Pendiente (fase 3) |
 
@@ -89,12 +89,16 @@ Validación 2022–2023 (17.157 partidos), entrenando hasta 2021 y ajustando la 
 | Regresión logística | Resumen de cada jugador | 0,6219 |
 | XGBoost | Resumen de cada jugador | 0,6218 |
 | LightGBM | Resumen de cada jugador | 0,6217 |
-| **Red con secuencias (GRU con atención)** | **Resumen y últimos 24 partidos** | **0,6154** |
+| Red con secuencias (GRU con atención) | Resumen y últimos 24 partidos | 0,6154 |
+| **La misma, más grande** | **Resumen y últimos 96 partidos** | **0,6143** |
 
-Son cifras del experimento, sin calibrar. Los modelos integrados dan hoy 0,6214 (logística) y 0,6153 (red).
+Son cifras del experimento, sin calibrar. Los modelos integrados dan hoy 0,6214 (logística) y 0,6138 (red).
 
 La ventaja no viene de usar una red, sino de **leer los partidos uno a uno**: contra quién, en qué superficie,
 con qué margen y hace cuánto. Al promediar todos los modelos, el mejor peso para los demás fue cero.
+
+Leer 96 partidos en vez de 24 mejora otro poco; con 144 o 192, ya no. Tampoco ayudan un transformer, el perfil de cada
+rival pasado ni un vector propio para cada jugador, que aprende de memoria y empeora mucho (M-03).
 
 **Una fuga de datos descartada.** La primera versión parecía aún mejor porque veía qué jugadores no tenían
 altura registrada. Ese dato se rellenó años después y delata a quien tuvo éxito: cuando solo uno de los dos la
@@ -112,14 +116,14 @@ al 0,7 % de los partidos evaluados y el log-loss total sube 0,0001. `tests/test_
 
 | 2024 – junio 2026 (5.891 partidos) | Peso |
 |---|---:|
-| Cuota | 0,80 ± 0,18 |
-| Red neuronal | 0,19 ± 0,20 |
+| Cuota | 0,69 ± 0,18 |
+| Red neuronal | 0,33 ± 0,20 |
 
-La combinación ajustada en 2022–2023 mejora a la cuota en 0,0002 ± 0,0004. Va en la dirección correcta, pero no
-se distingue del azar. **Este es el número que hay que mover.**
+La combinación ajustada en 2022–2023 mejora a la cuota en 0,0007 ± 0,0006. Es la primera señal que se distingue del azar,
+aunque por poco y en partidos ya usados varias veces. K-03 la examinará a fondo. **Este es el número que hay que mover.**
 
 **2. Aún no se apuesta mejor que sin modelo.** En esos mismos partidos, apostar siempre al favorito de la casa
-pierde un 3,3 % ± 1,7, casi lo mismo que la red (3,6 % ± 4,7). Apostar a todos los jugadores pierde un 6,5 % ± 2,2.
+pierde un 3,3 % ± 1,7, casi lo mismo que la red (3,2 % ± 4,6). Apostar a todos los jugadores pierde un 6,5 % ± 2,2.
 
 **3. El precio importa tanto como el modelo.** El margen medio de estas cuotas es del 5,2 %. En 2022–2023, las
 cuotas de 5 a 10 perdieron un 29 % y las de más de 10, un 56 %; desde 2024, un 18 % y un 20 %.
@@ -144,7 +148,7 @@ Cada fase termina en una puerta. **Si no se supera, no se pasa a la siguiente.**
 | Fase | Qué se construye | Puerta de salida | Horas | Estado |
 |---|---|---|---:|---|
 | **0. Base fiable** | Datos vivos, evaluación única, integración continua | Datos de la última semana y un comando que reproduce todas las métricas | 1,5 | En curso |
-| **1. Modelo** | Red neuronal y rondas previas; quedan mejoras | Distancia con la casa menor de 0,010 | 3,75 | **Superada** (≈ 0,009 en 2022–2023; 0,0065 en 2024–2026) |
+| **1. Modelo** | Red neuronal y rondas previas; quedan mejoras | Distancia con la casa menor de 0,010 | 3,75 | **Superada** (0,006 en 2022–2023; 0,004 en 2024–2026) |
 | **2. Mercado** | Precios con hora y combinación en dos etapas | Cuota + modelo supera a la cuota sola, con IC 95 % que excluya el 0 | 4,25 | Pendiente |
 | **3. Simulación** | Apuestas en papel, CLV y tamaño de apuesta | 1.000 apuestas simuladas con precios históricos de Kalshi anteriores al partido, restando comisión y diferencial: CLV medio positivo con IC 95 % que excluya el 0 y ROI no negativo | 1,5 | Pendiente |
 | **4. Confirmación y decisión** | Prueba en vivo (4–7 meses) e informe final con riesgos | La toma el responsable del proyecto. Ningún script apuesta dinero | | |
@@ -161,7 +165,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 8 horas.**
+iteración anota el tiempo real para corregirlas. **Total pendiente: ≈ 7 horas.**
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -169,7 +173,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
 | ID | Tarea | Criterio de aceptación | Horas | Estado |
 |---|---|---|---:|---|
-| D-01 | Pasar a TennisMyLife. Copia local ya descargada en `data/raw/tennismylife/` (171 archivos, 99 MB). Usa otros identificadores de jugador y no trae las previas de Challenger | ≥ 99 % de jugadores emparejados, ≥ 99 % de ganadores iguales en 2024 – junio 2026 y sin empeorar el log-loss | 0,5 | **parcial** (real: 0,3 h). Cumple los dos primeros criterios, no el tercero: queda como opción `--live`. Kalshi ya aporta quién ganó esas previas (K-01) y la pérdida baja de 0,0031 a 0,0014; M-03 intentará quitar el resto |
+| D-01 | Pasar a TennisMyLife. Copia local ya descargada en `data/raw/tennismylife/` (171 archivos, 99 MB). Usa otros identificadores de jugador y no trae las previas de Challenger | ≥ 99 % de jugadores emparejados, ≥ 99 % de ganadores iguales en 2024 – junio 2026 y sin empeorar el log-loss | 0,5 | **parcial** (real: 0,3 h). Cumple los dos primeros criterios, no el tercero: queda como opción `--live`. Kalshi ya aporta quién ganó esas previas (K-01) y la pérdida baja de 0,0031 a 0,0014. Entrenar la red sin marcadores no quita el resto (M-03b) |
 | D-02 | `evaluate.py`: evaluación año a año (2015–2023) y comparación por pares con IC 95 % | Reproduce las cifras de este README y no abre la reserva sin una opción explícita | 0,25 | **aceptada** (real: 0,1 h) |
 | D-03 | `market_analysis.py`: reproducir el diagnóstico frente al mercado | Coincide con las cifras de este README | 0,25 | **aceptada** (real: 0,1 h) |
 | D-04 | GitHub Actions (tests y estilo), versiones fijadas y licencia del código | Pasa desde una instalación limpia | 0,25 | **aceptada** (real: 0,1 h). La primera ejecución en GitHub será al subir los commits |
@@ -181,7 +185,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 |---|---|---|---:|---|
 | M-01 | El historial aprende de las rondas previas | Mejora con IC 95 % que excluya el 0 | | **aceptada** |
 | M-02 | Red neuronal frente a logística, XGBoost y LightGBM | Ídem | | **aceptada** (secuencias) |
-| M-03 | Ampliar la red: más historial, transformer, representación de cada rival. Entrenarla para tolerar partidos sin marcador ni estadísticas (previas de D-01) | Mejora a la red actual con IC 95 % que excluya el 0 | 1 | pendiente |
+| M-03 | Ampliar la red: más historial, transformer, representación de cada rival. Entrenarla para tolerar partidos sin marcador ni estadísticas (previas de D-01) | Mejora a la red actual con IC 95 % que excluya el 0 | 1 | **aceptada** (real: 1,4 h): 96 partidos y red más grande. Descartado lo demás, incluido entrenar sin marcadores |
 | M-04 | Fechas reales de cada partido, minutos jugados y descanso | Ídem | 0,5 | pendiente |
 | M-05 | Pista cubierta, altitud y velocidad de la pista | Ídem | 0,5 | pendiente |
 | M-06 | Jugadores con poco historial o que vuelven de lesión | Ídem, medido también en ese grupo | 0,5 | pendiente |
@@ -273,6 +277,10 @@ Resultados en log-loss. "Mejora" es positiva si el cambio es mejor.
 | 28-12-2026 | D-05 | Hipótesis: ninguna variable del Elo, el historial o el saque usa el propio partido ni partidos posteriores. Umbral: al cambiar el resultado de un partido no cambia nada de ese partido ni de los anteriores, y el test falla con cada fuga introducida a propósito | Partidos ficticios y reales | El test detecta las 11 fugas introducidas a propósito. Además apareció una real en las fases de grupos (266 de 40.291 partidos): sin ella, el log-loss de la red pasa de 0,5649 a 0,5767 en esos partidos de validación, y el total, de 0,6152 a 0,6153 | Aceptado, fuga corregida |
 | 28-12-2026 | K-01 | Hipótesis: los precios de Kalshi sirven para simular apuestas en ATP y Challenger. Umbral: ≥ 95 % de sus partidos jugados antes de la reserva encontrados en nuestros datos y ≥ 90 % con precio de compra y de venta antes de empezar. La hora de inicio se contrasta con la duración oficial del partido | Jun. 2025 – 7 jun. 2026 | 8.270 partidos: 95,4 % encontrados, 99,99 % con el mismo ganador y 99,1 % con precio previo. El inicio es posterior al real en el 0,1 %. En los mismos partidos, Kalshi supera a la red en 0,0063 ± 0,0058 (ATP) y 0,0112 ± 0,0057 (Challenger) | Aceptado |
 | 28-12-2026 | K-01 | Trampa evitada: la hora prevista que da cada mercado no es la del inicio; muchos partidos ya han terminado a esa hora | Muestra de 500 partidos | El precio elegido acierta igual 4 horas antes que 5 minutos antes: no hay información del partido en juego | Se usa la hora de la ficha del partido |
+| 28-12-2026 | M-03a | Hipótesis: la red mejora con más historial (48 o 96 partidos), un transformer, más tamaño, el perfil de cada rival pasado o una atención que mire al rival de hoy. Se elige una sola variante con 2019–2021 y se decide con ella. Umbral: mejora de log-loss con IC 95 % que excluya el 0 | 2022–2023 | Elegida entre 24 variantes: 96 partidos y red más grande. Mejora 0,0014 ± 0,0009, con las cinco semillas a favor | Aceptado |
+| 28-12-2026 | M-03a | Confirmación, y cuánto añade a la cuota | 2024 – jun. 2026 | Mejora 0,0018 ± 0,0007, positiva los tres años y en los dos circuitos. Cuota + red frente a cuota sola: 0,0007 ± 0,0006 (antes 0,0002 ± 0,0004) | Confirmado |
+| 28-12-2026 | M-03a | Búsqueda de fugas: sin estadísticas de saque en el historial, 96 partidos siguen mejorando a 24 | 2022–2023 | Mejora 0,0009 ± 0,0008. Que a un partido le falten estadísticas no anticipa nada del futuro (0,010 ± 0,013) | Sin fuga |
+| 28-12-2026 | M-03b | Hipótesis: ocultar marcador y estadísticas de parte de los partidos al entrenar reduce la pérdida de `--live`. Umbral: con las previas de Challenger sin marcador, mejora con IC 95 % que excluya el 0; con los datos completos, no empeora más de 0,0002 | 2022–2023 | Sin marcador, mejora 0,0001 ± 0,0003; con los datos completos, empeora 0,0003 ± 0,0002 | Descartado |
 
 ---
 
@@ -288,7 +296,7 @@ pip install -r requirements.txt
 ```
 
 ```bash
-python run_pipeline.py                    # descargar, calcular y entrenar (unos 3 min más la descarga)
+python run_pipeline.py                    # descargar, calcular y entrenar (unos 8 min con GPU, más la descarga)
 python run_pipeline.py --backtest --odds  # añade el backtest de torneos y la comparación con cuotas
 python run_pipeline.py --live             # añade los partidos recientes: úsalo para predecir partidos actuales
 python run_pipeline.py --skip-download    # usa los datos ya descargados
@@ -350,7 +358,7 @@ models/ + state/  →  predict · simulate_tournament · app · backtest_tournam
 | `tests/` | Tests del cálculo, del mercado y de fugas de datos |
 | `common.py` | Configuración y funciones compartidas: entrenamiento y predicción usan el mismo código |
 
-**Cómo es la red.** Una GRU con atención resume los últimos 24 partidos de cada jugador. Ese resumen se une a su
+**Cómo es la red.** Una GRU con atención resume los últimos 96 partidos de cada jugador. Ese resumen se une a su
 estado actual y se compara con el del rival. Es la media de cinco redes, y P(A gana) = 1 − P(B gana) por construcción.
 
 ### Cómo está hecha la animación
@@ -358,7 +366,7 @@ estado actual y se compara con el del rival. Es la media de cinco redes, y P(A g
 La dibuja `draw_network.py` con lo que la red calcula de verdad, no es un adorno. Cada punto es una neurona de una de las
 cinco redes y cada línea, una conexión. Cuanto más brilla, más aporta en ese partido.
 
-1. **Leer.** Los últimos 24 partidos de cada jugador entran uno a uno en la memoria (GRU), que actualiza su resumen.
+1. **Leer.** Los últimos 96 partidos de cada jugador entran uno a uno en la memoria (GRU), que actualiza su resumen.
 2. **Atender.** La red decide qué partidos pesan más según la superficie y el tipo de torneo.
 3. **Resumir.** Dos capas combinan ese resumen con el estado actual: Elo, ranking, saque, descanso.
 4. **Comparar.** El duelo enfrenta a los dos jugadores. En el último tramo, el color indica a quién favorece cada conexión.
@@ -367,7 +375,7 @@ Técnicamente es un GIF: se guarda lo que calcula cada capa, se pintan las conex
 a derecha y el resplandor es la misma imagen desenfocada. El porcentaje final es el de las cinco redes ya calibradas.
 
 ```bash
-python draw_network.py                                  # repite la animación (≈ 40 s)
+python draw_network.py                                  # repite la animación (≈ 1 min)
 python draw_network.py --tourney "Wimbledon" --year 2025   # con otro partido (--round SF para una semifinal)
 ```
 

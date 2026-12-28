@@ -142,9 +142,11 @@ def download_matches(api):
 
 def compact(candles, start):
     """[minutos antes del inicio, venta (bid), compra (ask), último cruce, volumen], en centavos. Nada posterior al inicio."""
-    cents = lambda v: None if v is None else round(100 * float(v), 2)
-    return [[round((start - c["end_period_ts"]) / 60), cents(c["yes_bid"]["close"]), cents(c["yes_ask"]["close"]),
-             cents(c["price"].get("close")), round(float(c.get("volume") or 0))] for c in candles if c["end_period_ts"] <= start]
+    def cents(side):            # algún minuto viene sin precio en uno de los lados
+        v = (side or {}).get("close")
+        return None if v is None else round(100 * float(v), 2)
+    return [[round((start - c["end_period_ts"]) / 60), *(cents(c.get(k)) for k in ("yes_bid", "yes_ask", "price")),
+             round(float(c.get("volume") or 0))] for c in candles if c["end_period_ts"] <= start]
 
 
 def pending_prices(markets, matches):
@@ -305,7 +307,7 @@ def quotes(events, minutes_before=0):
             past = [c for c in d["prices"] if c[0] >= minutes_before]
             if past:
                 last = max(past, key=lambda c: -c[0])
-                ok = 0 < last[1] < last[2] < 100
+                ok = None not in last[1:3] and 0 < last[1] < last[2] < 100
                 rows[d["event"]] = (last[1] if ok else np.nan, last[2] if ok else np.nan, last[0], sum(c[4] for c in past))
     q = pd.DataFrame.from_dict(rows, orient="index", columns=["bid", "ask", "minutes", "traded"])
     return events.join(q, on="event_ticker")

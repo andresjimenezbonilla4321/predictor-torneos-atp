@@ -22,6 +22,7 @@ def test_compact_drops_prices_after_the_start():
     got = compact([_candle(start - 600, "0.4000", "0.4200"), _candle(start, "0.4100", "0.4300", "0.4200", "12.00"),
                    _candle(start + 60, "0.9000", "0.9100")], start)
     assert got == [[10, 40.0, 42.0, None, 0], [0, 41.0, 43.0, 42.0, 12]]
+    assert compact([{"end_period_ts": start, "yes_bid": {}, "yes_ask": {"close": "0.4200"}}], start) == [[0, None, 42.0, None, 0]]
 
 
 @pytest.mark.parametrize("a, b, same", [
@@ -83,7 +84,7 @@ def _write(tmp_path, monkeypatch):
                       "updated": start})
     pd.DataFrame(rows).to_csv(tmp_path / "markets.csv.gz", index=False)
     pd.DataFrame(cards).to_csv(tmp_path / "matches.csv.gz", index=False)
-    prices = [[90, 40.0, 44.0, None, 5], [20, 50.0, 51.0, 50.0, 7], [0, 0.0, 100.0, None, 0]]
+    prices = [[300, None, 44.0, None, 0], [90, 40.0, 44.0, None, 5], [20, 50.0, 51.0, 50.0, 7], [0, 0.0, 100.0, None, 0]]
     (tmp_path / "prices_atp.jsonl").write_text(json.dumps({"event": f"{s}-A", "ticker": f"{s}-A-1", "prices": prices}) + "\n")
 
 
@@ -101,6 +102,7 @@ def test_quotes_use_the_last_price_before_the_limit(tmp_path, monkeypatch):
     assert quotes(e, 60)[["bid", "ask", "minutes", "traded"]].iloc[0].tolist() == [40, 44, 90, 5]
     assert np.isnan(quotes(e, 0)["bid"].iloc[0])            # libro vacío justo al empezar: no hay precio
     assert np.isnan(quotes(e, 500)["bid"].iloc[0])
+    assert np.isnan(quotes(e, 200)["bid"].iloc[0])          # sin precio en uno de los lados
 
 
 def test_interrupted_download_can_continue(tmp_path, monkeypatch):

@@ -2,7 +2,7 @@
 Evaluación única del proyecto: todas las decisiones se toman con las cifras de este script.
 
   python evaluate.py                        # control: cifras publicadas en el README (unos segundos)
-  python evaluate.py --yearly               # además, reentrena y evalúa año a año, 2015-2023 (unos minutos con GPU)
+  python evaluate.py --yearly               # además, reentrena y evalúa año a año, 2015-2023 (≈ 20 min con GPU)
   python evaluate.py --candidate otro.csv   # compara otras predicciones (formato de predictions_neural.csv)
 
 Reglas que aplica siempre:
@@ -25,7 +25,7 @@ from common import FEATURES, RESERVE_START, CalibratedModel, SymmetricModel, acc
 
 # ------------------------- CONFIGURACIÓN -------------------------
 YEARS = (2015, 2023)      # evaluación año a año; 2024 en adelante es control
-WORKERS = 3               # años que se entrenan a la vez en la GPU
+WORKERS = 2               # años que se entrenan a la vez en la GPU (≈ 3 GB cada uno)
 KEY = ["tourney_id", "round", "player_A_id", "player_B_id"]
 YEARLY_CSV = "predictions_yearly.csv"
 MODELS = {"elo": "Elo", "logistic": "Logística", "neural": "Red"}

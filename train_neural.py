@@ -9,7 +9,7 @@ Entrada : atp_matches_serve.csv, model_dataset.csv, models/model_train.joblib y 
 Salida  : models/neural_train.pt, neural_trainval.pt, neural_final.pt | state/sequences.pkl
           predictions_neural.csv (validación y test) | train_neural_report.txt
 
-Ejecutar:  python train_neural.py     (≈ 2 min con GPU; bastante más sin ella)
+Ejecutar:  python train_neural.py     (≈ 6 min con GPU; bastante más sin ella)
 """
 import os
 import sys

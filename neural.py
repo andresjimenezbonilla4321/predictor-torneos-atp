@@ -24,7 +24,8 @@ from common import (FEATURES, FIRST_YEAR, MODELS_DIR, UNRANKED_VALUE, Calibrated
                     round_blocks, to_day)
 
 # ------------------------- CONFIGURACIÓN -------------------------
-SEQ_LEN = 24          # partidos anteriores que se leen de cada jugador
+SEQ_LEN = 96          # partidos anteriores que se leen de cada jugador (con 144 o 192 no mejora)
+H_SEQ, H = 96, 128    # tamaño de la memoria (GRU) y de las capas finales
 SEEDS = 5             # redes que se promedian
 TAU = 8               # años: los partidos recientes pesan más al entrenar
 EPOCHS, BATCH, LR, WEIGHT_DECAY = 6, 1024, 2e-3, 0.05    # elegidos con 2019-2021 (entrenando hasta 2018)
@@ -141,7 +142,7 @@ def prepare(m):
 
 # ------------------------------- red -------------------------------
 class SeqNet(nn.Module):
-    def __init__(self, h_seq=48, h=64):
+    def __init__(self, h_seq=H_SEQ, h=H):
         super().__init__()
         self.inp = nn.Linear(N_TOKEN + 3, h_seq)
         self.gru = nn.GRU(h_seq, h_seq, batch_first=True)
@@ -194,7 +195,7 @@ class NeuralModel:
         for seed in range(seeds):
             torch.manual_seed(seed)
             net = SeqNet().to(DEVICE)
-            opt = torch.optim.AdamW(net.parameters(), lr=LR, weight_decay=WEIGHT_DECAY)
+            opt = torch.optim.AdamW(net.parameters(), lr=LR, weight_decay=WEIGHT_DECAY, fused=DEVICE == "cuda")
             sched = torch.optim.lr_scheduler.OneCycleLR(opt, LR, total_steps=epochs * steps + 1, pct_start=0.2)
             for _ in range(epochs):
                 order = tr[torch.randperm(len(tr), device=DEVICE)]
@@ -215,7 +216,7 @@ class NeuralModel:
         """Probabilidad que se daba al ganador real de cada partido histórico."""
         t = _to_device(data, self.scale)
         idx = torch.as_tensor(rows, device=DEVICE)
-        z = torch.stack([torch.cat([_forward(n, t, i) for i in idx.split(8192)]) for n in self.nets]).mean(0)
+        z = torch.stack([torch.cat([_forward(n, t, i) for i in idx.split(4096)]) for n in self.nets]).mean(0)
         return self._proba(z, calibrated)
 
     @torch.no_grad()
@@ -273,8 +274,9 @@ def _to_device(data, scale):
 
 
 def _forward(net, t, i):
-    u = []
-    for s, side in enumerate("wl"):
-        ix = t["seq"][i, s]
-        u.append(net.player(t[side][i], t["tok"][ix], t["tday"][ix], t["tsurf"][ix], t["day"][i], t["surf"][i], t["ctx"][i]))
-    return net.versus(u[0], u[1], t["ctx"][i], t["diffs"][i])
+    n = len(i)
+    ix = t["seq"][i].transpose(0, 1).flatten(0, 1)       # los dos jugadores de cada partido, en una sola pasada
+    both = lambda k: torch.cat([t[k][i], t[k][i]])
+    u = net.player(torch.cat([t["w"][i], t["l"][i]]), t["tok"][ix], t["tday"][ix], t["tsurf"][ix], both("day"),
+                   both("surf"), both("ctx"))
+    return net.versus(u[:n], u[n:], t["ctx"][i], t["diffs"][i])
