@@ -283,6 +283,20 @@ class NeuralModel:
         return self._proba(z, calibrated)
 
     @torch.no_grad()
+    def first_set_if_won(self, data, rows):
+        """
+        Dos columnas por partido: probabilidad de que el ganador real se lleve el primer set si gana el partido, y lo mismo
+        para el perdedor si lo hubiera ganado él. Con p = probabilidad de ganar de A, la de que A gane el primer set es
+        p · (la suya) + (1 - p) · (1 - la del rival).
+        """
+        t = _to_device(data, self.scale)
+        out = []
+        for i in torch.as_tensor(rows, device=DEVICE).split(4096):
+            out.append(torch.stack([torch.stack([torch.softmax(s[:, :2], 1)[:, 1] for s in _forward(n, t, i, with_score="both")[1]], 1)
+                                    for n in self.nets]).mean(0))
+        return torch.cat(out).double().cpu().numpy()
+
+    @torch.no_grad()
     def pairs_proba(self, static, history, ia, ib, diffs, surface, is_main, best_of, day, calibrated=True):
         """
         Probabilidad de que ia[k] gane a ib[k] en un mismo torneo. static: (jugadores, N_STATIC);
@@ -368,11 +382,14 @@ def _to_device(data, scale):
 
 
 def _forward(net, t, i, with_score=False):
-    """Logit de que gane el primero de cada fila y, si se pide, cómo queda el marcador ganando él."""
+    """Logit de que gane el primero de cada fila y, si se pide, cómo queda el marcador ganando él ("both": y ganando el otro)."""
     n = len(i)
     ix = t["seq"][i].transpose(0, 1).flatten(0, 1)       # los dos jugadores de cada partido, en una sola pasada
     both = lambda k: torch.cat([t[k][i], t[k][i]])
     u = net.player(torch.cat([t["w"][i], t["l"][i]]), t["tok"][ix], t["tday"][ix], t["tsurf"][ix], both("day"),
                    both("surf"), both("ctx"))
     z = net.versus(u[:n], u[n:], t["ctx"][i], t["diffs"][i])
-    return (z, net.scores(u[:n], u[n:], t["ctx"][i], z)) if with_score else z
+    if not with_score:
+        return z
+    won = net.scores(u[:n], u[n:], t["ctx"][i], z)
+    return z, (won, net.scores(u[n:], u[:n], t["ctx"][i], -z)) if with_score == "both" else won
