@@ -4,6 +4,7 @@ Interfaz web del Predictor ATP.
 Ejecutar:   streamlit run app.py
 (antes hay que haber ejecutado el pipeline: python run_pipeline.py)
 """
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import altair as alt
@@ -11,30 +12,43 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from common import FEATURES, CalibratedModel, accuracy, expected
+from common import FEATURE_NAMES, FEATURES, CalibratedModel, accuracy, expected
 from predict import Predictor
 from simulate_tournament import BYE, read_draw, simulate_draw, top_players
 
 ROOT = Path(__file__).resolve().parent
 SURFACES = {"Dura": "Hard", "Tierra": "Clay", "Hierba": "Grass"}
 SURF_ES = {v: k for k, v in SURFACES.items()} | {"Carpet": "Moqueta"}
-FEATURE_NAMES = {
-    "elo_diff": "Elo general", "elo_surf_diff": "Elo en la superficie", "elo_diff_bo5": "Elo × mejor de 5",
-    "elo_diff_main": "Elo × circuito principal", "elo_trend_diff": "Tendencia del Elo (90 días)",
-    "log_rank_diff": "Ranking ATP", "log_points_diff": "Puntos ATP", "age_diff": "Edad", "ht_diff": "Altura",
-    "lefty_diff": "Zurdo", "exp_diff": "Experiencia", "form_diff": "Forma reciente", "rest_diff": "Descanso",
-    "layoff_diff": "Días sin jugar", "games14_diff": "Juegos en 14 días (cansancio)", "h2h_diff": "Cara a cara",
-    "spw_diff": "Puntos ganados al saque", "rpw_diff": "Puntos ganados al resto", "ace_diff": "Aces",
-    "df_diff": "Dobles faltas", "fin_diff": "Primeros saques dentro",
-}
 
 st.set_page_config(page_title="Predictor ATP", page_icon="🎾", layout="wide")
 
 
 # ------------------------------------------------------------------ datos
+@st.cache_resource(show_spinner=False)
+def network_thread():
+    """
+    El único hilo que usa la red. Streamlit abre uno nuevo en cada clic y, con Python 3.15, PyTorch 2.14 cierra el programa
+    cuando lo usa un hilo después de que haya terminado otro que también lo usó.
+    """
+    return ThreadPoolExecutor(1)
+
+
+class SafeNetwork:
+    """La red, pero calculando siempre en network_thread."""
+
+    def __init__(self, network):
+        self.network, self.name = network, network.name
+
+    def pairs_proba(self, *args, **kw):
+        return network_thread().submit(self.network.pairs_proba, *args, **kw).result()
+
+
 @st.cache_resource(show_spinner="Cargando modelo y estado de los jugadores…")
 def get_predictor(date):
-    return Predictor(date=date)
+    pr = network_thread().submit(Predictor, date=date).result()
+    if pr.neural is not None:
+        pr.neural = SafeNetwork(pr.neural)
+    return pr
 
 
 @st.cache_data(show_spinner=False)
@@ -63,6 +77,34 @@ def pct(x):
     return f"{x * 100:.1f} %"
 
 
+def choose_match(key):
+    """Los controles para elegir un partido: jugadores, superficie, sets y circuito."""
+    c1, c2 = st.columns(2)
+    a = c1.selectbox("Jugador A", ids, index=0, format_func=labels.get, key=f"{key}_a")
+    b = c2.selectbox("Jugador B", ids, index=1 if len(ids) > 1 else 0, format_func=labels.get, key=f"{key}_b")
+    c3, c4, c5 = st.columns(3)
+    surface = SURFACES[c3.radio("Superficie", list(SURFACES), horizontal=True, key=f"{key}_surf")]
+    best_of = c4.radio("Sets", [3, 5], horizontal=True, format_func=lambda x: f"Al mejor de {x}", key=f"{key}_bo")
+    is_main = c5.radio("Circuito", ["Principal (ATP)", "Challenger"], horizontal=True, key=f"{key}_lvl") == "Principal (ATP)"
+    return a, b, surface, best_of, is_main
+
+
+@st.cache_data(show_spinner="Pasando el partido por la red…", max_entries=20)
+def network_page(_pr, date_key, a, b, surface, best_of, is_main):
+    """La página animada con lo que calcula la red en ese partido."""
+    p = float(_pr.pairs_proba([(a, b)], surface, best_of, is_main=int(is_main))[0])
+    who = [_pr.name(a), _pr.name(b)]
+    title = f"{who[0]} – {who[1]}, {SURF_ES[surface].lower()}, al mejor de {best_of}"
+    favorite = who[0] if p >= .5 else who[1]
+
+    def draw():
+        from draw_network import future_match, page, picture
+        match = future_match(_pr, a, b, surface, best_of, int(is_main))
+        return page([picture(_pr.neural.network, match, p, who, title, f"Para la red, el favorito es {favorite}.")])
+
+    return network_thread().submit(draw).result()
+
+
 # ------------------------------------------------------------------ barra lateral
 pr0 = get_predictor(None)
 with st.sidebar:
@@ -84,18 +126,12 @@ labels = {p: lab for p, lab in options}
 ids = [p for p, _ in options]
 
 tabs = st.tabs(["🎾 Partido", "🏆 Torneo", "📈 Ranking Elo", "👤 Jugador", "✅ Fiabilidad del modelo",
-                "💰 Casas de apuestas"])
+                "💰 Casas de apuestas", "🧠 La red en vivo"])
 
 # ================================================================== PARTIDO
 with tabs[0]:
     st.subheader("¿Quién gana?")
-    c1, c2 = st.columns(2)
-    a = c1.selectbox("Jugador A", ids, index=0, format_func=labels.get, key="pa")
-    b = c2.selectbox("Jugador B", ids, index=1 if len(ids) > 1 else 0, format_func=labels.get, key="pb")
-    c3, c4, c5 = st.columns(3)
-    surface = SURFACES[c3.radio("Superficie", list(SURFACES), horizontal=True, key="m_surf")]
-    best_of = c4.radio("Sets", [3, 5], horizontal=True, format_func=lambda x: f"Al mejor de {x}", key="m_bo")
-    is_main = c5.radio("Circuito", ["Principal (ATP)", "Challenger"], horizontal=True, key="m_lvl") == "Principal (ATP)"
+    a, b, surface, best_of, is_main = choose_match("m")
 
     if a == b:
         st.warning("Elige dos jugadores distintos.")
@@ -424,3 +460,16 @@ with tabs[5]:
         if len(curve):
             st.altair_chart(alt.Chart(curve).mark_line().encode(x="Apuesta nº:Q", y="Beneficio acumulado:Q")
                             .properties(height=260), width="stretch")
+
+# ================================================================== LA RED EN VIVO
+with tabs[6]:
+    st.subheader("La red neuronal, neurona a neurona")
+    a, b, surface, best_of, is_main = choose_match("n")
+    if pr.neural is None:
+        st.info("Hace falta la red neuronal: ejecuta `python train_neural.py`.")
+    elif a == b:
+        st.warning("Elige dos jugadores distintos.")
+    else:
+        st.iframe(network_page(pr, str(date), a, b, surface, best_of, is_main), height=640)
+        st.caption("Cada punto es una neurona de la primera de las cinco redes, con lo que calcula en este partido. Pulsa una para "
+                   "ver qué vale, qué la enciende y a quién avisa. La probabilidad final es la media de las cinco.")

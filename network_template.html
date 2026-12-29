@@ -12,7 +12,18 @@
   button, select { background: #121a30; color: #dfe7f7; border: 1px solid #2a3860; border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
   button:hover, select:hover { background: #1b2647; }
   button:focus-visible, select:focus-visible { outline: 2px solid #46afff; outline-offset: 2px; }
-  .capture #bar { display: none; }
+  #panel { position: fixed; right: 16px; top: 16px; width: min(300px, calc(100vw - 32px)); max-height: calc(100vh - 110px); overflow: auto; box-sizing: border-box;
+           background: rgba(12,18,36,.94); border: 1px solid #2a3860; border-radius: 12px; padding: 14px 16px; font-size: 14px; line-height: 1.45; }
+  #panel[hidden] { display: none; }
+  #panel h2 { margin: 0 24px 2px 0; font-size: 16px; }
+  #panel h3 { margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: #9fb0d6; }
+  #panel p { margin: 0; }
+  #panel ul { list-style: none; margin: 0; padding: 0; }
+  #panel li button { width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 4px 6px; margin-left: -6px; font-size: 13px; }
+  #panel li button:hover { background: #1b2647; }
+  #close { position: absolute; right: 8px; top: 8px; padding: 2px 9px; border: 0; background: none; font-size: 18px; }
+  #hint { color: #9fb0d6; font-size: 13px; }
+  .capture #bar, .capture #panel { display: none; }
 </style>
 </head>
 <body>
@@ -22,7 +33,9 @@
   <button id="again">Repetir</button>
   <select id="match" aria-label="Partido"></select>
   <select id="speed" aria-label="Velocidad"><option value="0.5">Lento</option><option value="1" selected>Normal</option><option value="2">Rápido</option></select>
+  <span id="hint">Pulsa una neurona para ver qué hace</span>
 </div>
+<div id="panel" role="region" aria-label="Neurona elegida" hidden></div>
 <script>
 // Los datos los escribe draw_network.py: son las activaciones y aportaciones reales de la red en cada partido.
 const MATCHES = /*DATA*/[];
@@ -30,7 +43,7 @@ const MATCHES = /*DATA*/[];
 const canvas = document.getElementById("c"), g = canvas.getContext("2d");
 const COLORS = [[70, 175, 255], [255, 150, 60]];
 const TRAVEL = 0.8, END_HOLD = 4.5;
-let W = 0, H = 0, foot = 0, net = null, clock = 0, playing = true, speed = 1, turn = [0, 0];
+let W = 0, H = 0, foot = 0, net = null, clock = 0, playing = true, speed = 1, turn = [0, 0], chosen = -1, spots = [], fit = () => {};
 
 function random(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
 
@@ -92,6 +105,7 @@ function text(s, x, y, size, color, align = "center", weight = 400) {
 
 function draw(t) {
   const project = projector(camera(t)), at = net.nodes.map(v => project(v.x, v.y, v.z)), unit = H / 720;
+  spots = at;
   g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
   const back = g.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, Math.max(W, H) * 0.75);
   back.addColorStop(0, "#0c1328"); back.addColorStop(1, "#04060c"); g.fillStyle = back; g.fillRect(0, 0, W, H);
@@ -119,6 +133,17 @@ function draw(t) {
     stamp(...head, (6 + 7 * e.w) * unit, 0.6 + 0.4 * e.w, side);
   }
 
+  // la neurona elegida: lo que más pesa en ella (blanco) y a quién avisa (su color)
+  if (chosen >= 0) {
+    const wire = (a, b, color, width) => {
+      const m = net.nodes[a], n = net.nodes[b], mx = (m.x + n.x) / 2, p = [project(mx, m.y, m.z), project(mx, n.y, n.z)];
+      g.globalAlpha = 0.85; g.strokeStyle = color; g.lineWidth = width * unit;
+      g.beginPath(); g.moveTo(at[a][0], at[a][1]); g.bezierCurveTo(p[0][0], p[0][1], p[1][0], p[1][1], at[b][0], at[b][1]); g.stroke();
+    };
+    (net.into[chosen] || []).forEach(([from, share]) => wire(from, chosen, "#eef3ff", 1 + Math.min(3, Math.abs(share) / 8)));
+    net.edges.forEach(e => { if (e.a === chosen) wire(chosen, e.b, `rgb(${COLORS[net.nodes[chosen].side]})`, 1 + 1.5 * e.w); });
+  }
+
   // neuronas: destello al recibir la señal y luego su brillo real
   net.nodes.forEach((v, i) => {
     const [x, y, s] = at[i], since = t - v.at, big = v.layer === net.last ? 3.2 : 1;
@@ -130,6 +155,10 @@ function draw(t) {
   });
 
   g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+  if (chosen >= 0) {
+    const [x, y, s] = at[chosen];
+    g.strokeStyle = "#fff"; g.lineWidth = 2.2 * unit; g.beginPath(); g.arc(x, y, Math.max(9 * unit, 8 * s), 0, 7); g.stroke();
+  }
   net.labels.forEach(([label, x, y, z, layer]) => {
     const [px, py] = project(x, y, z);
     if (py < 48 * unit || (px < 210 * unit && py < 100 * unit)) return;          // no pisa el título ni los nombres
@@ -176,7 +205,36 @@ function draw(t) {
 }
 
 function resize(w, h, ratio) { W = w * ratio; H = h * ratio; canvas.width = W; canvas.height = H; }
-function choose(i) { net = schedule(MATCHES[i]); clock = 0; }
+function choose(i) { net = schedule(MATCHES[i]); clock = 0; select(-1); }
+
+// El panel de la neurona elegida. Los nombres se escriben como texto, nunca como HTML.
+const panel = document.getElementById("panel");
+function put(parent, tag, content) { const e = document.createElement(tag); if (content) e.textContent = content; parent.append(e); return e; }
+function select(i) {
+  chosen = i; panel.hidden = i < 0; panel.replaceChildren(); fit();
+  if (i < 0) return;
+  const v = net.nodes[i], [name, value] = net.info[i], half = v.layer < 4;
+  put(panel, "h2", name);
+  if (half) put(panel, "p", net.names[v.side]).style.color = `rgb(${COLORS[v.side]})`;
+  put(panel, "p", value);
+  const list = (title, rows) => {
+    if (!rows.length) return;
+    put(panel, "h3", title);
+    const ul = put(panel, "ul");
+    for (const [k, label] of rows) put(put(ul, "li"), "button", label).onclick = () => select(k);
+  };
+  const last = v.layer === net.last, who = k => net.info[k][0] + (half || net.nodes[k].layer > 3 ? "" : ` (${net.names[net.nodes[k].side].split(" ").pop()})`);
+  list(last ? "Lo que más pesa (▲ a favor, ▼ en contra)" : "Lo que más pesa en ella (▲ la enciende, ▼ la apaga)",
+       (net.into[i] || []).map(([k, share]) => [k, `${share > 0 ? "▲" : "▼"} ${Math.abs(share)} %  ${who(k)}`]));
+  list("Avisa sobre todo a", net.edges.filter(e => e.a === i).sort((a, b) => b.w - a.w).slice(0, 6).map(e => [e.b, net.info[e.b][0]]));
+  const close = put(panel, "button", "×"); close.id = "close"; close.setAttribute("aria-label", "Cerrar"); close.onclick = () => select(-1);
+}
+function nearest(e) {                           // la neurona más cercana al puntero, si hay alguna a menos de 16 píxeles
+  const ratio = W / canvas.clientWidth, x = e.clientX * ratio, y = e.clientY * ratio;
+  let best = -1, gap = (16 * ratio) ** 2;
+  spots.forEach(([px, py], i) => { const d = (px - x) ** 2 + (py - y) ** 2; if (d < gap) { gap = d; best = i; } });
+  return best;
+}
 
 const wanted = /frames=(\d+)x(\d+)x(\d+)/.exec(location.hash);
 if (wanted) {                                   // draw_network.py pide así los fotogramas del GIF
@@ -186,9 +244,10 @@ if (wanted) {                                   // draw_network.py pide así los
   const shots = []; for (let t = 0; t < net.total; t += 1 / fps) { draw(t); shots.push(canvas.toDataURL("image/webp", 0.95)); }
   out.textContent = shots.join("\n"); document.body.append(out);
 } else {
-  const fit = () => {                           // 'foot': el hueco de los botones, para que no tapen el texto
+  fit = () => {                                 // 'foot': el hueco de los botones, para que no tapen el texto
     const ratio = Math.min(2, devicePixelRatio || 1);
-    resize(innerWidth, innerHeight, ratio); foot = (document.getElementById("bar").offsetHeight + 8) * ratio;
+    const width = innerWidth - (panel.hidden || innerWidth < 760 ? 0 : panel.offsetWidth + 24);      // el panel, al lado del dibujo
+    canvas.style.width = `${width}px`; resize(width, innerHeight, ratio); foot = (document.getElementById("bar").offsetHeight + 8) * ratio;
   };
   const pick = document.getElementById("match"), play = document.getElementById("play");
   MATCHES.forEach((m, i) => pick.add(new Option(m.title, i)));
@@ -199,14 +258,22 @@ if (wanted) {                                   // draw_network.py pide así los
   play.onclick = () => { playing = !playing; play.textContent = playing ? "Pausa" : "Seguir"; };
   let from = null;
   canvas.onpointerdown = e => { from = [e.clientX, e.clientY, ...turn]; canvas.setPointerCapture(e.pointerId); };
-  canvas.onpointermove = e => { if (from) turn = [from[2] + (e.clientX - from[0]) * 0.005, Math.max(-1, Math.min(1, from[3] + (e.clientY - from[1]) * 0.004))]; };
-  canvas.onpointerup = canvas.onpointercancel = () => { from = null; };
+  canvas.onpointermove = e => { if (!from) canvas.style.cursor = nearest(e) < 0 ? "" : "pointer"; else turn = [from[2] + (e.clientX - from[0]) * 0.005, Math.max(-1, Math.min(1, from[3] + (e.clientY - from[1]) * 0.004))]; };
+  canvas.onpointerup = e => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 5) select(nearest(e)); from = null; };
+  canvas.onpointercancel = () => { from = null; };
+  addEventListener("keydown", e => { if (e.key === "Escape") select(-1); });
+  if (MATCHES.length < 2) pick.hidden = true;
   let before = performance.now();
   (function tick(now) {
     const dt = Math.min(0.05, (now - before) / 1000); before = now;
+    requestAnimationFrame(tick);
+    if (!W || !H) return;                       // dentro de la web, en una pestaña que aún no se ve
     if (playing) clock += dt * speed;
-    if (clock > net.total) { const next = (+pick.value + 1) % MATCHES.length; pick.value = next; choose(next); }
-    draw(clock); requestAnimationFrame(tick);
+    if (clock > net.total) {                    // con un solo partido, o mirando una neurona, se queda en el final
+      if (MATCHES.length < 2 || chosen >= 0) clock = net.total;
+      else { const next = (+pick.value + 1) % MATCHES.length; pick.value = next; choose(next); }
+    }
+    draw(clock);
   })(before);
 }
 </script>

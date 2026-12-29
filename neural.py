@@ -118,6 +118,18 @@ def build_sequences(W, L, blocks=None, length=SEQ_LEN):
     return seq, {p: h[-length:][::-1] for p, h in hist.items()}
 
 
+def pad_history(history):
+    """Une en tres arrays los historiales (tokens, días, superficies) de varios jugadores, con relleno al final."""
+    n = len(history)
+    tok = np.zeros((n, SEQ_LEN, N_TOKEN), dtype=np.float32)
+    tday, tsurf = np.zeros((n, SEQ_LEN), dtype=np.int64), np.full((n, SEQ_LEN), PAD_SURF)
+    for j, h in enumerate(history):
+        if h is not None and len(h[0]):
+            k = len(h[0])
+            tok[j, :k], tday[j, :k], tsurf[j, :k] = h
+    return tok, tday, tsurf
+
+
 def static_features(p):
     """Estado de cada jugador antes del partido. p: dict de arrays con las claves de common.make_features."""
     f = lambda k: np.asarray(p[k], dtype=float)
@@ -303,12 +315,7 @@ class NeuralModel:
         history: lista de (tokens, días, superficies) de cada jugador; diffs: make_features de cada pareja.
         """
         n = len(static)
-        tok = np.zeros((n, SEQ_LEN, N_TOKEN), dtype=np.float32)
-        tday, tsurf = np.zeros((n, SEQ_LEN), dtype=np.int64), np.full((n, SEQ_LEN), PAD_SURF)
-        for j, h in enumerate(history):
-            if h is not None and len(h[0]):
-                k = len(h[0])
-                tok[j, :k], tday[j, :k], tsurf[j, :k] = h
+        tok, tday, tsurf = pad_history(history)
         T = lambda x: torch.as_tensor(np.asarray(x), device=DEVICE)
         ctx = T(np.repeat(context_features([surface], [is_main], [best_of]), n, axis=0))
         args = (T(static), T(tok), T(tday), T(tsurf), T(np.full(n, day)), T(np.repeat(surface_code(surface), n)), ctx)

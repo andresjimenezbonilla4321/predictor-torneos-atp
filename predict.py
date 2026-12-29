@@ -151,8 +151,8 @@ class Predictor:
                 "spw": spw, "rpw": rpw, "ace": ace, "df": df, "fin": fin, "n_serve": ns}
 
     # ------------------------- probabilidades -------------------------
-    def pairs_proba(self, pairs, surface, best_of, profiles=None, is_main=1):
-        """Probabilidad de que gane el primero en cada pareja (a_id, b_id). is_main=0 para Challenger."""
+    def pair_features(self, pairs, surface, best_of, profiles=None, is_main=1):
+        """Lo que recibe el modelo: diferencias de cada pareja, ids de los jugadores y estado de cada uno para la red."""
         profiles = profiles or {}
         for pid in {x for pair in pairs for x in pair}:
             if pid not in profiles:
@@ -165,12 +165,16 @@ class Predictor:
         A["h2h"] = np.array([h2h.get((a, b), 0) for a, b in pairs], dtype=float)
         B["h2h"] = np.array([h2h.get((b, a), 0) for a, b in pairs], dtype=float)
         X = pd.DataFrame(make_features(A, B, np.full(len(pairs), best_of), np.full(len(pairs), is_main)))
+        ids = list(dict.fromkeys(x for pair in pairs for x in pair))
+        return X, ids, {k: [profiles[p][k] for p in ids] for k in keys if k != "hand"}
+
+    def pairs_proba(self, pairs, surface, best_of, profiles=None, is_main=1):
+        """Probabilidad de que gane el primero en cada pareja (a_id, b_id). is_main=0 para Challenger."""
+        X, ids, state = self.pair_features(pairs, surface, best_of, profiles, is_main)
         if self.neural is None:
             return self.model.predict(X[self.features])
         from neural import static_features
-        ids = list(dict.fromkeys(x for pair in pairs for x in pair))
-        pos = {pid: i for i, pid in enumerate(ids)}
-        static = static_features({k: [profiles[p][k] for p in ids] for k in keys if k != "hand"})
+        pos, static = {pid: i for i, pid in enumerate(ids)}, static_features(state)
         return self.neural.pairs_proba(
             static, [self.sequences.get(p) for p in ids], [pos[a] for a, _ in pairs], [pos[b] for _, b in pairs],
             X.to_numpy(), surface, is_main, best_of, self.day)

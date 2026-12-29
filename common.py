@@ -44,6 +44,15 @@ FEATURES = ["elo_diff", "elo_surf_diff", "elo_diff_bo5", "elo_diff_main", "elo_t
             "log_rank_diff", "log_points_diff", "age_diff", "ht_diff",
             "lefty_diff", "exp_diff", "form_diff", "rest_diff", "layoff_diff", "games14_diff",
             "h2h_diff", "spw_diff", "rpw_diff", "ace_diff", "df_diff", "fin_diff"]
+FEATURE_NAMES = {
+    "elo_diff": "Elo general", "elo_surf_diff": "Elo en la superficie", "elo_diff_bo5": "Elo × mejor de 5",
+    "elo_diff_main": "Elo × circuito principal", "elo_trend_diff": "Tendencia del Elo (90 días)",
+    "log_rank_diff": "Ranking ATP", "log_points_diff": "Puntos ATP", "age_diff": "Edad", "ht_diff": "Altura",
+    "lefty_diff": "Zurdo", "exp_diff": "Experiencia", "form_diff": "Forma reciente", "rest_diff": "Descanso",
+    "layoff_diff": "Días sin jugar", "games14_diff": "Juegos en 14 días (cansancio)", "h2h_diff": "Cara a cara",
+    "spw_diff": "Puntos ganados al saque", "rpw_diff": "Puntos ganados al resto", "ace_diff": "Aces",
+    "df_diff": "Dobles faltas", "fin_diff": "Primeros saques dentro",
+}
 # -----------------------------------------------------------------------
 
 DAY0 = np.datetime64("2000-01-01")
