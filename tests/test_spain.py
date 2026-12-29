@@ -145,3 +145,18 @@ def test_threshold_needs_profit_and_a_better_price():
     assert not spain.passes(b.assign(edge=-b["edge"]))
     assert not spain.passes(b.assign(profit=b["profit"] - 0.2))
     assert not spain.passes(b.assign(edge=np.nan))
+
+
+def test_download_asks_only_for_what_is_missing(tmp_path):
+    import gzip
+    import json
+
+    import oddspapi
+    path = tmp_path / "p.gz"
+    lines = [{"id": "a", "houses": {"bwin.es": {"121": {}}}}, {"id": "b", "asked": list(oddspapi.HOUSES[:3]), "houses": {}},
+             {"id": "a", "asked": ["betway.es", "leovegas.es", "winamax.es"], "houses": {"betway.es": {"123": {}}}}]
+    path.write_bytes(b"".join(gzip.compress((json.dumps(r) + "\n").encode()) for r in lines))
+    assert oddspapi.load_prices(path) == {"a": {"bwin.es": {"121": {}}, "betway.es": {"123": {}}}, "b": {}}
+    todo = oddspapi.pending(["a", "b", "c"], oddspapi.read_lines(path))
+    assert todo[0] == ("c", ["bwin.es", "pinnacle", "betway.es"])                               # lo de V-05 va delante
+    assert sorted(todo[1:]) == [("b", ["leovegas.es", "winamax.es", "codere.es"]), ("c", ["leovegas.es", "winamax.es", "codere.es"])]

@@ -1,5 +1,5 @@
 """
-Cuotas con hora de bwin España, Pinnacle y Codere, de OddsPapi (tareas V-02 y V-05 del README).
+Cuotas con hora de Pinnacle y de cinco casas con licencia en España, de OddsPapi (tareas V-02, V-05 y V-07 del README).
 
   python oddspapi.py            # descarga lo que falte (se puede cortar y seguir después)
   python oddspapi.py --check    # cuánto hay descargado y cuántas consultas quedan este mes
@@ -35,7 +35,9 @@ PRICES = DIR / "prices.jsonl.gz"
 TENNIS = 12
 FIRST_DATE = "2026-01-03"          # no hay histórico anterior a 2026
 DAYS = 9                           # días por consulta de partidos (la web admite menos de 10)
-HOUSES = ("bwin.es", "pinnacle", "codere.es")      # tres como mucho por consulta
+HOUSES = ("bwin.es", "pinnacle", "betway.es", "leovegas.es", "winamax.es", "codere.es")      # por orden de importancia
+FIRST_ASKED = ("bwin.es", "pinnacle", "codere.es")      # lo que se pidió en las líneas que no lo dicen
+PER_QUERY = 3                      # casas por consulta, como mucho
 WINNER, FIRST_SET = "121", "123"   # identificadores de mercado; en los dos, primero el jugador 1 y después el 2
 SIDES = {WINNER: ("121", "122"), FIRST_SET: ("123", "124")}
 GAP = {"historical-odds": 3.1}     # segundos entre consultas
@@ -143,11 +145,32 @@ def compact(answer, start):
     return out
 
 
-def load_prices(path=PRICES):
+def read_lines(path=PRICES):
     if not path.exists():
-        return {}
+        return []
     with gzip.open(path, "rt", encoding="utf-8") as f:
-        return {r["id"]: r["houses"] for r in map(json.loads, f)}
+        return [json.loads(line) for line in f]
+
+
+def load_prices(path=PRICES):
+    """{partido: {casa: precios}}, juntando todas las consultas de cada partido."""
+    out = {}
+    for r in read_lines(path):
+        out.setdefault(r["id"], {}).update(r["houses"])
+    return out
+
+
+def pending(ids, lines):
+    """Consultas que faltan, como (partido, casas). Primero las de las casas más importantes, y dentro de cada grupo al azar."""
+    asked = {}
+    for r in lines:
+        asked.setdefault(r["id"], set()).update(r.get("asked", FIRST_ASKED))
+    out = []
+    for i in ids:
+        left = [h for h in HOUSES if h not in asked.get(i, ())]
+        out += [(HOUSES.index(left[a]), i, left[a:a + PER_QUERY]) for a in range(0, len(left), PER_QUERY)]
+    random.Random(0).shuffle(out)      # si se corta, lo descargado sigue siendo una muestra de todas las fechas
+    return [(i, houses) for _, i, houses in sorted(out, key=lambda q: q[0])]
 
 
 def our_matches():
@@ -159,26 +182,25 @@ def our_matches():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="solo cuenta lo que hay")
-    ap.add_argument("--limit", type=int, help="partidos que se piden como mucho")
+    ap.add_argument("--limit", type=int, help="consultas que se hacen como mucho")
     args = ap.parse_args()
     client = Client(read_key())
     fixtures = link(load_fixtures(None if args.check else client), our_matches())
-    done = load_prices()
-    todo = fixtures[~fixtures["id"].isin(done)]
+    start = fixtures.set_index("id")["start"]
+    todo = pending(start.index, read_lines())
+    main_left = sum(HOUSES[0] in houses for _, houses in todo)
     quota = client.get("account")["subscriptions"][0]
-    print(f"{len(fixtures):,} partidos del cuadro principal; {len(done):,} con el histórico ya pedido; faltan {len(todo):,}. "
-          f"Cupo del mes: {quota['request_count']} de {quota['request_limit']}", flush=True)
+    print(f"{len(start):,} partidos del cuadro principal. Faltan {len(todo):,} consultas; "
+          f"las {main_left:,} primeras son las de {HOUSES[0]}. Cupo del mes: {quota['request_count']} de {quota['request_limit']}", flush=True)
     if args.check:
+        done = load_prices()
         for house in HOUSES:
             print(f"   {house:10s} {sum(house in v for v in done.values()):,}")
         return
-    # Orden al azar: si se corta, lo descargado sigue siendo una muestra de todas las fechas
-    rows = list(todo.itertuples())
-    random.Random(0).shuffle(rows)
     began, failed = time.monotonic(), 0
-    for n, r in enumerate(rows[:args.limit], 1):
+    for n, (i, houses) in enumerate(todo[:args.limit], 1):
         try:
-            got = client.get("historical-odds", fixtureId=r.id, bookmakers=",".join(HOUSES))
+            got = client.get("historical-odds", fixtureId=i, bookmakers=",".join(houses))
         except RuntimeError as e:
             failed += 1
             print(f"   {e}", flush=True)
@@ -186,12 +208,13 @@ def main():
                 raise SystemExit("Demasiados fallos: se para aquí. Lo descargado está guardado; vuelve a ejecutarlo más tarde") from None
             continue
         failed = 0
-        line = json.dumps({"id": r.id, "houses": compact(got, r.start)}, separators=(",", ":")) + "\n"
-        with open(PRICES, "ab") as f:              # cada partido va entero en un solo bloque: un corte no estropea el archivo
+        line = json.dumps({"id": i, "asked": houses, "houses": compact(got, start[i])}, separators=(",", ":")) + "\n"
+        with open(PRICES, "ab") as f:              # cada consulta va entera en un solo bloque: un corte no estropea el archivo
             f.write(gzip.compress(line.encode("utf-8")))
-        if n % 100 == 0 or n == len(rows):
+        if n % 100 == 0 or n in (main_left, len(todo)):
             pace = (time.monotonic() - began) / n
-            print(f"   {n:,} de {len(rows):,}; quedan {pace * (len(rows) - n) / 3600:.1f} h", flush=True)
+            hours = [pace * max(last - n, 0) / 3600 for last in (len(todo), main_left)]
+            print(f"   {n:,} de {len(todo):,}; quedan {hours[0]:.1f} h, y {hours[1]:.1f} h para completar {HOUSES[0]}", flush=True)
 
 
 if __name__ == "__main__":
