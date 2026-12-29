@@ -123,7 +123,8 @@ def main():
             x = early.bets(d[k], p[k], "b365", "open", MIN_VALUE)
             ok = "CUMPLE" if early.passes(x, wide) else "no cumple"
             say(f"      {rule:28s} {early.describe(x, wide)}   {x['profit'].sum():+7.1f} u   {ok}")
-    say("\nNo prueba que se pudiera cobrar: falta saber cuánto dura ese precio y cuánto dinero admite (R-09).")
+    say(f"\n{early.NO_RETIRED}")
+    say("No prueba que se pudiera cobrar: falta saber cuánto dura ese precio y cuánto dinero admite (R-09).")
     with open(REPORTS / "correction_report.txt", "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 

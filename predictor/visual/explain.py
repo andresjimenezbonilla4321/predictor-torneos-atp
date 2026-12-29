@@ -16,22 +16,31 @@ CONTEXT = ["Pista dura", "Tierra", "Hierba", "Circuito principal", "Al mejor de 
 GROUND = {0: "en pista dura", 1: "en tierra", 2: "en hierba", 3: "en moqueta"}
 
 # Neuronas de la capa 1 que se entienden: nombre puesto al ver qué las enciende y activación alta habitual (percentil 99 en
-# 3.000 partidos del circuito principal, 2024 - junio de 2026). Al reentrenar cambian de sitio: solo valen para esta red.
-NAMED_NET = "ac7bea936a06"
+# 3.000 partidos del circuito principal, 2024 - junio de 2026). Al reentrenar cambian de sitio: cada lista vale para una sola
+# red, que se reconoce por la huella de sus pesos.
 NAMED = {
-    116: ("Nivel de élite", 1.11),
-    109: ("Gran sacador", .99),
-    72: ("Buen restador", .62),
-    45: ("Veterano sin ritmo", .27),
-    90: ("Flojo en hierba", .32),
+    "4b9f7867f552": {                                                  # neural_trainval, la de docs/red_neuronal
+        28: ("Nivel de élite", .84),
+        53: ("Gran sacador", 1.06),
+        121: ("Poco saque", .15),
+        66: ("Veterano sin ritmo", .43),
+        30: ("Flojo en hierba", .76),
+    },
+    "01f37f1069a6": {                                                  # neural_final, la de la web
+        58: ("Nivel de élite", 1.31),
+        107: ("Gran sacador", 1.11),
+        35: ("Buen restador", .43),
+        78: ("Veterano sin ritmo", .16),
+        24: ("Flojo en hierba", .51),
+    },
 }
 # -----------------------------------------------------------------
 
 
 def named(net):
-    """Las neuronas con nombre, o ninguna si la red no es la que se estudió."""
+    """Las neuronas con nombre, o ninguna si la red no es una de las que se estudiaron."""
     weights = net.unit[0].weight.detach().cpu().numpy().tobytes()
-    return NAMED if hashlib.sha1(weights).hexdigest()[:len(NAMED_NET)] == NAMED_NET else {}
+    return NAMED.get(hashlib.sha1(weights).hexdigest()[:12], {})
 
 
 def number(v, digits=2):

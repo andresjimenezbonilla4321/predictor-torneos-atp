@@ -147,6 +147,7 @@ def describe(b, wide=1.0):
             f"{cell(b.loc[~b['retired'], 'profit'], b.loc[~b['retired'], 'tourney'])}  {cell(c['clv'], c['tourney'])}")
 
 
+NO_RETIRED = "En 2018-2021 no hay partidos con retirada: la tabla de entrenamiento los quita. En los años que deciden, sí están."
 HEAD = f"{'n':>6s} {'cuota':>6s}  {'ROI':>14s}  {'sin retiradas':>14s}  {'CLV':>14s}"
 
 

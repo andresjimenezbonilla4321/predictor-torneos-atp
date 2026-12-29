@@ -13,7 +13,7 @@ from predictor.betting.first_hours import EARLY, RULES, values
 from predictor.markets.kalshi import same_player, tokens
 from predictor.markets.upcoming import MIXED, REFERENCE, fresh
 
-WEIGHTS = {"A": (0.5149, 0.4881)}  # cuota y red: lo que da first_hours.weights(), con partidos hasta 2025
+WEIGHTS = {"A": (0.4615, 0.5399)}  # cuota y red: lo que da first_hours.weights(), con partidos hasta 2025
 SLAMS = {"Australian Open": "Hard", "French Open": "Clay", "Wimbledon": "Grass", "US Open": "Hard"}
 
 

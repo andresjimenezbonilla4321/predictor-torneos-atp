@@ -21,7 +21,6 @@ import pandas as pd
 from predictor.betting import correction, early
 from predictor.betting.staking import fractions
 from predictor.common import REPORTS
-from predictor.markets.opening import KEY, load
 from predictor.model.evaluate import paired
 
 HOUSE = "b365"
@@ -104,7 +103,7 @@ def main():
         print(t, flush=True)
         lines.append(str(t))
 
-    d = correction.table().merge(load()[[*KEY, "start"]], on=KEY, how="left", validate="one_to_one")
+    d = correction.table()
     found = {(name, v): bets(d, p, v) for name, p in signals(d).items() for v in MIN_VALUES}
     best = choose(found)
     say("LA ESTRATEGIA COMPLETA, SOBRE EL PAPEL | apertura de bet365 | un cuarto de Kelly con topes | reserva final cerrada")
@@ -120,7 +119,8 @@ def main():
             say(f"   {label:36s} {describe(b[k])}")
         if not ok:
             break
-    say("\nEs una simulación: nadie ha apostado a estos precios, y falta que se puedan coger a tiempo (R-09).")
+    say(f"\n{early.NO_RETIRED}")
+    say("Es una simulación: nadie ha apostado a estos precios, y falta que se puedan coger a tiempo (R-09).")
     with open(REPORTS / "strategy_report.txt", "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 
