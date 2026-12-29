@@ -42,20 +42,20 @@ def weights():
     return {"A": early.fit(a[np.isfinite(a).all(axis=1)]), "B": early.fit(b[ok], close[ok])}
 
 
-def snapshots(d, prices, hold=HOLD):
+def snapshots(d, prices, hold=HOLD, houses=ALL):
     """
     Una fila por partido y momento en que cambia algún precio: fila de d, minutos que faltan y los precios de entonces y de
     `hold` minutos después, cada uno como [momento, casa, lado].
     """
     keys, when, now, then = [], [], [], []
     for k, i in zip(d.index, d["id"]):
-        times = {q[0] for h in ALL for side in quotes_of(prices[i], h, WINNER) for q in side if q[0] >= EARLY}
+        times = {q[0] for h in houses for side in quotes_of(prices[i], h, WINNER) for q in side if q[0] >= EARLY}
         t = np.array(sorted(times, reverse=True), dtype=float)
         if len(t):
             keys.append(np.full(len(t), k))
             when.append(t)
             for out, m in ((now, t), (then, t - hold)):
-                out.append(np.stack([both_at(prices[i], h, WINNER, m) for h in ALL], axis=1))
+                out.append(np.stack([both_at(prices[i], h, WINNER, m) for h in houses], axis=1))
     return [np.concatenate(x) for x in (keys, when, now, then)]
 
 
@@ -74,11 +74,11 @@ def values(x, p_net, rule, w, can_bet=len(SPANISH)):
     return (np.stack([q, 1 - q], axis=2) * x - 1)[:, :can_bet]
 
 
-def first_bets(d, snaps, close, rule, w):
+def first_bets(d, snaps, close, rule, w, houses=SPANISH):
     """La primera ocasión de cada partido que sigue HOLD minutos después, y `seen`: en cuántos partidos se vio alguna, aguantara o no."""
     keys, when, now, then = snaps
     p_net = d["p_A"].loc[keys].to_numpy()
-    v0, v1 = (np.nan_to_num(values(x, p_net, rule, w), nan=-1) for x in (now, then))
+    v0, v1 = (np.nan_to_num(values(x, p_net, rule, w, len(houses)), nan=-1) for x in (now, then))
     seen = len(np.unique(keys[(v0 > RULES[rule]).any(axis=(1, 2))]))
     v = np.where((v0 > RULES[rule]) & (v1 > RULES[rule]), v1, -1).reshape(len(keys), -1)
     best, row = v.argmax(axis=1), np.arange(len(keys))
@@ -87,7 +87,7 @@ def first_bets(d, snaps, close, rule, w):
     c = c[c["value"] > RULES[rule]].drop_duplicates("k")            # ya van del momento más temprano al más tardío
     e = d.loc[c["k"]]
     extra = pd.DataFrame({"t": c["t"].to_numpy(), "value": c["value"].to_numpy(),
-                          "house": [SPANISH[x] for x in c["house"]]}, index=e.index)
+                          "house": [houses[x] for x in c["house"]]}, index=e.index)
     return settle(e, WINNER, c["side"].to_numpy() == 0, c["odds"].to_numpy(), close.loc[c["k"]].to_numpy()).join(extra), seen
 
 

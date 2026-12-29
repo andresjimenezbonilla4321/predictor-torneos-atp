@@ -1,5 +1,6 @@
 """
-Cuotas con hora de Pinnacle y de cinco casas con licencia en España, de OddsPapi (tareas V-02, V-05 y V-07 del README).
+Cuotas con hora de Pinnacle, de cinco casas con licencia en España y de la bet365 internacional, de OddsPapi (tareas V-02, V-05,
+V-07 y R-12 del README).
 
   python -m predictor.markets.oddspapi            # descarga lo que falte (se puede cortar y seguir después)
   python -m predictor.markets.oddspapi --check    # cuánto hay descargado y cuántas consultas quedan este mes
@@ -37,6 +38,7 @@ FIRST_DATE = "2026-01-03"          # no hay histórico anterior a 2026
 DAYS = 9                           # días por consulta de partidos (la web admite menos de 10)
 HOUSES = ("bwin.es", "pinnacle", "betway.es", "leovegas.es", "winamax.es", "codere.es")      # por orden de importancia
 FIRST_ASKED = ("bwin.es", "pinnacle", "codere.es")      # lo que se pidió en las líneas que no lo dicen
+ABROAD, ABROAD_FROM = "bet365", "2026-03-10"      # la internacional, solo para medir (R-12); antes no hay histórico
 PER_QUERY = 3                      # casas por consulta, como mucho
 WINNER, FIRST_SET = "121", "123"   # identificadores de mercado; en los dos, primero el jugador 1 y después el 2
 SIDES = {WINNER: ("121", "122"), FIRST_SET: ("123", "124")}
@@ -160,15 +162,15 @@ def load_prices(path=PRICES):
     return out
 
 
-def pending(ids, lines):
+def pending(ids, lines, wanted=HOUSES):
     """Consultas que faltan, como (partido, casas). Primero las de las casas más importantes, y dentro de cada grupo al azar."""
     asked = {}
     for r in lines:
         asked.setdefault(r["id"], set()).update(r.get("asked", FIRST_ASKED))
     out = []
     for i in ids:
-        left = [h for h in HOUSES if h not in asked.get(i, ())]
-        out += [(HOUSES.index(left[a]), i, left[a:a + PER_QUERY]) for a in range(0, len(left), PER_QUERY)]
+        left = [h for h in wanted if h not in asked.get(i, ())]
+        out += [(wanted.index(left[a]), i, left[a:a + PER_QUERY]) for a in range(0, len(left), PER_QUERY)]
     random.Random(0).shuffle(out)      # si se corta, lo descargado sigue siendo una muestra de todas las fechas
     return [(i, houses) for _, i, houses in sorted(out, key=lambda q: q[0])]
 
@@ -187,7 +189,8 @@ def main():
     client = Client(read_key())
     fixtures = link(load_fixtures(None if args.check else client), our_matches())
     start = fixtures.set_index("id")["start"]
-    todo = pending(start.index, read_lines())
+    lines = read_lines()
+    todo = pending(start.index, lines) + pending(start.index[start >= ABROAD_FROM], lines, (ABROAD,))
     main_left = sum(HOUSES[0] in houses for _, houses in todo)
     quota = client.get("account")["subscriptions"][0]
     print(f"{len(start):,} partidos del cuadro principal. Faltan {len(todo):,} consultas; "
@@ -195,7 +198,7 @@ def main():
           f"Cupo del mes: {quota['request_count']} de {quota['request_limit']}", flush=True)
     if args.check:
         done = load_prices()
-        for house in HOUSES:
+        for house in (*HOUSES, ABROAD):
             print(f"   {house:10s} {sum(house in v for v in done.values()):,}")
         return
     began, failed = time.monotonic(), 0

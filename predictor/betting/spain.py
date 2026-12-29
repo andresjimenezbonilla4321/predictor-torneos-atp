@@ -207,14 +207,15 @@ def signals(path=DIR / "signals.csv"):
     return pd.read_csv(path)
 
 
-def load():
+def load(path=DIR / "signals.csv"):
+    """Partidos con precios y con la red guardada en `path`, desde el lado del primer jugador de OddsPapi."""
     matches = our_matches()
     f = link(load_fixtures(), matches)
     prices = load_prices()
     f = f[f["id"].isin(prices)]
     names = matches.loc[f["row"], [*KEY, "winner_name", "loser_name"]].reset_index(drop=True)
     d = pd.concat([f.reset_index(drop=True).drop(columns="round"), names], axis=1)
-    return orient(d.merge(signals().drop_duplicates(KEY), on=KEY, how="inner", validate="one_to_one")), prices
+    return orient(d.merge(signals(path).drop_duplicates(KEY), on=KEY, how="inner", validate="one_to_one")), prices
 
 
 # ------------------------------- informe -------------------------------
