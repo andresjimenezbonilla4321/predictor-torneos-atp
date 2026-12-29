@@ -63,8 +63,8 @@ def main():
         for low, high in zip(BANDS, BANDS[1:]):
             label = f"  valor de {low:.0%} a {high:.0%}" if np.isfinite(high) else f"  valor de más de {low:.0%}"
             part = clean[clean["value"].between(low, high, inclusive="left")]
-            say(f"   {label:36s} {describe(part)}   {(part['stake'] * part['profit']).sum() / (clean['stake'] * clean['profit']).sum():.0%} "
-                "del beneficio")
+            share = (part["stake"] * part["profit"]).sum() / (clean["stake"] * clean["profit"]).sum()
+            say(f"   {label:36s} {describe(part)}   {share:.0%} del beneficio")
         for year, part in clean.groupby("year"):
             say(f"   {f'  {year}':36s} {describe(part)}")
         gain = clean["stake"] * clean["profit"]

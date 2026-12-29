@@ -1,0 +1,31 @@
+¿SON DE VERDAD LOS PRECIOS DE LA ESTRATEGIA? | apertura de bet365, las demás casas + red, valor > 10 % | reserva final cerrada
+Aperturas sospechosas en 66,124 partidos: 543 cambiadas de lado y 81 aisladas
+
+   decidir, 2022-2023                        n al mes cuota  gana             ROI   sin retiradas             CLV  capital caída
+   todas                                   941     41  2.50   46%  +23.0 % ± 10.7  +23.0 % ± 10.9   +9.8 % ±  1.8     +70%    3%
+   solo las sospechosas                     40      2  2.05   52%  +13.8 % ± 41.6  +12.2 % ± 42.6  +38.8 % ± 29.4      +1%    1%
+   sin las sospechosas                     901     39  2.50   46%  +23.4 % ± 11.1  +23.4 % ± 11.3   +8.5 % ±  0.9     +68%    3%   CUMPLE
+     Sin decidir, ya sin las sospechosas:
+     valor de 10% a 15%                    493     21  2.37   47%  +12.0 % ± 12.4  +13.3 % ± 12.6   +4.7 % ±  0.9     +16%    5%   28% del beneficio
+     valor de 15% a 20%                    198      9  2.62   38%   +3.7 % ± 22.4   +4.1 % ± 22.8   +8.3 % ±  1.8      +2%    6%   3% del beneficio
+     valor de 20% a 30%                    140      6  3.20   51%  +61.7 % ± 29.8  +59.6 % ± 31.0  +14.0 % ±  2.3     +24%    2%   41% del beneficio
+     valor de más de 30%                    70      3  3.50   44%  +82.4 % ± 65.7  +79.5 % ± 69.7  +25.2 % ±  5.3     +15%    2%   27% del beneficio
+     2022                                  417     38  2.50   43%  +19.9 % ± 16.9  +19.8 % ± 17.3   +7.8 % ±  1.3     +23%    3%
+     2023                                  484     44  2.50   48%  +26.4 % ± 14.4  +26.6 % ± 14.7   +9.2 % ±  1.2     +37%    3%
+     sin el 1% que más gana                892     39  2.50   45%  +15.8 % ±  9.7  +15.6 % ±  9.9   +8.5 % ±  0.9     +41%    4%
+
+   confirmar, 2024-2026                      n al mes cuota  gana             ROI   sin retiradas             CLV  capital caída
+   todas                                 1,986     68  2.50   49%  +22.6 % ±  6.2  +20.8 % ±  6.3  +15.4 % ±  1.1    +202%    5%
+   solo las sospechosas                    143      5  2.10   66%  +62.9 % ± 26.8  +57.0 % ± 26.4  +34.3 % ± 10.7     +25%    1%
+   sin las sospechosas                   1,843     63  2.62   48%  +19.4 % ±  6.4  +18.1 % ±  6.5  +13.9 % ±  0.8    +142%    6%   CUMPLE
+     Sin decidir, ya sin las sospechosas:
+     valor de 10% a 15%                    932     32  2.30   50%   +9.5 % ±  7.8   +7.8 % ±  7.6   +9.1 % ±  0.7     +24%    7%   25% del beneficio
+     valor de 15% a 20%                    400     14  2.50   47%  +18.4 % ± 13.3  +18.4 % ± 13.7  +13.2 % ±  1.1     +20%    4%   20% del beneficio
+     valor de 20% a 30%                    323     11  3.00   48%  +36.4 % ± 17.4  +34.1 % ± 17.7  +18.2 % ±  1.5     +34%    5%   33% del beneficio
+     valor de más de 30%                   188      6  4.00   37%  +41.8 % ± 27.1  +42.1 % ± 28.2  +32.1 % ±  3.7     +21%    2%   22% del beneficio
+     2024                                  751     62  2.63   43%   +9.5 % ± 10.0   +8.7 % ± 10.2  +12.2 % ±  1.1     +19%    6%
+     2025                                  699     61  2.50   52%  +25.8 % ±  9.8  +24.4 % ± 10.0  +16.6 % ±  1.4     +56%    2%
+     2026                                  393     79  2.63   48%  +27.2 % ± 14.5  +25.4 % ± 15.0  +12.4 % ±  1.3     +30%    2%
+     sin el 1% que más gana              1,827     63  2.50   47%  +14.6 % ±  6.3  +13.5 % ±  6.4  +13.9 % ±  0.8     +92%    6%
+
+UMBRAL (sin las sospechosas, ROI por encima de 0 en los dos periodos): CUMPLE
