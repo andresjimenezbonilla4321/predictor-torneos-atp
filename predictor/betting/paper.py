@@ -199,10 +199,11 @@ def main():
     ledger = Ledger(args.file)
 
     if args.action == "add":
+        from predictor.common import newest
         from predictor.model.predict import Predictor
         from predictor.betting.staking import next_stake
         start = datetime.fromisoformat(args.start).astimezone(timezone.utc)
-        pr = Predictor(date=str(start.date()))
+        pr = Predictor(date=str(start.date()), folder=newest())
         a, b = pr.find_player(args.pick), pr.find_player(args.rival)
         p = float(pr.pairs_proba([(a, b)], args.surface, args.best_of, is_main=0 if args.challenger else 1)[0])
         stake = args.stake if args.stake is not None else next_stake(ledger, p, args.odds, start)
@@ -220,7 +221,7 @@ def main():
               f"valor esperado {p * args.odds - 1:+.1%}")
         if (age := (start.date() - pr.data_end.date()).days) > MAX_DATA_AGE:
             print(f"Aviso: los datos son de hace {age} días. Para apuntar partidos actuales, "
-                  "ejecuta antes: python -m predictor.pipeline --live")
+                  "ejecuta antes: python -m predictor.data.live")
     elif args.action == "settle":
         from predictor.markets.compare_odds import remove_margin
         bets = ledger.read("bet")

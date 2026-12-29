@@ -73,7 +73,7 @@ Un sistema profesional separa cinco capas. Esta tabla dice en qué se basa cada 
 
 | Capa | Qué hacen los profesionales | Aquí |
 |---|---|---|
-| 1. Datos | Fuentes vivas y todo fechado: qué se sabía y cuándo | Parcial: `--live` añade los partidos recientes; de las previas de Challenger y de los Futures solo se sabe quién ganó (D-01, M-06) |
+| 1. Datos | Fuentes vivas y todo fechado: qué se sabía y cuándo | Parcial: `live.py` trae los partidos hasta hoy; de las previas de Challenger y de los Futures solo se sabe quién ganó (D-01, M-06) |
 | 2. Modelo propio | Probabilidades calibradas sin mirar la cuota | **Hecho:** red neuronal, con la logística como referencia |
 | 3. Mercado | Combinar modelo y cuota en una segunda etapa, como [Benter (1994)](https://econpapers.repec.org/RePEc:wsi:wschap:9789812819192_0019) | Hecha y probada, pero su mejora sobre la cuota no se distingue del azar (K-03) |
 | 4. Apuesta | Mejor precio disponible y Kelly fraccionado | **Hecho, en papel:** un cuarto de Kelly con topes (B-03). Falta comparar el precio entre varias casas |
@@ -291,7 +291,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 | M-13 | Enseñar primer set, sets, hándicap y total de juegos, y medir cuánto se desvían con la red de hoy | Desviación media de un punto como mucho, o con IC 95 % que incluya el 0, en cada mercado. El que no cumpla se enseña diciendo cuánto se desvía | 0,5 | `en curso` |
 | M-14 | Separar la red: una aparte para el marcador, o una por mercado, en vez de una para todo; y la media de la de hoy con las especializadas | Mejora la media de los cuatro mercados en 2022–2023 con IC 95 % por torneos que excluya el 0, sin empeorar claramente ninguno, y se confirma en 2024 – 7 jun. 2026 | 0,5 | `en curso` |
 | M-15 | Un equipo de redes distintas para quién gana: la media de la de hoy con otras de memoria corta, más anchas o de tipo transformer | Mejora a la red de hoy en 2022–2023 con IC 95 % por torneos que excluya el 0, también frente a la de hoy con las mismas copias, y se confirma en 2024 – 7 jun. 2026 | 0,75 | `en curso` |
-| M-16 | ¿Se fía demasiado la red de quien vuelve de un parón largo? Y poner la web al día, porque sus datos acaban en junio de 2026 | Se corrige si la desviación tiene un IC 95 % por torneos que excluya el 0 en 2010–2023 y se repite, con el mismo signo, en 2024 – 7 jun. 2026 | 0,75 | `en curso` |
+| M-16 | ¿Se fía demasiado la red de quien vuelve de un parón largo? Y poner la web al día, porque sus datos acaban en junio de 2026 | Se corrige si la desviación tiene un IC 95 % por torneos que excluya el 0 en 2010–2023 y se repite, con el mismo signo, en 2024 – 7 jun. 2026 | 0,75 | **hecho** (real: 1 h). La red acierta de media con quien vuelve y no se corrige. La web ya usa los partidos hasta hoy |
 
 ### Fase 2: mercado (6 h)
 
@@ -448,7 +448,7 @@ Resultados en log-loss. "Mejora" es positiva si el cambio es mejor.
 | 29-12-2026 | M-13 | Hipótesis: la red en uso, que aprende el marcador con peso 0,3 y también de la WTA, reparte los sets y los juegos con una desviación media de un punto como mucho. En M-08, con otra red, fallaban tres mercados de siete. Se mide una vez, con la red entrenada hasta 2023, en los siete mercados de M-08 y mirando cada partido desde el favorito. No se ajusta nada con el resultado. Umbral, en cada mercado: diferencia media entre lo previsto y lo real con IC 95 % por torneos que incluya el 0, o de un punto como mucho | 2024 – 7 jun. 2026 | | |
 | 29-12-2026 | M-14 | Hipótesis: una red que solo se dedica al marcador lo reparte mejor que la de hoy, que se dedica sobre todo a acertar quién gana. Quién gana lo sigue diciendo la red de hoy. Dos variantes con la misma forma y los mismos datos: una red aparte para todo el marcador (peso 1 en sus cuatro salidas y 0,1 en el ganador) y cuatro redes, una por mercado (peso 1 en la suya y 0,1 en el ganador). Medida: log-loss del valor exacto de primer set, sets, total de juegos y diferencia de juegos, sabiendo quién ganó, y su media. Se elige con 2019–2021 (entrenando hasta 2018, 3 semillas) y se decide una vez con 2022–2023 (5 semillas). Si ninguna mejora en la selección, no se sigue. Añadido a petición del responsable con las redes ya entrenándose y antes de ver ninguna comparación: la media de la red de hoy con cada una de las dos variantes. Como juntar más redes ya mejora de por sí, una media solo se acepta si también gana a la red de hoy con el doble de copias. Umbral: mejora la media de los cuatro con IC 95 % por torneos que excluya el 0 y ninguno empeora de forma clara. Si cumple, se confirma en 2024 – 7 jun. 2026 | 2022–2023 | | |
 | 29-12-2026 | M-15 | Hipótesis: redes de forma distinta se equivocan en partidos distintos, así que su media acierta más que la media de cinco copias iguales. Tipos: la de hoy; una que solo lee los 32 últimos partidos; una más ancha (192 y 192 neuronas); un transformer de dos capas en vez de la GRU. De cada una se guarda también una versión «suave», con la media móvil de sus pesos (0,995) durante el afinado final. Candidatas: la de hoy en versión suave; la media de la de hoy con cada uno de los otros tipos; y la media de los cuatro. Se elige una con 2019–2021 (entrenando hasta 2018, 3 semillas) y se decide una vez con 2022–2023 (5 semillas). Umbral: mejora de log-loss del ganador con IC 95 % por torneos que excluya el 0 frente a la red de hoy, y mejora positiva frente a la de hoy con tantas copias como la media. Si cumple, se confirma en 2024 – 7 jun. 2026 | 2022–2023 | | |
-| 29-12-2026 | M-16 | Hipótesis, a partir de una queja del responsable (Sinner, parado desde julio de 2026, sigue ganando los torneos simulados): la red da demasiada probabilidad a quien vuelve de un parón largo. Se miran los partidos en los que un jugador lleva al menos 90 días sin jugar y su rival menos de 60, y también con 180 días. Los partidos del torneo de vuelta cuentan todos como vuelta. Además, como información: solo los que vuelven con Elo de 1.900 o más, y sus torneos segundo a cuarto tras la vuelta. Umbral: previsto menos real, desde quien vuelve, con IC 95 % por torneos que excluya el 0 en 2010–2023; se corrige solo si se repite con el mismo signo en 2024 – 7 jun. 2026 | 2010–2023 | | |
+| 29-12-2026 | M-16 | Hipótesis, a partir de una queja del responsable (Sinner, parado desde julio de 2026, sigue ganando los torneos simulados): la red da demasiada probabilidad a quien vuelve de un parón largo. Se miran los partidos en los que un jugador lleva al menos 90 días sin jugar y su rival menos de 60, y también con 180 días. Los partidos del torneo de vuelta cuentan todos como vuelta. Además, como información: solo los que vuelven con Elo de 1.900 o más, y sus torneos segundo a cuarto tras la vuelta. Umbral: previsto menos real, desde quien vuelve, con IC 95 % por torneos que excluya el 0 en 2010–2023; se corrige solo si se repite con el mismo signo en 2024 – 7 jun. 2026 | 2015–2023 (las predicciones año a año empiezan en 2015, no en 2010) | Previsto menos real: +0,7 ± 2,0 puntos tras 90 días (1.450 partidos) y +1,7 ± 2,9 tras 180 (682). Con Elo de 1.900 o más, +1,6 ± 4,8 (334) y +7,0 ± 10,3 (108). Torneos segundo a cuarto: +0,6 ± 1,5. En 2024 – 7 jun. 2026 el signo cambia en los partidos de vuelta: −1,0 ± 4,2 y −3,8 ± 6,0 | No cumple: no se corrige la red. Con los mejores jugadores hay pocos casos y no se descarta una desviación. El fallo era otro: la web usaba datos parados en junio de 2026, sin avisar, y no dejaba quitar a los lesionados. Corregidos los dos |
 | 29-12-2026 | V-07 | Escrito antes de ver precios de Betway, LeoVegas o Winamax, y antes de ver resultados de V-05; de bwin sí se había mirado, en 317 partidos y sin resultados, cuánto se aparta de Pinnacle. Hipótesis: las casas españolas no se mueven a la vez, y quien puede elegir entre cinco encuentra más a menudo una que paga más de lo justo. Sin modelo. Mismos partidos que V-05, en ganador y primer set. Regla: el primer momento, entre 24 horas y 30 minutos antes, en que la mejor cuota abierta de las cinco supera la justa de Pinnacle (sin margen, método de Shin) y en esa misma casa sigue por encima 5 minutos después; se paga la de esos 5 minutos después; una apuesta de 1 unidad por partido y mercado. Umbral, en cada mercado: ROI positivo con IC 95 % por torneos, corregido para dos pruebas, que excluya el 0, con y sin retiradas; precio mejor que el cierre de Pinnacle con IC 95 % que excluya el 0; y lo mismo sin las apuestas que pagan más de un 20 % por encima de lo justo, porque pueden ser errores que la casa anula. Además se cuenta, sin decidir con ello, cuántas salen de cada casa y cuántas siguen en pie 15 y 60 minutos después | 3 ene. – 7 jun. 2026 | Sin medir | Pendiente |
 
 ---
@@ -467,7 +467,8 @@ pip install -r requirements.txt
 ```bash
 python -m predictor.pipeline                     # descargar, calcular y entrenar (unos 20 min con GPU, más la descarga)
 python -m predictor.pipeline --backtest --odds   # añade el backtest de torneos y la comparación con cuotas
-python -m predictor.pipeline --live              # añade los partidos recientes: úsalo para predecir partidos actuales
+python -m predictor.data.live                    # pone los datos al día, sin entrenar: úsalo antes de predecir partidos actuales
+python -m predictor.pipeline --live              # lo mismo y, después, cierra las apuestas en papel
 python -m predictor.pipeline --skip-download     # usa los datos ya descargados
 python -m predictor.data.wta                     # solo los partidos femeninos con los que aprende la red (≈ 1,5 min)
 python -m predictor.pipeline --no-neural         # sin red neuronal: predice la regresión logística
@@ -491,12 +492,13 @@ python -m ruff check .                           # estilo
 # Un partido: quién gana, primer set, sets, hándicap y total de juegos (con --logistic, solo quién gana, con la regresión logística)
 python -m predictor.model.predict "Jannik Sinner" "Carlos Alcaraz" --surface Clay --best-of 5
 
-# Apuntar una apuesta en papel, sin dinero, por el primer jugador (con los datos al día: python -m predictor.pipeline --live)
+# Apuntar una apuesta en papel, sin dinero, por el primer jugador (con los datos al día: python -m predictor.data.live)
 python -m predictor.betting.paper add "Jannik Sinner" "Carlos Alcaraz" --odds 1.85 --where "Casa X" --start "2027-01-05 15:00" --surface Hard
 
 # Un torneo: con un cuadro concreto o con los N mejores por Elo
 python -m predictor.model.simulate_tournament --draw draws/ejemplo_16_clay.txt --surface Clay
 python -m predictor.model.simulate_tournament --top 32 --surface Grass --best-of 5 --out wimbledon.csv
+python -m predictor.model.simulate_tournament --top 32 --without "Jannik Sinner"      # sin los lesionados: el modelo no sabe quién lo está
 
 # Un torneo real del backtest
 python -m predictor.model.backtest_tournaments --show "Roland Garros" --year 2025
@@ -548,7 +550,8 @@ En tu ordenador se crean además `data/` (datos y tablas), `odds/`, `models/`, `
 
 | Carpeta de `predictor/` | Archivo | Función |
 |---|---|---|
-| `data/` | `data_set.py`, `tennismylife.py` | Partidos (también Futures), jugadores y rankings desde 2000; con `--live`, hasta la última semana |
+| `data/` | `data_set.py`, `tennismylife.py` | Partidos (también Futures), jugadores y rankings desde 2000, hasta junio de 2026 |
+| | `live.py` | Lo mismo hasta hoy, en `data/live/`: es lo que usan la web, `predict` y el simulador. No cambia las tablas con las que se mide |
 | | `clean_matches.py` | Limpieza, documentada en `reports/cleaning_report_matches.txt` |
 | | `compute_elo.py` | Elo general y por superficie; `--tune` ajusta los parámetros con 2005–2021 |
 | | `add_features.py`, `add_serve_stats.py` | Forma, descanso, cansancio, cara a cara, saque y resto |
@@ -627,8 +630,12 @@ cambios están en `predictor/visual/neuralt/neuralt.patch`. En la web, la pesta�
 
 **Limitaciones conocidas**
 
-- Con `--live` se aprende también de los partidos posteriores a junio de 2026 (Elo, historial), pero no se entrena ni se
-  mide con ellos: son la reserva final. Predice algo peor que con los datos completos: falta el marcador de las previas de
+- El modelo no lee noticias: no sabe quién está lesionado, operado o de baja. Solo ve los días que lleva sin jugar. En
+  «Torneo» se proponen como bajas los que llevan 90 días o más, y se pueden quitar o añadir a mano.
+- Desde junio de 2026 el ranking ATP de cada jugador es el de su último partido: a quien lleva meses sin jugar no se le
+  descuentan los puntos que ha perdido. Influye poco: a Sinner, pasar del n.º 1 al 10 le quita 1,5 puntos ante Alcaraz.
+- La web predice con los partidos hasta hoy (Elo, historial), pero no se entrena ni se mide con los posteriores a junio de
+  2026: son la reserva final. Predice algo peor que con los datos completos: falta el marcador de las previas de
   Challenger (D-01) y de los Futures (M-06), y no se sabe la superficie de las sedes nuevas de Futures.
 - Todos los partidos de un torneo comparten la fecha de inicio, así que el descanso se mide entre torneos.
   Usar el día real no mejora la red (M-04).
@@ -643,7 +650,7 @@ cambios están en `predictor/visual/neuralt/neuralt.patch`. En la web, la pesta�
 | Fuente | Uso | Situación (29-12-2026) |
 |---|---|---|
 | [Espejo de los datos de Jeff Sackmann](https://github.com/Aneeshers/tennis-sackmann-archive) | Partidos (también Futures y WTA), jugadores y rankings (en uso) | Copia fija del 25 de junio de 2026; el repositorio original devuelve 404. Licencia CC BY-NC-SA 4.0, **no comercial** |
-| [TennisMyLife](https://stats.tennismylife.org/tennis-match-database) | Partidos desde junio de 2026, con `--live` (D-01) | ATP y Challenger al día, con la fecha real de cada partido. Sin previas de Challenger y sin 25 torneos Challenger de 2024–2025. **Solo uso personal, educativo o de investigación, y sin redistribuir**: por eso `data/` no se sube a GitHub |
+| [TennisMyLife](https://stats.tennismylife.org/tennis-match-database) | Partidos desde junio de 2026, con `live.py` (D-01) | ATP y Challenger al día, con la fecha real de cada partido. Sin previas de Challenger y sin 25 torneos Challenger de 2024–2025. **Solo uso personal, educativo o de investigación, y sin redistribuir**: por eso `data/` no se sube a GitHub |
 | [Kaggle: dissfya](https://www.kaggle.com/datasets/dissfya/atp-tennis-2000-2023daily-pull) | Una cuota por partido del circuito principal (en uso) | Hasta el 1 de noviembre de 2026, sin hora. Son las de bet365, sin los partidos con retirada (comprobado en K-07) |
 | [OddsPapi](https://oddspapi.io/en/docs) | Cuotas con hora de unas 370 casas, 11 de ellas en versión española (V-02) | Histórico desde enero de 2026. [Sus condiciones](https://oddspapi.io/us/legal/terms) prohíben revender y redistribuir los datos; de guardarlos para uso propio no dicen nada. Necesita una clave personal, en `.env`, que no se sube |
 | [Tennis-Data](http://www.tennis-data.co.uk/alldata.php) | Cuotas de bet365, Pinnacle, Betfair Exchange y la mejor del mercado (K-07) | Circuito principal, 2022–2026, sin hora. La web pide que no entren programas: se descarga a mano y no se sube a GitHub |

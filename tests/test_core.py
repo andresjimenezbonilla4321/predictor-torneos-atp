@@ -392,6 +392,63 @@ def test_sets_and_games_agree_with_who_wins(best_of):
     assert len(f.handicap) == len(f.total) == 5 and [k for k, _ in f.sets][0] == f"{best_of // 2 + 1}–0"
 
 
+def test_live_data_replace_the_old_ones_only_if_every_step_works(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from predictor.data import live
+    monkeypatch.setattr(live, "LIVE_DIR", tmp_path / "live")
+    monkeypatch.setattr(live, "NEW", tmp_path / "nuevo")
+    (tmp_path / "live").mkdir()
+    (tmp_path / "live" / "antes.txt").write_text("sí")
+    fails = {"add_features"}
+
+    def run(order, cwd, env, stdout, **_):
+        step = order[4].split(".")[-1]
+        assert env["PREDICTOR_WORK_DIR"] == str(tmp_path / "nuevo")                  # nunca en las tablas con las que se mide
+        if step == "data_set":
+            print("Partidos: 3\nAVISO: no se ha podido bajar 2027.csv", file=stdout, flush=True)
+        return SimpleNamespace(returncode=int(step in fails))
+
+    monkeypatch.setattr(live.subprocess, "run", run)
+    with pytest.raises(RuntimeError, match="add_features"):
+        live.update(lambda _: None)
+    assert (tmp_path / "live" / "antes.txt").exists()
+    fails.clear()
+    assert live.update(lambda _: None) == ["no se ha podido bajar 2027.csv"]            # si falta algo, se dice
+    assert not (tmp_path / "live" / "antes.txt").exists()
+
+
+def test_two_players_never_share_a_ranking():
+    from predictor.data.tennismylife import rankings_from_matches
+    old = pd.DataFrame({"ranking_date": 20260601, "rank": [1, 2, 3], "player": [10, 20, 30], "points": [900, 800, 700]})
+    m = pd.DataFrame({"tourney_date": [20260629, 20261115], "winner_id": [10, 20], "winner_rank": [1, 1], "winner_rank_points": [900, 950],
+                      "loser_id": [40, 40], "loser_rank": [5, 4], "loser_rank_points": [500, 550]})
+    new = rankings_from_matches(old, m).query("ranking_date == 20261115").set_index("player")["rank"]
+    assert new.to_dict() == {20: 1, 10: 2, 30: 3, 40: 4}                  # el 10 era el primero en junio y no ha vuelto a jugar
+
+
+def test_download_accepts_a_file_with_an_encoding_mark(tmp_path, monkeypatch):
+    import io
+
+    from predictor.data import tennismylife as t
+    monkeypatch.setattr(t, "DIR", tmp_path)
+    monkeypatch.setattr(t.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"\xef\xbb\xbftourney_id,score\n1,6-0\n"))
+    assert t.download(2026, 2026) == [] and (tmp_path / "2026.csv").read_bytes().startswith(b"tourney_id")
+    monkeypatch.setattr(t, "MAX_AGE_HOURS", -1)
+    monkeypatch.setattr(t.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"<html>"))
+    assert len(t.download(2026, 2026)) == 3 and (tmp_path / "2026.csv").read_bytes().startswith(b"tourney_id")      # sigue la copia
+
+
+def test_injured_players_can_be_left_out():
+    from types import SimpleNamespace
+
+    from predictor.model.simulate_tournament import days_out, top_players
+    pr = SimpleNamespace(day=1000, elo={"gen_r": {1: 2300, 2: 2200, 3: 2100, 4: 2400}, "last_day": {1: 800, 2: 990, 3: 990, 4: 100}},
+                         current_elo=lambda p: pr.elo["gen_r"][p])
+    assert top_players(pr, 2) == [1, 2] and days_out(pr, 1) == 200                     # el 4 lleva más de un año fuera
+    assert top_players(pr, 2, without={1}) == [2, 3]
+
+
 def test_joined_circuits_do_not_mix():
     """Al unir los partidos masculinos y femeninos, cada partido conserva sus entradas y su historial."""
     from predictor.model.neural import join, prepare

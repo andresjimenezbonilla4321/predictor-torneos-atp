@@ -4,8 +4,11 @@ import pandas as pd
 import streamlit as st
 
 from predictor.common import ROOT
-from predictor.model.simulate_tournament import BYE, read_draw, simulate_draw, top_players
+from predictor.model.simulate_tournament import BYE, days_out, read_draw, simulate_draw, top_players
 from predictor.web.shared import SURFACES
+
+
+LONG_OUT = 90              # días sin jugar a partir de los que se propone como baja
 
 
 def show(pr, ids, labels):
@@ -38,7 +41,7 @@ def choose_players(pr, mode, ids, labels):
     entries, seed_by_elo, error = None, True, None
     if mode == "Los mejores por Elo":
         n_top = st.slider("Número de jugadores (se colocan como cabezas de serie por Elo; huecos = BYE)", 4, 128, 32)
-        entries = top_players(pr, n_top)
+        entries = top_players(pr, n_top, without=absent(pr, n_top))
     elif mode == "Elegir jugadores":
         chosen = st.multiselect("Jugadores (se colocan como cabezas de serie por Elo)", ids,
                                 default=ids[:8], format_func=labels.get)
@@ -55,6 +58,18 @@ def choose_players(pr, mode, ids, labels):
         except ValueError as e:
             error = str(e)
     return entries, seed_by_elo, error
+
+
+def absent(pr, n):
+    """Quién no va a jugar. La red no lee noticias: se proponen los que llevan mucho parados, y se pueden quitar o añadir otros."""
+    top = top_players(pr, 2 * n)
+    out = [p for p in top[:n] if days_out(pr, p) >= LONG_OUT]
+    chosen = st.multiselect(
+        "Bajas: lesionados o que no van a jugar", top, default=out, key=f"t_out_{pr.date.date()}_{n}",
+        format_func=lambda p: f"{pr.name(p)} · {days_out(pr, p)} días desde su último torneo",
+        help=f"El modelo no sabe quién está lesionado. Se proponen los que llevan {LONG_OUT} días o más sin jugar; quítalos de la "
+             "lista si van a volver.")
+    return set(chosen)
 
 
 def results(res):

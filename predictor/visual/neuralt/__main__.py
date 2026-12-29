@@ -31,8 +31,9 @@ def main():
 
     from predictor.visual.matches import future, played
     if args.players:
+        from predictor.common import newest
         from predictor.model.predict import Predictor
-        pr = Predictor(date=args.date)
+        pr = Predictor(date=args.date, folder=newest())
         a, b = map(pr.find_player, args.players)
         f = pr.forecast(a, b, args.surface, args.best_of, int(not args.challenger))
         model, matches = pr.neural, [future(pr, a, b, args.surface, not args.challenger, f)]

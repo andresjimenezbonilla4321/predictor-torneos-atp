@@ -24,7 +24,7 @@ from predictor.common import ROOT, close_reserve
 URL = "https://stats.tennismylife.org/data/"
 DIR = ROOT / "data" / "raw" / "tennismylife"
 FILES = {"main": "{}.csv", "challenger": "{}_challenger.csv", "qualifying": "atp_quali/{}_atp_quali.csv"}
-MAX_AGE_HOURS = 20            # el fichero del año en curso se vuelve a descargar si es más antiguo
+MAX_AGE_HOURS = 20            # los ficheros de los dos últimos años se vuelven a descargar si son más antiguos
 NEW_ID = 10_000_000           # los identificadores de jugadores nuevos empiezan aquí
 MAX_BIRTH_GAP = 30            # días de diferencia admitidos entre fechas de nacimiento
 MIN_SHARE = 0.8               # sin fecha de nacimiento, parte de los partidos comunes que debe señalar al mismo jugador
@@ -32,18 +32,19 @@ MIN_SHARE = 0.8               # sin fecha de nacimiento, parte de los partidos c
 
 # ------------------------------- descarga y lectura -------------------------------
 def download(first_year, last_year):
-    """Descarga lo que falte y refresca el último año. Devuelve los ficheros que no se han podido bajar."""
+    """Descarga lo que falte y refresca los dos últimos años: en enero aún pueden faltar partidos de diciembre. Devuelve los
+    ficheros que no se han podido bajar."""
     failed = []
     for year in range(first_year, last_year + 1):
         for pattern in FILES.values():
             path = DIR / pattern.format(year)
-            old = not path.exists() or (year == last_year and time.time() - path.stat().st_mtime > MAX_AGE_HOURS * 3600)
+            old = not path.exists() or (year >= last_year - 1 and time.time() - path.stat().st_mtime > MAX_AGE_HOURS * 3600)
             if not old:
                 continue
             try:
                 req = urllib.request.Request(URL + pattern.format(year), headers={"User-Agent": "Mozilla/5.0"})
                 with urllib.request.urlopen(req, timeout=120) as resp:
-                    body = resp.read()
+                    body = resp.read().removeprefix(b"\xef\xbb\xbf")          # a veces empieza con una marca de codificación
                 if not body.startswith(b"tourney_id"):
                     raise ValueError("no es el CSV esperado")
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -207,7 +208,8 @@ def extend(base, players, since=None):
 def rankings_from_matches(rankings, matches):
     """
     TennisMyLife no publica el ranking semanal, pero sí el de cada jugador en cada partido. Se añade una semana
-    con el último valor conocido de cada uno, para que las predicciones no usen un ranking antiguo.
+    con el último valor conocido de cada uno, para que las predicciones no usen un ranking antiguo. Si dos coinciden en
+    un puesto, es de quien lo tenía más tarde, y el otro (quizá lleva meses sin jugar) baja al siguiente.
     """
     last = rankings["ranking_date"].max()
     recent = matches[matches["tourney_date"] > last]
@@ -217,8 +219,9 @@ def rankings_from_matches(rankings, matches):
                       .set_axis(["date", "player", "rank", "points"], axis=1) for s in ("winner", "loser")])
     seen = seen.dropna(subset=["rank"]).sort_values("date").drop_duplicates("player", keep="last")
     old = rankings[(rankings["ranking_date"] == last) & ~rankings["player"].isin(seen["player"])]
-    week = pd.concat([seen[["player", "rank", "points"]], old[["player", "rank", "points"]]])
-    return pd.concat([rankings, week.assign(ranking_date=recent["tourney_date"].max())], ignore_index=True)
+    week = pd.concat([seen, old.assign(date=last)]).sort_values(["rank", "date"], ascending=[True, False], kind="stable")
+    week = week.assign(rank=range(1, len(week) + 1), ranking_date=recent["tourney_date"].max())
+    return pd.concat([rankings, week[rankings.columns]], ignore_index=True)
 
 
 def check(base, players, first="2024-01-01"):

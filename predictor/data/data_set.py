@@ -27,6 +27,7 @@ BASE = "https://raw.githubusercontent.com/Aneeshers/tennis-sackmann-archive/main
 START_YEAR = 2000
 END_YEAR = 2026
 RAW = ROOT / "data" / "raw" / "sackmann"
+WARNING = "AVISO: "           # live.py busca estas líneas para enseñarlas
 
 YEARS = range(START_YEAR, END_YEAR + 1)
 
@@ -98,12 +99,14 @@ def main():
         failed = tennismylife.download(END_YEAR - 4, max(END_YEAR, date.today().year))
         matches, _ = tennismylife.extend(matches, players)
         rankings = tennismylife.rankings_from_matches(rankings, matches)
-        print(f"Añadidos de TennisMyLife: {len(matches) - n:,} partidos | descargas fallidas: {failed if failed else 'ninguna'}")
+        print(f"Añadidos de TennisMyLife: {len(matches) - n:,} partidos")
+        if failed:
+            print(f"{WARNING}no se ha podido bajar {', '.join(name for name, _ in failed)}; se usa la copia anterior, si la hay")
         # las previas de Challenger y los Futures, que TennisMyLife no tiene, salen de Kalshi (solo quién ganó)
         try:
             kalshi.update_events()
         except (OSError, RuntimeError) as e:
-            print("Kalshi no responde; se usa lo ya descargado:", e)
+            print(f"{WARNING}Kalshi no responde; se usa lo ya descargado ({e})")
         if (kalshi.DIR / "markets.csv.gz").exists():
             events = kalshi.load_events(("challenger",), open_reserve=True)
             extra = kalshi.qualifying_results(matches, events[events["start"] > last + pd.Timedelta(days=4)])

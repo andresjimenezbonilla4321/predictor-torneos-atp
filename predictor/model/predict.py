@@ -10,9 +10,11 @@ Uso:
   python -m predictor.model.predict "Jannik Sinner" "Carlos Alcaraz" --surface Clay --best-of 5
   python -m predictor.model.predict Sinner Alcaraz --surface Grass --date 2026-06-29
 
+Antes, para conocer los últimos resultados:  python -m predictor.data.live
+
 Desde Python:
   from predictor.model.predict import Predictor
-  pr = Predictor(date="2026-06-08")
+  pr = Predictor(date="2026-06-08")          # con folder=common.newest(), los datos hasta hoy
   pr.match_proba("Sinner", "Alcaraz", surface="Clay", best_of=5)
 
 Las características se calculan con las MISMAS funciones de common.py que se usaron
@@ -28,11 +30,11 @@ import numpy as np
 import pandas as pd
 
 from predictor.common import (LAYOFF_CAP, MODELS_DIR, START_RATING, TABLES, expected, history_state, inactivity_shrink,
-                              load_state, make_features, serve_state, to_day)
+                              load_state, make_features, newest, serve_state, to_day)
 from predictor.data.compute_elo import elo_trend
 
 SURFACES = ("Hard", "Clay", "Grass", "Carpet")
-DEFAULT_DAYS_AFTER_DATA = 7    # sin --date: la semana siguiente al último torneo de los datos
+DEFAULT_DAYS_AFTER_DATA = 7    # sin --date ni datos al día: la semana siguiente al último torneo
 
 
 def normalize(text):
@@ -42,34 +44,34 @@ def normalize(text):
 
 
 class Predictor:
-    def __init__(self, date=None, model_path=MODELS_DIR / "best_model.joblib", use_neural=True):
-        self.elo = load_state("elo")
-        self.hist = load_state("history")
-        self.serve = load_state("serve")
+    def __init__(self, date=None, model_path=MODELS_DIR / "best_model.joblib", use_neural=True, folder=None):
+        """folder: common.newest() para usar los datos hasta hoy; sin ella, los de medir el modelo, hasta junio de 2026."""
+        self.elo, self.hist, self.serve = (load_state(name, folder) for name in ("elo", "history", "serve"))
         bundle = joblib.load(model_path)
         self.model, self.features, self.model_name = bundle["model"], bundle["features"], bundle["name"]
         self.neural = None
         if use_neural and (MODELS_DIR / "neural_final.pt").exists():
             from predictor.model.neural import NeuralModel
-            self.neural, self.sequences = NeuralModel.load("neural_final"), load_state("sequences")
+            self.neural, self.sequences = NeuralModel.load("neural_final"), load_state("sequences", folder)
             self.model_name = self.neural.name
 
         self.data_end = pd.Timestamp(self.elo["last_date"])
-        self.date = pd.Timestamp(date) if date else self.data_end + pd.Timedelta(days=DEFAULT_DAYS_AFTER_DATA)
+        today = pd.Timestamp.today().normalize() if folder else self.data_end + pd.Timedelta(days=DEFAULT_DAYS_AFTER_DATA)
+        self.date = pd.Timestamp(date) if date else today
         if self.date < self.data_end:
             print(f"Aviso: la fecha {self.date.date()} es anterior al fin de los datos ({self.data_end.date()}); "
                   "el estado de los jugadores ya incluye partidos posteriores.")
         self.day = int(to_day([self.date.to_datetime64()])[0])
 
         # jugadores
-        p = pd.read_csv(TABLES / "atp_players.csv", low_memory=False)
+        p = pd.read_csv((folder or TABLES) / "atp_players.csv", low_memory=False)
         p["name"] = (p["name_first"].fillna("") + " " + p["name_last"].fillna("")).str.strip()
         p["key"] = p["name"].map(normalize)
         p["n_matches"] = p["player_id"].map(self.elo["gen_n"]).fillna(0).astype(int)
         self.players = p.set_index("player_id")
 
         # ranking: la última semana publicada antes de la fecha
-        r = pd.read_csv(TABLES / "atp_rankings.csv")
+        r = pd.read_csv((folder or TABLES) / "atp_rankings.csv")
         date_int = int(self.date.strftime("%Y%m%d"))
         last = r.loc[r["ranking_date"] <= date_int, "ranking_date"].max()
         self.ranking_date = last
@@ -209,10 +211,10 @@ def main():
     ap.add_argument("--best-of", type=int, default=3, choices=[3, 5])
     ap.add_argument("--challenger", action="store_true", help="partido de un torneo Challenger")
     ap.add_argument("--logistic", action="store_true", help="usar la regresión logística en vez de la red neuronal")
-    ap.add_argument("--date", help="fecha del partido (AAAA-MM-DD). Por defecto: 1 semana tras el fin de los datos")
+    ap.add_argument("--date", help="fecha del partido (AAAA-MM-DD). Por defecto: hoy")
     args = ap.parse_args()
 
-    pr = Predictor(date=args.date, use_neural=not args.logistic)
+    pr = Predictor(date=args.date, use_neural=not args.logistic, folder=newest())
     a, b = pr.find_player(args.player_a), pr.find_player(args.player_b)
     p = float(pr.pairs_proba([(a, b)], args.surface, args.best_of, is_main=0 if args.challenger else 1)[0])
     pa, pb = pr.profile(a, args.surface), pr.profile(b, args.surface)

@@ -19,6 +19,7 @@ WORK_DIR = os.environ.get("PREDICTOR_WORK_DIR")         # wta.py repite el cálc
 TABLES = Path(WORK_DIR or ROOT / "data" / "tables")     # tablas de partidos y predicciones: una por paso
 REPORTS = Path(WORK_DIR or ROOT / "reports")            # informes
 STATE_DIR = Path(WORK_DIR or ROOT) / "state"            # estado final de cada jugador, para predecir el futuro
+LIVE_DIR = ROOT / "data" / "live"                       # lo mismo que TABLES y STATE_DIR, con los partidos hasta hoy (live.py)
 MODELS_DIR = ROOT / "models"                            # modelos entrenados
 WTA_SERVE = ROOT / "data" / "wta" / "atp_matches_serve.csv"    # partidos femeninos, solo para entrenar la red
 
@@ -250,8 +251,13 @@ def save_state(name, obj):
         pickle.dump(obj, fh, protocol=pickle.HIGHEST_PROTOCOL)
 
 
-def load_state(name):
-    path = STATE_DIR / f"{name}.pkl"
+def newest():
+    """La carpeta con los datos hasta hoy, si live.py la ha preparado; si no, None: los de medir el modelo, hasta junio de 2026."""
+    return LIVE_DIR if (LIVE_DIR / "state" / "sequences.pkl").exists() else None
+
+
+def load_state(name, folder=None):
+    path = (folder / "state" if folder else STATE_DIR) / f"{name}.pkl"
     if not path.exists():
         raise FileNotFoundError(f"No existe {path}. Ejecuta antes el pipeline: python -m predictor.pipeline")
     with open(path, "rb") as fh:

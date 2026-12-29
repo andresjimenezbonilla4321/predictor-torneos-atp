@@ -15,6 +15,9 @@ Uso:
   # los N mejores jugadores activos por Elo, cuadro con cabezas de serie
   python -m predictor.model.simulate_tournament --top 32 --surface Grass --best-of 5
 
+  # sin los lesionados
+  python -m predictor.model.simulate_tournament --top 32 --without "Jannik Sinner"
+
 Opciones: --sims 20000  --date AAAA-MM-DD  --out resultado.csv  --seed 0
 
 Nota: se usa el estado de cada jugador ANTES del torneo para todas las rondas
@@ -26,6 +29,7 @@ import math
 import numpy as np
 import pandas as pd
 
+from predictor.common import newest
 from predictor.model.predict import Predictor
 
 BYE = -1
@@ -92,10 +96,14 @@ def simulate(prob, slots, sims, rng):
     return reach[:n]
 
 
-def top_players(pr, n, active_days=365):
-    """Los n mejores jugadores activos (han jugado en el último año) por Elo actual."""
-    last = pr.elo["last_day"]
-    active = [p for p in pr.elo["gen_r"] if pr.day - last.get(p, -10**9) <= active_days]
+def days_out(pr, p):
+    """Días desde que empezó su último torneo."""
+    return pr.day - pr.elo["last_day"].get(p, -10**9)
+
+
+def top_players(pr, n, active_days=365, without=()):
+    """Los n mejores jugadores activos (han jugado en el último año) por Elo actual, menos los de without."""
+    active = [p for p in pr.elo["gen_r"] if days_out(pr, p) <= active_days and p not in without]
     return sorted(active, key=lambda p: -pr.current_elo(p))[:n]
 
 
@@ -159,18 +167,19 @@ def main():
     src.add_argument("--top", type=int, help="usar los N mejores jugadores activos por Elo")
     ap.add_argument("--seed-by-elo", action="store_true",
                     help="reordenar a los jugadores como cabezas de serie por Elo (con --top siempre)")
+    ap.add_argument("--without", nargs="*", default=[], metavar="jugador", help="con --top, jugadores que no van: lesiones y bajas")
     ap.add_argument("--surface", default="Hard", choices=["Hard", "Clay", "Grass", "Carpet"])
     ap.add_argument("--best-of", type=int, default=3, choices=[3, 5])
     ap.add_argument("--challenger", action="store_true", help="torneo Challenger (por defecto, circuito principal)")
     ap.add_argument("--sims", type=int, default=20000)
-    ap.add_argument("--date", help="fecha del torneo (AAAA-MM-DD). Por defecto: 1 semana tras el fin de los datos")
+    ap.add_argument("--date", help="fecha del torneo (AAAA-MM-DD). Por defecto: hoy")
     ap.add_argument("--seed", type=int, default=0, help="semilla aleatoria (para repetir resultados)")
     ap.add_argument("--out", help="guardar la tabla de resultados en CSV")
     args = ap.parse_args()
 
-    pr = Predictor(date=args.date)
+    pr = Predictor(date=args.date, folder=newest())
     if args.top:
-        entries, seed_by_elo = top_players(pr, args.top), True
+        entries, seed_by_elo = top_players(pr, args.top, without={pr.find_player(x) for x in args.without}), True
     else:
         entries = [BYE if e.upper() == "BYE" else pr.find_player(e) for e in read_draw(args.draw)]
         seed_by_elo = args.seed_by_elo
