@@ -16,6 +16,7 @@ La red es la entrenada hasta 2023, sin reajustar. Es un ejercicio: no se sabe cu
 OddsPapi tarda en ver un cambio, la señal 2 puede comprar un precio que ya no estaba.
 
 Entrada : odds/oddspapi/ (oddspapi.py), atp_matches_serve.csv, atp_matches_clean.csv y models/neural_trainval.pt
+          (las probabilidades se guardan la primera vez en odds/oddspapi/signals.csv)
 Salida  : spain_report.txt
 """
 import re
@@ -23,11 +24,11 @@ import re
 import numpy as np
 import pandas as pd
 
-from common import close_reserve
+from common import RESERVE_START
 from compare_odds import remove_margin
 from evaluate import paired
 from kalshi import same_player, tokens
-from oddspapi import FIRST_SET, SIDES, WINNER, link, load_fixtures, load_prices, our_matches
+from oddspapi import DIR, FIRST_SET, SIDES, WINNER, link, load_fixtures, load_prices, our_matches
 
 HOUSE, SHARP = "bwin.es", "pinnacle"
 MARKETS = {WINNER: "ganador", FIRST_SET: "primer set"}
@@ -190,23 +191,30 @@ def orient(d):
     return d.assign(target=a_won.astype(float), set_A=view(set_w), p_A=view(d["p_w"]), set_p_A=view(p_set), **extra)
 
 
+def signals(path=DIR / "signals.csv"):
+    """
+    Probabilidades de la red para 2026. Se calculan una vez y se guardan: así la prueba usa siempre la red que había cuando se
+    escribió en el registro, aunque después se entrene otra.
+    """
+    if not path.exists():
+        from neural import NeuralModel, prepare      # aquí, para que los tests no necesiten la red
+        data, k, _ = prepare(pd.read_csv("atp_matches_serve.csv", low_memory=False, parse_dates=["tourney_date"]))
+        rows = np.where(((k["tourney_date"] >= "2025-12-20") & (k["tourney_date"] < RESERVE_START)).to_numpy())[0]
+        net = NeuralModel.load("neural_trainval")
+        q = net.first_set_if_won(data, rows)
+        k.iloc[rows][[*KEY, "is_retirement", "score", "best_of"]].assign(
+            p_w=net.winner_proba(data, rows), set_if_w=q[:, 0], set_if_l=q[:, 1], set_w=data["score"][rows, 0]).to_csv(path, index=False)
+    return pd.read_csv(path)
+
+
 def load():
-    from neural import NeuralModel, prepare      # aquí, para que los tests no necesiten la red
     matches = our_matches()
     f = link(load_fixtures(), matches)
     prices = load_prices()
     f = f[f["id"].isin(prices)]
     names = matches.loc[f["row"], [*KEY, "winner_name", "loser_name"]].reset_index(drop=True)
     d = pd.concat([f.reset_index(drop=True).drop(columns="round"), names], axis=1)
-    data, k, _ = prepare(pd.read_csv("atp_matches_serve.csv", low_memory=False, parse_dates=["tourney_date"]))
-    rows = np.where((k["tourney_date"] >= "2025-12-20").to_numpy())[0]
-    rows = rows[close_reserve(k.iloc[rows].assign(at=np.arange(len(rows))), "tourney_date")["at"].to_numpy()]
-    net = NeuralModel.load("neural_trainval")
-    q = net.first_set_if_won(data, rows)
-    p = k.iloc[rows][[*KEY, "is_retirement", "is_qualifying", "score", "best_of"]].assign(
-        p_w=net.winner_proba(data, rows), set_if_w=q[:, 0], set_if_l=q[:, 1], set_w=data["score"][rows, 0])
-    d = d.merge(p[p["is_qualifying"] == 0].drop_duplicates(KEY), on=KEY, how="inner", validate="one_to_one")
-    return orient(d), prices
+    return orient(d.merge(signals().drop_duplicates(KEY), on=KEY, how="inner", validate="one_to_one")), prices
 
 
 # ------------------------------- informe -------------------------------
