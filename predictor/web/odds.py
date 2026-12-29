@@ -131,5 +131,5 @@ def explanation():
             "aviso.\n\n"
             "Ejemplo: si el precio justo es 2,00 y una casa paga 2,30, paga un 15 % de más.")
         st.caption("Está en prueba. Con los precios de salida de bet365 entre 2022 y junio de 2026, esta regla habría ganado sobre el "
-                   "papel. Falta saber si en las casas españolas el precio aguanta hasta que alguien puede cogerlo, y las casas suelen "
-                   "limitar a quien gana. Un aviso no es un consejo de apuesta.")
+                   "papel. En cinco casas españolas, entre enero y junio de 2026, no se ha demostrado que gane: +3,5 % en 431 apuestas, con "
+                   "un margen de error de 15 puntos. Además, las casas suelen limitar a quien gana. Un aviso no es un consejo de apuesta.")
