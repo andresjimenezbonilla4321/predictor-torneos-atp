@@ -45,6 +45,8 @@ SCORE_WEIGHT = 0.3                                       # peso del marcador al 
 SCORES = {"set1": (0, 2), "lost3": (0, 2), "lost5": (0, 3), "games3": (12, 28), "games5": (18, 48), "margin3": (-7, 20),
           "margin5": (-9, 28)}
 N_SCORES = sum(n for _, n in SCORES.values())
+SCORE_AT = {name: slice(start, start + n) for (name, (_, n)), start in      # dónde está cada una entre las N_SCORES salidas
+            zip(SCORES.items(), np.cumsum([0, *(n for _, n in SCORES.values())]))}
 # -----------------------------------------------------------------
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
@@ -295,18 +297,33 @@ class NeuralModel:
         return self._proba(z, calibrated)
 
     @torch.no_grad()
+    def past_scores(self, data, rows):
+        """
+        Cómo se esperaba el marcador de cada partido histórico: (partidos, 2, N_SCORES) probabilidades, primero si gana el
+        ganador real y después si hubiera ganado el otro. scores.py las junta en primer set, sets y juegos.
+        """
+        t = _to_device(data, self.scale)
+        out = []
+        for i in torch.as_tensor(rows, device=DEVICE).split(4096):
+            out.append(torch.stack([torch.stack([_score_proba(s) for s in _forward(n, t, i, with_score="both")[1]], 1)
+                                    for n in self.nets]).mean(0))
+        return torch.cat(out).double().cpu().numpy()
+
     def first_set_if_won(self, data, rows):
         """
         Dos columnas por partido: probabilidad de que el ganador real se lleve el primer set si gana el partido, y lo mismo
         para el perdedor si lo hubiera ganado él. Con p = probabilidad de ganar de A, la de que A gane el primer set es
         p · (la suya) + (1 - p) · (1 - la del rival).
         """
-        t = _to_device(data, self.scale)
-        out = []
-        for i in torch.as_tensor(rows, device=DEVICE).split(4096):
-            out.append(torch.stack([torch.stack([torch.softmax(s[:, :2], 1)[:, 1] for s in _forward(n, t, i, with_score="both")[1]], 1)
-                                    for n in self.nets]).mean(0))
-        return torch.cat(out).double().cpu().numpy()
+        return self.past_scores(data, rows)[:, :, SCORE_AT["set1"]][:, :, 1]
+
+    def _read(self, static, history, surface, is_main, best_of, day):
+        """Cada red con la ficha que hace de cada jugador, que se lee una sola vez, y lo que se sabe del partido."""
+        n = len(static)
+        ctx = _tensor(np.repeat(context_features([surface], [is_main], [best_of]), n, axis=0))
+        args = [_tensor(x) for x in (static, *pad_history(history), np.full(n, day), np.repeat(surface_code(surface), n))]
+        for net in self.nets:
+            yield net, net.player(*args, ctx), ctx
 
     @torch.no_grad()
     def pairs_proba(self, static, history, ia, ib, diffs, surface, is_main, best_of, day, calibrated=True):
@@ -314,18 +331,20 @@ class NeuralModel:
         Probabilidad de que ia[k] gane a ib[k] en un mismo torneo. static: (jugadores, N_STATIC);
         history: lista de (tokens, días, superficies) de cada jugador; diffs: make_features de cada pareja.
         """
-        n = len(static)
-        tok, tday, tsurf = pad_history(history)
-        T = lambda x: torch.as_tensor(np.asarray(x), device=DEVICE)
-        ctx = T(np.repeat(context_features([surface], [is_main], [best_of]), n, axis=0))
-        args = (T(static), T(tok), T(tday), T(tsurf), T(np.full(n, day)), T(np.repeat(surface_code(surface), n)), ctx)
-        ia, ib, d = T(ia), T(ib), T((np.asarray(diffs, dtype=np.float32) / self.scale))
-        zs = []
-        for net in self.nets:
-            u = net.player(*args)                         # cada jugador se resume una sola vez
-            zs.append(torch.cat([net.versus(u[a], u[b], ctx[a], dd)
-                                 for a, b, dd in zip(ia.split(65536), ib.split(65536), d.split(65536))]))
+        pairs = [x.split(65536) for x in (_tensor(ia), _tensor(ib), _tensor(np.asarray(diffs, dtype=np.float32) / self.scale))]
+        zs = [torch.cat([net.versus(u[a], u[b], ctx[a], d) for a, b, d in zip(*pairs)])
+              for net, u, ctx in self._read(static, history, surface, is_main, best_of, day)]
         return self._proba(torch.stack(zs).mean(0), calibrated)
+
+    @torch.no_grad()
+    def pair_scores(self, static, history, diffs, surface, is_main, best_of, day):
+        """Lo mismo que past_scores para un partido por jugar entre los dos jugadores de static: (2, N_SCORES)."""
+        d, out = _tensor(np.asarray(diffs, dtype=np.float32) / self.scale).reshape(1, -1), []
+        for net, u, ctx in self._read(static, history, surface, is_main, best_of, day):
+            a, b = u[:1], u[1:]
+            z = net.versus(a, b, ctx[:1], d)
+            out.append(torch.cat([_score_proba(net.scores(a, b, ctx[:1], z)), _score_proba(net.scores(b, a, ctx[:1], -z))]))
+        return torch.stack(out).mean(0).double().cpu().numpy()
 
     def _proba(self, z, calibrated):
         p = torch.sigmoid(z.double()).cpu().numpy()
@@ -349,6 +368,15 @@ class NeuralModel:
             net.load_state_dict(sd)
             nets.append(net.eval())
         return cls(nets, b["scale"].cpu().numpy(), b["a"], b["trained_until"])
+
+
+def _tensor(x):
+    return torch.as_tensor(np.asarray(x), device=DEVICE)
+
+
+def _score_proba(scores):
+    """De las salidas de marcador a probabilidades: las de cada grupo de SCORES suman 1."""
+    return torch.cat([torch.softmax(part, 1) for part in scores.split([n for _, n in SCORES.values()], 1)], 1)
 
 
 def score_base(labels):

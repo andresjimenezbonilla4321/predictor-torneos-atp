@@ -29,6 +29,9 @@ class SafeNetwork:
     def pairs_proba(self, *args, **kw):
         return network_thread().submit(self.network.pairs_proba, *args, **kw).result()
 
+    def pair_scores(self, *args, **kw):
+        return network_thread().submit(self.network.pair_scores, *args, **kw).result()
+
 
 @st.cache_resource(show_spinner="Cargando modelo y estado de los jugadores…")
 def get_predictor(date):

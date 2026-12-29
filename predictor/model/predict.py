@@ -179,6 +179,15 @@ class Predictor:
             static, [self.sequences.get(p) for p in ids], [pos[a] for a, _ in pairs], [pos[b] for _, b in pairs],
             X.to_numpy(), surface, is_main, best_of, self.day)
 
+    def forecast(self, a, b, surface, best_of, is_main=1):
+        """Quién gana, primer set, sets, hándicap y total de juegos (scores.Forecast), desde el lado de a. Solo con la red."""
+        from predictor.model.neural import static_features
+        from predictor.model.scores import forecast
+        X, ids, state = self.pair_features([(a, b)], surface, best_of, is_main=is_main)
+        scores = self.neural.pair_scores(static_features(state), [self.sequences.get(p) for p in ids], X.to_numpy(), surface,
+                                         is_main, best_of, self.day)
+        return forecast(self.pairs_proba([(a, b)], surface, best_of, is_main=is_main)[0], scores, best_of)
+
     def logistic_proba(self, a, b, surface, best_of, is_main=1):
         """La misma predicción con la regresión logística, que sí se puede desglosar por factores."""
         neural, self.neural = self.neural, None
@@ -224,6 +233,17 @@ def main():
     print(f"  {'Cara a cara (victorias)':28s} {pr.hist['h2h'].get((a, b), 0):>22d} {pr.hist['h2h'].get((b, a), 0):>22d}")
     print(f"\n  Solo Elo:  {na} {expected(pa['elo'], pb['elo']) * 100:.1f} %")
     print(f"  MODELO:    {na} {p * 100:.1f} %   |   {nb} {(1 - p) * 100:.1f} %")
+    if pr.neural is not None:
+        print_scores(pr.forecast(a, b, args.surface, args.best_of, 0 if args.challenger else 1), na, nb)
+
+
+def print_scores(f, na, nb):
+    line = lambda x: f"{x:+.1f}".replace(".", ",").replace("-", "−")
+    print("\n  Sets y juegos (orientativo, si el partido se termina)")
+    print(f"  Primer set:        {na} {f.first_set:.1%}   |   {nb} {1 - f.first_set:.1%}")
+    print("  Sets:              " + "   ".join(f"{score} {p:.1%}" for score, p in f.sets) + f"   (los de {na}, primero)")
+    print(f"  Hándicap de {na}: " + "   ".join(f"{line(h)} juegos {p:.1%}" for h, p in f.handicap))
+    print("  Total de juegos:   " + "   ".join(f"más de {line(x)[1:]} {p:.1%}" for x, p in f.total))
 
 
 if __name__ == "__main__":

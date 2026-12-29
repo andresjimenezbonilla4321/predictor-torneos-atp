@@ -362,6 +362,36 @@ def test_score_outputs_only_help_to_train():
     assert net.linear.weight.grad is None and net.duel[-1].weight.grad is None         # no toca las capas que deciden quién gana
 
 
+@pytest.mark.parametrize("best_of", [3, 5])
+def test_sets_and_games_agree_with_who_wins(best_of):
+    """Primer set, sets, hándicap y total salen de la misma cuenta y cambian de lado si se cambian los jugadores."""
+    from predictor.model.neural import SCORE_AT, SCORES, N_SCORES
+    from predictor.model.scores import combine, forecast
+    rng = np.random.default_rng(1)
+    scores = rng.random((1, 2, N_SCORES))
+    for at in SCORE_AT.values():
+        scores[:, :, at] /= scores[:, :, at].sum(2, keepdims=True)
+    assert [at.stop - at.start for at in SCORE_AT.values()] == [n for _, n in SCORES.values()]
+    p = 0.7
+    (set1,), (sets,), (games,), (margin,) = combine([p], scores, best_of)
+    assert sets.sum() == pytest.approx(1) and games.sum() == pytest.approx(1) and margin.sum() == pytest.approx(1)
+    assert sets[:best_of // 2 + 1].sum() == pytest.approx(p)                                       # quién gana no cambia
+    won, lost = scores[0, 0, SCORE_AT["set1"]], scores[0, 1, SCORE_AT["set1"]]
+    assert set1 == pytest.approx(p * won[1] + (1 - p) * lost[0])
+    other = combine([1 - p], scores[:, ::-1], best_of)
+    assert other[0][0] == pytest.approx(1 - set1)
+    for x, y in zip((sets, margin), (other[1][0], other[3][0])):
+        np.testing.assert_allclose(x, y[::-1])
+    np.testing.assert_allclose(games, other[2][0])
+
+    f, low, reach = forecast(p, scores[0], best_of), SCORES[f"games{best_of}"][0], len(margin) // 2
+    for line, q in f.handicap:
+        assert q == pytest.approx(sum(v for i, v in enumerate(margin) if i - reach + line > 0))
+    for line, q in f.total:
+        assert q == pytest.approx(sum(v for i, v in enumerate(games) if low + i > line))
+    assert len(f.handicap) == len(f.total) == 5 and [k for k, _ in f.sets][0] == f"{best_of // 2 + 1}–0"
+
+
 def test_joined_circuits_do_not_mix():
     """Al unir los partidos masculinos y femeninos, cada partido conserva sus entradas y su historial."""
     from predictor.model.neural import join, prepare
