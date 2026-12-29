@@ -30,7 +30,7 @@ PERIODS = {"elegir": (2018, 2021), "decidir": (2022, 2023), "confirmar": (2024, 
 MIN_VALUE = .10                           # el de R-05
 SEEDS, HELD_OUT, AT_ONCE = 5, .15, 3      # copias; parte de los torneos que dice cuándo parar; años a la vez
 PROFILE = [f for f in FEATURES if f not in ("age_diff", "ht_diff", "lefty_diff")]     # sin fichas rellenadas años después
-SIDED = [*PROFILE, "price", "net", "gap", "start", *(f"{h}_off" for h in early.HOUSES)]        # cambian de signo con el jugador
+SIDED = [*PROFILE, "price", "net", "gap", "mix", *(f"{h}_off" for h in early.HOUSES)]        # cambian de signo con el jugador
 SHARED = [*(f"{h}_{x}" for h in early.HOUSES for x in ("margin", "missing")), "main", "five_sets", "sure", "stage",
           "hard", "clay", "grass"]
 TREES = {"objective": "binary:logistic", "max_depth": 3, "eta": .03, "subsample": .7, "colsample_bytree": .7,
@@ -40,9 +40,9 @@ STAGE = {"R128": 0, "R64": 1, "R32": 2, "R16": 3, "RR": 3, "QF": 4, "SF": 5, "F"
 
 # ------------------------------- datos -------------------------------
 def add_columns(d):
-    """Lo que ven los árboles, desde el lado del ganador. `start` es la mezcla de R-02, en logit: el punto de partida."""
+    """Lo que ven los árboles, desde el lado del ganador. `mix` es la mezcla de R-02, en logit: el punto de partida."""
     price, net = early.logit(d["avg_open"]), early.logit(d["neural"])
-    new = {"price": price, "net": net, "gap": net - price, "start": early.logit(early.forward([d["avg_open"], d["neural"]], d["year"])),
+    new = {"price": price, "net": net, "gap": net - price, "mix": early.logit(early.forward([d["avg_open"], d["neural"]], d["year"])),
            "main": d["level_source"] == "main", "five_sets": d["best_of"] == 5, "sure": np.abs(price),
            "stage": d["round"].map(STAGE).fillna(2)}
     for h in early.HOUSES:
@@ -60,14 +60,14 @@ def table():
     m[PROFILE] = m[PROFILE].mul(np.where(won, 1, -1), axis=0)
     m = m[[*KEY, *PROFILE, "surface", "best_of"]].drop_duplicates(KEY)
     d = add_columns(early.table().merge(m, on=KEY, how="inner", validate="one_to_one"))
-    return d[np.isfinite(d["start"])].sort_values("year", kind="stable").reset_index(drop=True)
+    return d[np.isfinite(d["mix"])].sort_values("year", kind="stable").reset_index(drop=True)
 
 
 # ------------------------------- árboles -------------------------------
 def both_sides(d):
     """Cada partido dos veces, una por jugador: (entradas, quién gana, punto de partida)."""
     x = np.vstack([np.hstack([s * d[SIDED].to_numpy(float), d[SHARED].to_numpy(float)]) for s in (1, -1)])
-    return x, np.r_[np.ones(len(d)), np.zeros(len(d))], np.r_[d["start"], -d["start"]]
+    return x, np.r_[np.ones(len(d)), np.zeros(len(d))], np.r_[d["mix"], -d["mix"]]
 
 
 def correct(past, now, seeds=SEEDS):
@@ -109,11 +109,11 @@ def main():
     d = table()
     z = yearly(d)
     fair = early.forward([early.others(d, "b365", "open"), d["neural"]], d["year"])
-    rules = {"R-05: las demás casas + red": fair, "mezcla de R-02": early.sigmoid(d["start"]), "árboles": early.sigmoid(z)}
+    rules = {"R-05: las demás casas + red": fair, "mezcla de R-02": early.sigmoid(d["mix"]), "árboles": early.sigmoid(z)}
     say("LOS ÁRBOLES QUE CORRIGEN LA CUOTA DE APERTURA | IC 95 % por torneos | reserva final cerrada")
     for name, (a, b) in PERIODS.items():
         k = d["year"].between(a, b).to_numpy()
-        gain, half = paired(np.logaddexp(0, -d["start"][k]) - np.logaddexp(0, -z[k]), d.loc[k, "tourney_id"])
+        gain, half = paired(np.logaddexp(0, -d["mix"][k]) - np.logaddexp(0, -z[k]), d.loc[k, "tourney_id"])
         wide = 1 if name == "elegir" else early.Z_TWO
         say(f"\n{name.upper()}, {a}-{b}: {k.sum():,} partidos")
         say(f"   Prueba 1, log-loss frente a la mezcla: {gain:+.5f} ± {half:.5f}   {'CUMPLE' if gain - half > 0 else 'no cumple'}")

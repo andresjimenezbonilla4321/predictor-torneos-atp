@@ -17,7 +17,7 @@ def _matches(n=6000, seed=0):
         d[f"{h}_open"], d[f"{h}_win_open_w"], d[f"{h}_win_open_l"] = price, .95 / price, .95 / (1 - price)
     for c in correction.PROFILE:
         d[c] = s * rng.normal(0, 1, n)
-    return correction.add_columns(d).assign(start=early.logit(price)), s * real
+    return correction.add_columns(d).assign(mix=early.logit(price)), s * real
 
 
 def _swap(d):
@@ -31,7 +31,7 @@ def test_learns_where_the_house_is_wrong():
     z = correction.correct(past, now, seeds=1)
     miss = lambda x, k: np.abs(x - real[now.index])[k].mean()
     ch = (now["main"] == 0).to_numpy()
-    assert miss(z, ch) < .6 * miss(now["start"].to_numpy(), ch)
+    assert miss(z, ch) < .6 * miss(now["mix"].to_numpy(), ch)
     assert miss(z, ~ch) < .15                                                   # donde la casa acierta, casi no la mueve
 
 

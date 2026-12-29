@@ -1,0 +1,53 @@
+¿SE PODÍA COGER EL PRECIO DE APERTURA? | cinco casas españolas | 1 unidad por apuesta | reserva final cerrada
+4,390 partidos del cuadro principal, 04-01-2026 a 07-06-2026
+   bwin.es       3,827 partidos; el primer precio sale 21 horas antes
+   betway.es     3,773 partidos; el primer precio sale 24 horas antes
+   leovegas.es   2,980 partidos; el primer precio sale 17 horas antes
+   winamax.es    2,001 partidos; el primer precio sale 24 horas antes
+   codere.es       707 partidos; el primer precio sale 13 horas antes
+   pinnacle      3,516 partidos; el primer precio sale 18 horas antes
+ROI con IC 95 % por torneos corregido para 2 pruebas; frente al cierre de Pinnacle, IC 95 %
+
+PAGANDO EL PRECIO DE 15 MINUTOS DESPUÉS (decide)
+   Regla A, cuota 0.51 + red 0.49, valor > 10%. Se ve en 583 partidos y se llega a apostar en 431
+                                          n  cuota               ROI     sin retiradas        a Pinnacle
+      todas                             431   2.85     +3.5 % ± 15.3     +1.8 % ± 15.4      +3.1 % ± 1.8
+        ATP                             160   3.30     -1.0 % ± 25.4     +0.9 % ± 25.8      -1.5 % ± 2.7
+        Challenger                      271   2.60     +6.2 % ± 15.5     +2.4 % ± 15.3      +5.7 % ± 1.9
+        bwin.es                          45   2.60    +16.6 % ± 48.3    +16.6 % ± 48.3      +5.8 % ± 6.5
+        betway.es                       151   3.20     +5.1 % ± 31.5     -2.6 % ± 29.6      -2.0 % ± 2.7
+        leovegas.es                      97   2.85     -9.9 % ± 24.3     -7.1 % ± 25.7      +1.1 % ± 3.0
+        winamax.es                      134   2.50     +4.8 % ± 20.2     +5.6 % ± 20.3      +9.6 % ± 2.0
+        codere.es                         4   3.23         sin datos         sin datos         sin datos
+        a menos de 24 horas             275   2.85     -0.9 % ± 17.2     +0.2 % ± 17.4      +2.0 % ± 1.8
+        paga menos de un 20 % de más    389   2.75     -0.1 % ± 14.0     +1.5 % ± 14.2      +2.2 % ± 1.7
+   Regla B, cuota 0.72 + red 0.27, valor > 0%. Se ve en 583 partidos y se llega a apostar en 547
+                                          n  cuota               ROI     sin retiradas        a Pinnacle
+      todas                             547   2.20     +9.2 % ± 11.5     +9.9 % ± 11.5      +4.5 % ± 2.2
+        ATP                             256   2.35     -0.0 % ± 16.3     +1.3 % ± 16.3      -0.4 % ± 2.3
+        Challenger                      291   2.00    +17.3 % ± 11.7    +17.4 % ± 12.1      +8.2 % ± 2.5
+        bwin.es                          62   2.19    +15.2 % ± 26.1    +17.1 % ± 26.2      +5.8 % ± 3.8
+        betway.es                       193   2.25     +5.8 % ± 17.6     +7.5 % ± 17.6      +2.8 % ± 2.5
+        leovegas.es                     130   2.28     +4.0 % ± 19.0     +6.8 % ± 19.0      +2.5 % ± 2.7
+        winamax.es                      161   1.94    +14.9 % ± 15.9    +12.2 % ± 15.2      +7.3 % ± 4.9
+        codere.es                         1   1.45         sin datos         sin datos         sin datos
+        a menos de 24 horas             248   2.25    +11.7 % ± 13.8    +13.7 % ± 14.3      +3.5 % ± 3.1
+        paga menos de un 20 % de más    546   2.20     +9.4 % ± 10.0    +10.1 % ± 10.0      +4.4 % ± 2.2
+
+SIN ESPERAR, AL VERLO (informativo)
+   Regla A, cuota 0.51 + red 0.49, valor > 10%. Se ve en 583 partidos y se llega a apostar en 583
+                                          n  cuota               ROI     sin retiradas        a Pinnacle
+      todas                             583   2.80     +5.9 % ± 13.4     +5.4 % ± 13.4      +4.5 % ± 1.9
+   Regla B, cuota 0.72 + red 0.27, valor > 0%. Se ve en 583 partidos y se llega a apostar en 583
+                                          n  cuota               ROI     sin retiradas        a Pinnacle
+      todas                             583   2.20    +10.3 % ± 10.5    +10.9 % ± 10.4      +5.4 % ± 2.6
+
+PAGANDO EL PRECIO DE 60 MINUTOS DESPUÉS (informativo)
+   Regla A, cuota 0.51 + red 0.49, valor > 10%. Se ve en 583 partidos y se llega a apostar en 365
+                                          n  cuota               ROI     sin retiradas        a Pinnacle
+      todas                             365   2.85     +3.0 % ± 16.8     +0.8 % ± 17.2      +2.8 % ± 2.0
+   Regla B, cuota 0.72 + red 0.27, valor > 0%. Se ve en 583 partidos y se llega a apostar en 512
+                                          n  cuota               ROI     sin retiradas        a Pinnacle
+      todas                             512   2.20     +6.7 % ± 11.2     +7.7 % ± 11.2      +3.2 % ± 1.8
+
+UMBRAL (ROI con y sin retiradas, y precio frente a Pinnacle, por encima de 0): regla A: no cumple | regla B: no cumple
