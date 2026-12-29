@@ -17,6 +17,7 @@ from predict import Predictor
 from simulate_tournament import BYE, read_draw, simulate_draw, top_players
 
 ROOT = Path(__file__).resolve().parent
+NEURALT = ROOT / "external" / "neuralT" / "neuralT.exe"        # python -m predictor.visual.neuralt --build
 SURFACES = {"Dura": "Hard", "Tierra": "Clay", "Hierba": "Grass"}
 SURF_ES = {v: k for k, v in SURFACES.items()} | {"Carpet": "Moqueta"}
 
@@ -93,17 +94,26 @@ def choose_match(key):
 def network_page(_pr, date_key, a, b, surface, best_of, is_main):
     """La página animada con lo que calcula la red en ese partido."""
     p = float(_pr.pairs_proba([(a, b)], surface, best_of, is_main=int(is_main))[0])
-    who = [_pr.name(a), _pr.name(b)]
-    title = f"{who[0]} – {who[1]}, {SURF_ES[surface].lower()}, al mejor de {best_of}"
-    favorite = who[0] if p >= .5 else who[1]
 
     def draw():
-        from predictor.visual.activations import future_match
+        from predictor.visual.matches import future
         from predictor.visual.page import page, picture
-        match = future_match(_pr, a, b, surface, best_of, int(is_main))
-        return page([picture(_pr.neural.network, match, p, who, title, f"Para la red, el favorito es {favorite}.")])
+        return page([picture(_pr.neural.network, *future(_pr, a, b, surface, best_of, is_main, p))])
 
     return network_thread().submit(draw).result()
+
+
+def open_neuralt(pr, a, b, surface, best_of, is_main):
+    """Abre el mismo partido en neuralT, en este ordenador."""
+    p = float(pr.pairs_proba([(a, b)], surface, best_of, is_main=int(is_main))[0])
+
+    def start():
+        from predictor.visual.matches import future
+        from predictor.visual.neuralt.export import save
+        from predictor.visual.neuralt.program import show
+        show(save(NEURALT.parent / "partido.json", pr.neural.network, [future(pr, a, b, surface, best_of, is_main, p)]))
+
+    network_thread().submit(start).result()
 
 
 # ------------------------------------------------------------------ barra lateral
@@ -471,6 +481,9 @@ with tabs[6]:
     elif a == b:
         st.warning("Elige dos jugadores distintos.")
     else:
+        if NEURALT.exists() and st.button("Abrir en neuralT", help="La misma red en otro programa, que deja apagar neuronas."):
+            open_neuralt(pr, a, b, surface, best_of, is_main)
+            st.toast("neuralT se está abriendo. Espacio para pausar, Esc para salir.")
         st.iframe(network_page(pr, str(date), a, b, surface, best_of, is_main), height=640)
         st.caption("Cada punto es una neurona de la primera de las cinco redes, con lo que calcula en este partido. Pulsa una para "
                    "ver qué vale, qué la enciende y a quién avisa. La probabilidad final es la media de las cinco.")

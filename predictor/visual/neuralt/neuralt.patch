@@ -1,0 +1,1489 @@
+diff --git a/.gitignore b/.gitignore
+index 5505723..eb99142 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -4,3 +4,5 @@ imgui.ini
+ neuralT
+ compile_linux.txt
+ .gitignore
++/neuralT.exe
++/partido.json
+diff --git a/main.cpp b/main.cpp
+index e5d2b99..32e32e4 100644
+--- a/main.cpp
++++ b/main.cpp
+@@ -6,6 +6,8 @@
+ #include <cstddef>
+ #include <filesystem>
+ #include "main.h"
++#include "tennis/capture.h"
++#include "tennis/view.h"
+ #include <cmath>
+ #define STB_IMAGE_IMPLEMENTATION
+ #include "third_party/stb_image.h"
+@@ -45,6 +47,10 @@
+ #include <system_error>
+ #include <cerrno>
+ #include <unistd.h>
++#if defined(_WIN32)
++#include <io.h>
++#define fsync _commit // same job, other name on Windows
++#endif
+ #include <unordered_map>
+ #include <unordered_set>
+ #include <limits>
+@@ -5496,7 +5502,7 @@ Engine* gEngine = nullptr;
+ static void cbFramebufferSize(GLFWwindow*, int w, int h){ if(gEngine) gEngine->onResize(w,h); }
+ static void cbWindowClose(GLFWwindow* window)
+ {
+-    if(gAllowExit) return;
++    if(gAllowExit || Tennis::active()) return;
+     glfwSetWindowShouldClose(window,GLFW_FALSE);
+     gExitRequested=true;
+ }
+@@ -5545,14 +5551,15 @@ bool Engine::init(const AppConfig& cfgIn)
+     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+ 
+     // Start maximized for better UX
+-    glfwWindowHint(GLFW_MAXIMIZED, GLFW_TRUE);
++    glfwWindowHint(GLFW_MAXIMIZED, cfg.hidden ? GLFW_FALSE : GLFW_TRUE);
++    glfwWindowHint(GLFW_VISIBLE, cfg.hidden ? GLFW_FALSE : GLFW_TRUE);
+ 
+     GLFWwindow* win = glfwCreateWindow(cfg.width, cfg.height, cfg.title.c_str(), nullptr, nullptr);
+     if(!win){ std::fprintf(stderr,"GLFW window fail\n"); glfwTerminate(); return false; }
+     window = win;
+     glfwMakeContextCurrent(win);
+     // Fallback: ensure maximized
+-    glfwMaximizeWindow(win);
++    if(!cfg.hidden) glfwMaximizeWindow(win);
+ 
+     glewExperimental = GL_TRUE;
+     if(glewInit() != GLEW_OK){ std::fprintf(stderr,"GLEW init fail\n"); return false; }
+@@ -5599,7 +5606,9 @@ bool Engine::init(const AppConfig& cfgIn)
+     ImGui::CreateContext();
+     ImGui_ImplGlfw_InitForOpenGL((GLFWwindow*)window, true);
+     ImGui_ImplOpenGL3_Init("#version 330 core");
+-    SetupDefaultFonts(16.0f);
++    float scaleX=1.0f, scaleY=1.0f;
++    if(Tennis::active() && !cfg.hidden) glfwGetWindowContentScale(win,&scaleX,&scaleY);
++    SetupDefaultFonts(16.0f*scaleX);
+     // ImGui's embedded default font has fixed-width ASCII glyphs.
+     gHelpMonoFont=ImGui::GetIO().Fonts->AddFontDefault();
+     // Fonts configured by SetupDefaultFonts()
+@@ -5891,7 +5900,12 @@ void Engine::render()
+         // Left top: Neural Editor (big)
+         float neW = std::max(400.0f, disp.x * 0.62f);
+         float neH = std::max(300.0f, disp.y * 0.62f);
+-        if(gShowEditorWindow)
++        if(Tennis::active())
++        {
++            const float windK=std::fmin(turbine.params.rpm/2000.0f,1.0f);
++            Tennis::draw({(float)gAnimationTime,gAnimationDelta,0.35f*gWind.strength*windK*gWindInterpolant,renderer.theme,gGRUTheme});
++        }
++        else if(gShowEditorWindow)
+         {
+             graph.drawCanvas(gShowEditorWindow, neW - 20.0f, neH - 20.0f);
+         }
+@@ -7699,6 +7713,7 @@ void Engine::onKey(int key, int /*scancode*/, int action, int mods)
+ {
+     bool down = action != 0; if(!down) return;
+ #ifdef USE_IMGUI
++    if(Tennis::onKey(key,action)) return;
+     if(gAutoPruneActive)
+     {
+         if(key==GLFW_KEY_ESCAPE) FinishAutoPrune(graph,"Stopped. Last accepted round retained.");
+@@ -8038,7 +8053,7 @@ void Engine::processCamera(){}
+ // main
+ // ─────────────────────────────────────────────────────────────────────────────
+ #include <locale.h>
+-int main()
++int main(int argc, char** argv)
+ {
+     // Use C locale for consistent parsing and formatting
+     setlocale(LC_ALL, "C");
+@@ -8046,10 +8061,67 @@ int main()
+     char main_title[128];
+     std::snprintf(main_title, sizeof(main_title), "NeuralT %s ( tiktok: @justdieblondie )", kAppVersion);
+     cfg.title = main_title;
++
++    // neuralT match.json [--capture image.ppm --position 101 --select layer,side,index --size 1920x1080 --click x,y;x,y]
++    // neuralT --check match.json [--change layer,side,index,value;...]
++    std::string file, capture, changes, clicks;
++    bool check=false;
++    float position=-1.0f;
++    int layer=-1, side=0, index=0;
++    for(int i=1;i<argc;++i)
++    {
++        const std::string option=argv[i];
++        const char* next=i+1<argc ? argv[i+1] : "";
++        if(option=="--check") check=true;
++        else if(option=="--capture"){ capture=next; ++i; }
++        else if(option=="--change"){ changes=next; ++i; }
++        else if(option=="--click"){ clicks=next; ++i; }
++        else if(option=="--position"){ position=(float)std::atof(next); ++i; }
++        else if(option=="--select"){ std::sscanf(next,"%d,%d,%d",&layer,&side,&index); ++i; }
++        else if(option=="--size"){ std::sscanf(next,"%dx%d",&cfg.width,&cfg.height); ++i; }
++        else file=option;
++    }
++    try
++    {
++        if(check) return Tennis::check(file,changes);
++        if(!file.empty())
++        {
++            Tennis::open(file);
++            cfg.title="Predictor ATP - " + cfg.title;
++            if(position>=0.0f) Tennis::seek(position);
++            if(layer>=0) Tennis::select(layer,side,index);
++        }
++    }
++    catch(const std::exception& error) { std::fprintf(stderr,"%s\n",error.what()); return 1; }
++
++    cfg.hidden=!capture.empty();
++    cfg.vsync=!cfg.hidden;
+     Engine e;
+     if(!e.init(cfg)) return 1;
+-
+-    while(!glfwWindowShouldClose((GLFWwindow*)e.window))
++    if(Tennis::active()) ApplyPairedTheme(e.renderer,5); // Cyberpunk: one clear colour for each player
++    if(!capture.empty())
++    {
++        const Capture memory(cfg.width,cfg.height);
++        auto frames=[&](int count){ for(int i=0;i<count;++i) { e.update(); e.render(); } };
++        frames(40);
++        std::stringstream all(clicks);
++        for(std::string one;std::getline(all,one,';');)
++        {
++            float x=0.0f, y=0.0f;
++            std::sscanf(one.c_str(),"%f,%f",&x,&y);
++            ImGuiIO& io=ImGui::GetIO();
++            io.AddMousePosEvent(x,y); frames(3);
++            io.AddMouseButtonEvent(0,true); frames(2);
++            io.AddMouseButtonEvent(0,false); frames(60);
++        }
++        const double start=glfwGetTime();
++        frames(60);
++        std::printf("%.1f ms per frame\n",1000.0*(glfwGetTime()-start)/60.0);
++        memory.save(capture);
++        return 0;
++    }
++
++    while(!glfwWindowShouldClose((GLFWwindow*)e.window) && !Tennis::wantsToClose())
+     {
+         e.update();
+         e.render();
+diff --git a/main.h b/main.h
+index ea4cb9f..f0eedeb 100644
+--- a/main.h
++++ b/main.h
+@@ -291,6 +291,7 @@ struct AppConfig
+     bool vsync = true;
+     bool rotate = false;
+     bool showUI = true;
++    bool hidden = false; // draw without a window, to save an image
+ };
+ 
+ struct Engine
+@@ -336,7 +337,8 @@ inline void SetupDefaultFonts(float size_px = 16.0f)
+     {
+         "DejaVuSans.ttf", "fonts/DejaVuSans.ttf", "NotoSans-Regular.ttf",
+         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+-        "/usr/share/fonts/TTF/DejaVuSans.ttf"
++        "/usr/share/fonts/TTF/DejaVuSans.ttf",
++        "C:/Windows/Fonts/segoeui.ttf"
+     };
+ 
+     bool loaded=false;
+diff --git a/tennis/capture.cpp b/tennis/capture.cpp
+new file mode 100644
+index 0000000..c570f9c
+--- /dev/null
++++ b/tennis/capture.cpp
+@@ -0,0 +1,43 @@
++#include "capture.h"
++
++#include <cstdio>
++#include <stdexcept>
++#include <vector>
++
++#include <GL/glew.h>
++
++Capture::Capture(int w, int h) : width(w), height(h)
++{
++    glGenFramebuffers(1, &buffer);
++    glBindFramebuffer(GL_FRAMEBUFFER, buffer);
++    glGenTextures(1, &colour);
++    glBindTexture(GL_TEXTURE_2D, colour);
++    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, w, h, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colour, 0);
++    glGenRenderbuffers(1, &depth);
++    glBindRenderbuffer(GL_RENDERBUFFER, depth);
++    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, w, h);
++    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth);
++    if(glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) throw std::runtime_error("Cannot draw in memory");
++}
++
++Capture::~Capture()
++{
++    glBindFramebuffer(GL_FRAMEBUFFER, 0);
++    glDeleteFramebuffers(1, &buffer);
++    glDeleteTextures(1, &colour);
++    glDeleteRenderbuffers(1, &depth);
++}
++
++void Capture::save(const std::string& path) const
++{
++    std::vector<unsigned char> pixels((size_t)width * height * 3);
++    glPixelStorei(GL_PACK_ALIGNMENT, 1);
++    glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
++    FILE* f = std::fopen(path.c_str(), "wb");
++    if(!f) throw std::runtime_error("Cannot write " + path);
++    std::fprintf(f, "P6\n%d %d\n255\n", width, height);
++    for(int y = height - 1; y >= 0; --y) std::fwrite(&pixels[(size_t)y * width * 3], 1, (size_t)width * 3, f);
++    std::fclose(f);
++}
+diff --git a/tennis/capture.h b/tennis/capture.h
+new file mode 100644
+index 0000000..728c42d
+--- /dev/null
++++ b/tennis/capture.h
+@@ -0,0 +1,16 @@
++#pragma once
++// Saves what the program draws as an image, without showing the window.
++
++#include <string>
++
++class Capture
++{
++public:
++    Capture(int width, int height);     // from now on it is drawn in memory
++    ~Capture();
++    void save(const std::string& path) const; // PPM
++
++private:
++    int width, height;
++    unsigned int buffer = 0, colour = 0, depth = 0;
++};
+diff --git a/tennis/net.cpp b/tennis/net.cpp
+new file mode 100644
+index 0000000..bf43d91
+--- /dev/null
++++ b/tennis/net.cpp
+@@ -0,0 +1,297 @@
++// Predictor ATP: loads the tennis network and calculates one match.
++#include "net.h"
++
++#include <algorithm>
++#include <cmath>
++#include <fstream>
++#include <stdexcept>
++
++#include <nlohmann/json.hpp>
++
++namespace Tennis
++{
++
++using Json = nlohmann::json;
++
++// ─────────────────────────────────────────
++// Arithmetic
++// ─────────────────────────────────────────
++static float gelu(float x) { return 0.5f * x * (1.0f + std::erf(x * 0.70710678f)); }
++static float sigmoid(float x) { return 1.0f / (1.0f + std::exp(-x)); }
++
++// out = W x + b, with W stored by rows
++static std::vector<float> linear(const float* W, const float* b, const float* x, int rows, int cols)
++{
++    std::vector<float> out(rows);
++    for(int j = 0; j < rows; ++j)
++    {
++        float sum = b ? b[j] : 0.0f;
++        for(int i = 0; i < cols; ++i) sum += W[(size_t)j * cols + i] * x[i];
++        out[j] = sum;
++    }
++    return out;
++}
++
++static void apply(const std::vector<Change>& changes, int layer, int side, float* values)
++{
++    for(const Change& c : changes)
++        if(c.neuron.layer == layer && c.neuron.side == side) values[c.neuron.index] = c.value;
++}
++
++// ─────────────────────────────────────────
++// Loading
++// ─────────────────────────────────────────
++static std::vector<float> floats(const Json& object, const char* key, size_t expected)
++{
++    auto values = object.at(key).get<std::vector<float>>();
++    if(values.size() != expected)
++        throw std::runtime_error(std::string(key) + ": " + std::to_string(values.size()) + " values, expected " + std::to_string(expected));
++    return values;
++}
++
++static std::vector<std::string> texts(const Json& object, const char* key, size_t expected)
++{
++    auto values = object.at(key).get<std::vector<std::string>>();
++    if(values.size() != expected) throw std::runtime_error(std::string(key) + ": unexpected number of texts");
++    return values;
++}
++
++void Net::load(const std::string& path)
++{
++    std::ifstream file(path, std::ios::binary);
++    if(!file) throw std::runtime_error("Cannot open " + path);
++    const Json d = Json::parse(file);
++    if(d.value("version", "") != "predictor-atp-1") throw std::runtime_error(path + " is not a Predictor ATP match file");
++
++    const Json& s = d.at("sizes");
++    steps = s.at("steps"); inputs = s.at("inputs"); memory = s.at("memory"); state = s.at("state");
++    context = s.at("context"); layer = s.at("layer"); differences = s.at("differences");
++    calibration = d.at("calibration");
++
++    const Json& w = d.at("weights");
++    const size_t M = memory, L = layer, T = state + context;
++    inpW = floats(w, "inp_w", M * inputs);     inpB = floats(w, "inp_b", M);
++    gruWi = floats(w, "gru_wi", 3 * M * M);    gruBi = floats(w, "gru_bi", 3 * M);
++    gruWh = floats(w, "gru_wh", 3 * M * M);    gruBh = floats(w, "gru_bh", 3 * M);
++    queryW = floats(w, "query_w", M * context); queryB = floats(w, "query_b", M);
++    oneW = floats(w, "one_w", L * (T + 2 * M)); oneB = floats(w, "one_b", L);
++    twoW = floats(w, "two_w", L * L);          twoB = floats(w, "two_b", L);
++    duelW = floats(w, "duel_w", L * (2 * L + context)); duelB = floats(w, "duel_b", L);
++    outW = floats(w, "out_w", L);              directW = floats(w, "direct_w", differences);
++
++    const Json& n = d.at("names");
++    pastNames = texts(n, "past", inputs); todayNames = texts(n, "today", T); directNames = texts(n, "direct", differences);
++    named.clear();
++    for(const Json& e : n.at("one"))
++    {
++        const int index = e.at("index");
++        if(index < 0 || index >= layer) throw std::runtime_error("Named neuron out of range");
++        named.push_back({index, {e.at("name"), e.at("high")}});
++    }
++
++    matches.clear();
++    for(const Json& e : d.at("matches"))
++    {
++        Match m;
++        m.title = e.at("title"); m.note = e.at("note"); m.everyone = e.at("everyone");
++        m.direct = floats(e, "direct", differences);
++        for(int side = 0; side < 2; ++side)
++        {
++            const Json& p = e.at("players").at(side);
++            m.who[side] = p.at("name");
++            m.player[side].past = floats(p, "past", (size_t)steps * inputs);
++            m.player[side].today = floats(p, "today", T);
++            m.player[side].padding = std::clamp(p.at("padding").get<int>(), 0, steps);
++            m.player[side].read = texts(p, "read", steps);
++        }
++        matches.push_back(std::move(m));
++    }
++    if(matches.empty()) throw std::runtime_error(path + " has no matches");
++}
++
++// ─────────────────────────────────────────
++// Shape
++// ─────────────────────────────────────────
++int Net::count(int l) const
++{
++    switch(l)
++    {
++        case Past: return inputs;
++        case Embed: case Memory: return memory;
++        case Summary: return 2 * memory;            // what matters for today's match and, after it, the latest match
++        case Today: return state + context;
++        case One: case Two: case Duel: return layer;
++        case Direct: return differences;
++        default: return 1;
++    }
++}
++
++std::vector<int> Net::previous(int l)
++{
++    switch(l)
++    {
++        case Embed: return {Past};
++        case Memory: return {Embed, Memory};
++        case Summary: return {Memory};
++        case One: return {Summary, Today};
++        case Two: return {One};
++        case Duel: return {Two, Today};
++        case Answer: return {Duel, Direct};
++        default: return {};
++    }
++}
++
++float Net::weight(Neuron from, Neuron to) const
++{
++    const size_t i = from.index, j = to.index;
++    const bool same = from.side == to.side;
++    switch(to.layer)
++    {
++        case Embed: return same && from.layer == Past ? inpW[j * inputs + i] : 0.0f;
++        case Memory:                                // third block of the GRU: the new memory it proposes
++            if(!same) return 0.0f;
++            if(from.layer == Embed) return gruWi[(2 * memory + j) * memory + i];
++            return from.layer == Memory ? gruWh[(2 * memory + j) * memory + i] : 0.0f;
++        case Summary: return same && from.layer == Memory && i == j % memory ? 1.0f : 0.0f;
++        case One:
++        {
++            const size_t cols = state + context + 2 * memory;
++            if(!same) return 0.0f;
++            if(from.layer == Today) return oneW[j * cols + i];
++            return from.layer == Summary ? oneW[j * cols + state + context + i] : 0.0f;
++        }
++        case Two: return same && from.layer == One ? twoW[j * layer + i] : 0.0f;
++        case Duel:                                  // each side of the duel sees its own player first
++        {
++            const size_t cols = 2 * layer + context;
++            if(from.layer == Two) return duelW[j * cols + (same ? 0 : layer) + i];
++            return from.layer == Today && from.side == 0 && (int)i >= state ? duelW[j * cols + 2 * layer + i - state] : 0.0f;
++        }
++        case Answer:
++        {
++            const float sign = to.side == 0 ? 1.0f : -1.0f;
++            if(from.layer == Duel) return (from.side == 0 ? sign : -sign) * outW[i];
++            return from.layer == Direct ? sign * directW[i] : 0.0f;
++        }
++        default: return 0.0f;
++    }
++}
++
++float Net::value(const Activity& a, Neuron n, int step) const
++{
++    const size_t row = recurrent(n.layer) ? (size_t)std::clamp(step, 0, steps - 1) * count(n.layer) : 0;
++    return a.value[n.layer][n.side][row + n.index];
++}
++
++float Net::push(const Activity& a, Neuron from, Neuron to, int step) const
++{
++    const float w = weight(from, to);
++    if(w == 0.0f) return 0.0f;
++    if(to.layer == Memory && from.layer == Memory)  // what it remembers from the previous match, through the reset gate
++        return step > 0 ? w * a.reset[to.side][(size_t)step * memory + to.index] * value(a, from, step - 1) : 0.0f;
++    if(to.layer == Summary) return value(a, to, 0);
++    return w * value(a, from, step);
++}
++
++// ─────────────────────────────────────────
++// One match
++// ─────────────────────────────────────────
++void Net::runPlayer(const Match& match, int side, const std::vector<float>& ctx, const std::vector<Change>& changes, Activity& a) const
++{
++    const Player& p = match.player[side];
++    const size_t M = memory;
++    auto& past = a.value[Past][side] = p.past;
++    auto& embed = a.value[Embed][side]; embed.assign(steps * M, 0.0f);
++    auto& states = a.value[Memory][side]; states.assign(steps * M, 0.0f);
++    a.reset[side].assign(steps * M, 0.0f);
++
++    // Read the matches, from the oldest one. Empty steps go through the GRU too: that is how it was trained.
++    std::vector<float> h(M, 0.0f);
++    for(int t = 0; t < steps; ++t)
++    {
++        float* x = &past[(size_t)t * inputs];
++        if(t >= p.padding) apply(changes, Past, side, x);
++        auto e = linear(inpW.data(), inpB.data(), x, memory, inputs);
++        for(float& v : e) v = gelu(v);
++        apply(changes, Embed, side, e.data());
++        std::copy(e.begin(), e.end(), embed.begin() + t * M);
++
++        const auto in = linear(gruWi.data(), gruBi.data(), e.data(), 3 * memory, memory);
++        const auto rec = linear(gruWh.data(), gruBh.data(), h.data(), 3 * memory, memory);
++        for(size_t j = 0; j < M; ++j)
++        {
++            const float reset = sigmoid(in[j] + rec[j]), keep = sigmoid(in[M + j] + rec[M + j]);
++            const float candidate = std::tanh(in[2 * M + j] + reset * rec[2 * M + j]);
++            a.reset[side][t * M + j] = reset;
++            h[j] = (1.0f - keep) * candidate + keep * h[j];
++        }
++        apply(changes, Memory, side, h.data());
++        std::copy(h.begin(), h.end(), states.begin() + t * M);
++    }
++
++    // Attention: how much each match matters for this surface, tour and number of sets.
++    const auto query = linear(queryW.data(), queryB.data(), ctx.data(), memory, context);
++    auto& attention = a.attention[side]; attention.assign(steps, 0.0f);
++    float top = -1e30f, total = 0.0f;
++    for(int t = p.padding; t < steps; ++t)
++    {
++        for(size_t j = 0; j < M; ++j) attention[t] += states[t * M + j] * query[j];
++        attention[t] /= std::sqrt((float)M);
++        top = std::max(top, attention[t]);
++    }
++    for(int t = p.padding; t < steps; ++t) total += attention[t] = std::exp(attention[t] - top);
++    for(int t = p.padding; t < steps; ++t) attention[t] /= total;
++
++    auto& summary = a.value[Summary][side]; summary.assign(2 * M, 0.0f);
++    for(int t = p.padding; t < steps; ++t)
++        for(size_t j = 0; j < M; ++j) summary[j] += attention[t] * states[t * M + j];
++    if(p.padding < steps) std::copy(h.begin(), h.end(), summary.begin() + M);
++    apply(changes, Summary, side, summary.data());
++
++    auto& today = a.value[Today][side] = p.today;
++    apply(changes, Today, side, today.data());
++    std::copy(ctx.begin(), ctx.end(), today.begin() + state);
++
++    std::vector<float> x = today;
++    x.insert(x.end(), summary.begin(), summary.end());
++    auto& one = a.value[One][side] = linear(oneW.data(), oneB.data(), x.data(), layer, (int)x.size());
++    for(float& v : one) v = gelu(v);
++    apply(changes, One, side, one.data());
++    auto& two = a.value[Two][side] = linear(twoW.data(), twoB.data(), one.data(), layer, layer);
++    for(float& v : two) v = gelu(v);
++    apply(changes, Two, side, two.data());
++}
++
++Activity Net::run(const Match& match, const std::vector<Change>& changes) const
++{
++    Activity a;
++    // The context belongs to the match: changing it for one player changes it for both.
++    std::vector<float> ctx(match.player[0].today.begin() + state, match.player[0].today.end());
++    for(const Change& c : changes)
++        if(c.neuron.layer == Today && c.neuron.index >= state) ctx[c.neuron.index - state] = c.value;
++    for(int side = 0; side < 2; ++side) runPlayer(match, side, ctx, changes, a);
++
++    // The same duel twice, swapping the players: swapping them turns p into 1 - p.
++    a.logit = 0.0f;
++    for(int side = 0; side < 2; ++side)
++    {
++        std::vector<float> x = a.value[Two][side];
++        x.insert(x.end(), a.value[Two][1 - side].begin(), a.value[Two][1 - side].end());
++        x.insert(x.end(), ctx.begin(), ctx.end());
++        auto& duel = a.value[Duel][side] = linear(duelW.data(), duelB.data(), x.data(), layer, (int)x.size());
++        for(float& v : duel) v = gelu(v);
++        apply(changes, Duel, side, duel.data());
++        for(int j = 0; j < layer; ++j) a.logit += (side == 0 ? 1.0f : -1.0f) * outW[j] * duel[j];
++    }
++    auto& direct = a.value[Direct][0] = match.direct;
++    apply(changes, Direct, 0, direct.data());
++    a.value[Direct][1] = direct;
++    for(int i = 0; i < differences; ++i) a.logit += directW[i] * direct[i];
++
++    a.probability = sigmoid(calibration * a.logit);
++    a.value[Answer][0] = {a.probability};
++    a.value[Answer][1] = {1.0f - a.probability};
++    return a;
++}
++
++}
+diff --git a/tennis/net.h b/tennis/net.h
+new file mode 100644
+index 0000000..5647fb5
+--- /dev/null
++++ b/tennis/net.h
+@@ -0,0 +1,90 @@
++#pragma once
++// Predictor ATP: the tennis network. It reads the last matches of each player with a GRU, keeps what matters for
++// today's match (attention) and faces both players. Same arithmetic as neural.py (PyTorch), one match at a time.
++
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace Tennis
++{
++
++// Columns of the network, in the order the signal goes through them.
++enum Layer { Past, Embed, Memory, Summary, Today, One, Two, Duel, Direct, Answer, LayerCount };
++
++struct Neuron
++{
++    int layer = -1, side = 0, index = 0;
++    bool valid() const { return layer >= 0; }
++    bool operator==(const Neuron& o) const { return layer == o.layer && side == o.side && index == o.index; }
++};
++
++struct Player
++{
++    std::vector<float> past;            // steps x inputs, from the oldest match to the latest one
++    std::vector<float> today;           // current state of the player, followed by the context of the match
++    int padding = 0;                    // first steps without a match: the player has fewer matches
++    std::vector<std::string> read;      // each past match, in words
++};
++
++struct Match
++{
++    std::string title, note, who[2];
++    float everyone = 0.5f;              // probability of the first player with all the networks together
++    std::vector<float> direct;          // differences between both players
++    Player player[2];
++};
++
++// A neuron held at a fixed value, to see what depends on it.
++struct Change
++{
++    Neuron neuron;
++    float value = 0.0f;
++};
++
++// Everything the network calculates in one match.
++struct Activity
++{
++    std::vector<float> value[LayerCount][2];    // Past, Embed and Memory have one row per match read
++    std::vector<float> attention[2], reset[2];
++    float logit = 0.0f, probability = 0.5f;     // of the first player
++};
++
++struct Named
++{
++    std::string name;
++    float high = 1.0f;                          // usual high activation
++};
++
++class Net
++{
++public:
++    int steps = 0;
++    std::vector<std::string> pastNames, todayNames, directNames;
++    std::vector<std::pair<int, Named>> named;   // neurons of layer One whose job is known
++    std::vector<Match> matches;
++
++    // Reads the weights and the matches. Throws std::runtime_error if something does not fit.
++    void load(const std::string& path);
++
++    int count(int layer) const;                 // neurons of a layer, for one player
++    int sides(int layer) const { return layer == Direct ? 1 : 2; }
++    bool recurrent(int layer) const { return layer <= Memory; }
++    static std::vector<int> previous(int layer);
++
++    Activity run(const Match& match, const std::vector<Change>& changes = {}) const;
++
++    float value(const Activity& activity, Neuron neuron, int step) const;
++    float weight(Neuron from, Neuron to) const; // 0 when they are not connected
++    // What `from` adds to `to` in this match.
++    float push(const Activity& activity, Neuron from, Neuron to, int step) const;
++
++private:
++    int inputs = 0, memory = 0, state = 0, context = 0, layer = 0, differences = 0;
++    float calibration = 1.0f;
++    std::vector<float> inpW, inpB, gruWi, gruWh, gruBi, gruBh, queryW, queryB, oneW, oneB, twoW, twoB, duelW, duelB, outW, directW;
++
++    void runPlayer(const Match& match, int side, const std::vector<float>& ctx, const std::vector<Change>& changes, Activity& a) const;
++};
++
++}
+diff --git a/tennis/view.cpp b/tennis/view.cpp
+new file mode 100644
+index 0000000..d951eef
+--- /dev/null
++++ b/tennis/view.cpp
+@@ -0,0 +1,782 @@
++// Predictor ATP: draws the tennis network. The player on top is the first one; the network is the same for both.
++#include "view.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdio>
++#include <cstdlib>
++#include <functional>
++#include <sstream>
++
++#include <GLFW/glfw3.h>
++#include <nlohmann/json.hpp>
++
++#include "imgui.h"
++#include "net.h"
++
++namespace Tennis
++{
++
++// ─────────────────────────────────────────
++// Settings
++// ─────────────────────────────────────────
++struct Column { int layer; const char* title; const char* detail; float width; int cols; bool labels; };
++static const Column kColumns[] = {
++    {Past,    "Partido que lee", "23 datos de cada uno",    1.75f, 1, true},
++    {Embed,   "Traducción",      "Activación: GELU",        1.05f, 6, false},
++    {Memory,  "Memoria (GRU)",   "Suma lo nuevo y olvida",  1.15f, 6, false},
++    {Summary, "Resumen",         "Lo que importa | el último", 1.70f, 12, false},
++    {Today,   "Cómo llega hoy",  "16 datos y el partido",   1.75f, 1, true},
++    {One,     "Capa 1",          "Activación: GELU",        1.25f, 8, false},
++    {Two,     "Capa 2",          "Activación: GELU",        1.25f, 8, false},
++    {Duel,    "Duelo",           "Cada uno frente al otro", 1.25f, 8, false},
++    {Direct,  "Diferencias",     "Primero menos segundo",   1.80f, 1, true},
++    {Answer,  "Respuesta",       "Quién gana",              1.05f, 1, false},
++};
++static constexpr float kReadPerSecond = 12.0f, kPhasePerSecond = 0.9f, kHold = 6.0f;
++static constexpr int kListed = 6;                       // connections told in the panel
++
++// ─────────────────────────────────────────
++// State
++// ─────────────────────────────────────────
++struct Wire { Neuron from, to; float strong; };         // strong: a high push for this pair of layers
++
++static Net gNet;
++static bool gOpen = false, gClose = false;
++static int gMatch = 0;
++static Activity gUsual, gNow;                           // without and with the changes made by hand
++static std::vector<Change> gChanges;
++static std::vector<Wire> gWires;
++static float gHigh[LayerCount];                         // a high activation of each layer
++static ImVec2 gPlace[LayerCount][2][192];
++static float gRadius[LayerCount];
++static float gColumnX[LayerCount][2];
++static Neuron gSelected, gHovered;
++static float gPosition = 0.0f, gSpeed = 1.0f, gPanel = 0.0f;
++static bool gPlaying = true;
++
++static const Match& match() { return gNet.matches[gMatch]; }
++static int stepNow() { return std::clamp((int)gPosition, 0, gNet.steps - 1); }
++
++// ─────────────────────────────────────────
++// Words
++// ─────────────────────────────────────────
++static std::string number(float v, int digits, bool sign = false)
++{
++    char b[32];
++    std::snprintf(b, sizeof b, sign ? "%+.*f" : "%.*f", digits, v);
++    std::string s = b;
++    for(char& c : s) if(c == '.') c = ',';
++    if(s[0] == '-') s = "\xE2\x88\x92" + s.substr(1);
++    return s;
++}
++static std::string percent(float p) { return number(100.0f * p, 1) + " %"; }
++
++static const Named* named(Neuron n)
++{
++    if(n.layer == One) for(const auto& e : gNet.named) if(e.first == n.index) return &e.second;
++    return nullptr;
++}
++
++static std::string nameOf(Neuron n)
++{
++    const std::string order = ", neurona " + std::to_string(n.index + 1);
++    switch(n.layer)
++    {
++        case Past: return gNet.pastNames[n.index];
++        case Embed: return "Traducción" + order;
++        case Memory: return "Memoria" + order;
++        case Summary:
++        {
++            const int half = gNet.count(Memory);
++            return (n.index < half ? "Lo que importa, memoria " : "Último partido, memoria ") + std::to_string(n.index % half + 1);
++        }
++        case Today: return gNet.todayNames[n.index];
++        case One: { const Named* known = named(n); return "Capa 1" + order + (known ? ": " + known->name : ""); }
++        case Two: return "Capa 2" + order;
++        case Duel: return "Duelo" + order;
++        case Direct: return "Diferencia: " + gNet.directNames[n.index];
++        default: return "Gana " + match().who[n.side];
++    }
++}
++
++static const char* aboutLayer(int layer)
++{
++    switch(layer)
++    {
++        case Past: return "Un dato del partido pasado que está leyendo. Cambia con cada partido. 0 es lo normal.";
++        case Embed: return "Mezcla los 23 datos del partido que lee en una señal nueva.";
++        case Memory: return "Junta lo que acaba de leer con lo que recordaba. Se actualiza en cada partido.";
++        case Summary: return "Lo que queda de los 96 partidos. A la izquierda pesan más los que se parecen al de hoy; a la derecha, solo el último.";
++        case Today: return "Un dato del jugador antes del partido de hoy. 0 es lo normal.";
++        case One: return "Junta el historial con el estado de hoy.";
++        case Two: return "Combina las neuronas de la capa 1: es la ficha final del jugador.";
++        case Duel: return "Compara las fichas de los dos jugadores. Su color dice a quién favorece.";
++        case Direct: return "Una resta entre los dos jugadores que va directa a la respuesta.";
++        default: return "Suma todo lo que le llega y lo convierte en una probabilidad.";
++    }
++}
++
++// ─────────────────────────────────────────
++// What is lit
++// ─────────────────────────────────────────
++static float clamp01(float v) { return std::clamp(v, 0.0f, 1.0f); }
++
++// How much of a layer has already received its signal: reading first and one phase per layer after it.
++static float reveal(int layer)
++{
++    const float after = gPosition - gNet.steps;
++    switch(layer)
++    {
++        case Past: case Embed: case Memory: return after < 0 ? 1.0f : 1.0f - 0.55f * clamp01(after);
++        case Summary: return clamp01(after);
++        case Today: return 0.35f + 0.65f * clamp01(after);
++        case One: return clamp01(after - 1.0f);
++        case Two: return clamp01(after - 2.0f);
++        case Duel: case Direct: return clamp01(after - 3.0f);
++        default: return clamp01(after - 4.0f);
++    }
++}
++
++// Wires shine while the signal goes through them; afterwards they step back and leave the neurons in sight.
++static float wireLight(int layer)
++{
++    const float phase = layer == Summary ? 0.0f : layer == One ? 1.0f : layer == Two ? 2.0f : 3.0f;
++    if(gNet.recurrent(layer) || layer == Answer) return reveal(layer);
++    return reveal(layer) * (0.22f + 0.78f * std::exp(-2.0f * std::max(0.0f, gPosition - gNet.steps - phase - 1.0f)));
++}
++
++static const char* phaseText()
++{
++    static const char* texts[] = {
++        "Elige qué partidos importan para el de hoy y resume lo que recuerda",
++        "Capa 1: junta el historial con cómo llega hoy cada jugador",
++        "Capa 2: termina la ficha de cada jugador",
++        "Duelo: compara las dos fichas y las diferencias entre ellos",
++        "Todas las señales llegan a la respuesta"};
++    const int phase = (int)(gPosition - gNet.steps);
++    return gPosition < gNet.steps ? "Lee los partidos de cada jugador, del más antiguo al más reciente" : texts[std::clamp(phase, 0, 4)];
++}
++
++// For the duel and the differences what counts is what they add to the answer; positive favours the first player.
++static float shown(Neuron n)
++{
++    if(n.layer == Duel || n.layer == Direct) return gNet.push(gNow, n, {Answer, 0, 0}, 0);
++    return gNet.value(gNow, n, stepNow());
++}
++
++static float quantile(std::vector<float> v, float q)
++{
++    if(v.empty()) return 1.0f;
++    const size_t k = std::min(v.size() - 1, (size_t)(q * v.size()));
++    std::nth_element(v.begin(), v.begin() + k, v.end());
++    return v[k] + 1e-6f;
++}
++
++// ─────────────────────────────────────────
++// Which wires are drawn: with all of them nothing would be seen
++// ─────────────────────────────────────────
++static float typical(Neuron n)                          // usual size of a neuron along the match
++{
++    if(!gNet.recurrent(n.layer)) return std::fabs(gNet.value(gUsual, n, 0));
++    float sum = 0.0f;
++    for(int t = 0; t < gNet.steps; ++t) { const float v = gNet.value(gUsual, n, t); sum += v * v; }
++    return std::sqrt(sum / gNet.steps);
++}
++
++static void addWires(int from, int to, int each)
++{
++    std::vector<Wire> all;
++    std::vector<float> sizes;
++    for(int side = 0; side < 2; ++side)
++        for(int j = 0; j < gNet.count(to); ++j)
++        {
++            std::vector<Wire> found;
++            for(int s = 0; s < gNet.sides(from); ++s)
++                for(int i = 0; i < gNet.count(from); ++i)
++                {
++                    const Neuron a{from, s, i}, b{to, side, j};
++                    const float w = std::fabs(gNet.weight(a, b));
++                    if(w > 0.0f) found.push_back({a, b, w * typical(a)});
++                }
++            const size_t keep = std::min(found.size(), (size_t)each);
++            std::partial_sort(found.begin(), found.begin() + keep, found.end(), [](const Wire& x, const Wire& y) { return x.strong > y.strong; });
++            for(size_t k = 0; k < keep; ++k) { all.push_back(found[k]); sizes.push_back(found[k].strong); }
++        }
++    const float strong = quantile(sizes, 0.9f);
++    for(Wire& w : all) { w.strong = strong; gWires.push_back(w); }
++}
++
++static void recalculate() { gNow = gChanges.empty() ? gUsual : gNet.run(match(), gChanges); }
++
++static void chooseMatch(int index)
++{
++    gMatch = index;
++    gUsual = gNet.run(match());
++    recalculate();
++    for(int layer = 0; layer < LayerCount; ++layer)
++    {
++        std::vector<float> v;
++        for(int side = 0; side < gNet.sides(layer); ++side)
++            if(layer == Duel || layer == Direct)
++                for(int i = 0; i < gNet.count(layer); ++i) v.push_back(std::fabs(gNet.push(gUsual, {layer, side, i}, {Answer, 0, 0}, 0)));
++            else for(float x : gUsual.value[layer][side]) v.push_back(std::fabs(x));
++        gHigh[layer] = quantile(v, 0.97f);
++    }
++    gWires.clear();
++    addWires(Past, Embed, 2); addWires(Embed, Memory, 2); addWires(Memory, Summary, 1);
++    addWires(Summary, One, 2); addWires(Today, One, 1); addWires(One, Two, 3); addWires(Two, Duel, 3);
++    // The answer listens to everyone. Each wire goes to the player it favours, which can change by hand.
++    for(int layer : {Duel, Direct})
++        for(int side = 0; side < gNet.sides(layer); ++side)
++            for(int i = 0; i < gNet.count(layer); ++i) gWires.push_back({{layer, side, i}, {Answer, 0, 0}, gHigh[layer]});
++}
++
++// ─────────────────────────────────────────
++// Colours
++// ─────────────────────────────────────────
++static ImU32 colour(Vec3 c, float alpha) { return ImGui::GetColorU32(ImVec4(c.x, c.y, c.z, alpha)); }
++static Vec3 mix(Vec3 a, Vec3 b, float t) { return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t}; }
++static Vec3 playerColour(const Frame& f, int side) { return side == 0 ? f.theme.edgeStart : f.theme.edgeEnd; }
++static int favours(Neuron n) { return n.layer == Duel || n.layer == Direct ? (shown(n) < 0.0f ? 1 : 0) : n.side; }
++
++// ─────────────────────────────────────────
++// Layout
++// ─────────────────────────────────────────
++struct Area { float x0, y0, x1, y1, header, half, gap; };
++
++static void layout(const Area& a, float u)
++{
++    float total = 0.0f;
++    for(const Column& c : kColumns) total += c.width;
++    const float unit = (a.x1 - a.x0) / total;
++    float x = a.x0;
++    for(const Column& c : kColumns)
++    {
++        const float x0 = x + 3 * u, x1 = x + unit * c.width - 3 * u;
++        gColumnX[c.layer][0] = x0; gColumnX[c.layer][1] = x1;
++        x += unit * c.width;
++        const int n = gNet.count(c.layer), groups = c.layer == Summary ? 2 : 1, cols = c.cols / groups;
++        const int each = n / groups, rows = (each + cols - 1) / cols;
++        const float space = groups > 1 ? 10 * u : 0, height = c.layer == Direct ? 1.5f * a.half : a.half;
++        const float sy = std::min(height / rows, 26 * u), sx = c.labels ? 0 : std::min((x1 - x0 - 14 * u - space) / c.cols, 1.25f * sy);
++        gRadius[c.layer] = c.layer == Answer ? 34 * u : c.labels ? std::min(6.5f * u, 0.4f * sy) : std::clamp(0.37f * std::min(sx, sy), 2.0f, 9 * u);
++        for(int side = 0; side < 2; ++side)
++        {
++            const float middle = c.layer == Direct ? a.y0 + a.header + a.half + 0.5f * a.gap
++                                                   : a.y0 + a.header + 0.5f * a.half + side * (a.half + a.gap);
++            for(int i = 0; i < n; ++i)
++            {
++                const int k = i % each, group = i / each;
++                const float wide = c.cols * sx + space;
++                const float px = c.labels ? x1 - 14 * u : 0.5f * (x0 + x1 - wide) + (group * cols + k % cols + 0.5f) * sx + group * space;
++                gPlace[c.layer][side][i] = {px, middle + (k / cols - 0.5f * (rows - 1)) * sy};
++            }
++        }
++    }
++}
++
++// ─────────────────────────────────────────
++// Drawing
++// ─────────────────────────────────────────
++// fit: the text shrinks if it is wider than this
++static void text(ImDrawList* dl, ImVec2 p, ImU32 c, const std::string& s, float size, float align = 0.0f, float fit = 0.0f)
++{
++    ImFont* font = ImGui::GetFont();
++    ImVec2 box = font->CalcTextSizeA(size, FLT_MAX, 0.0f, s.c_str());
++    if(fit > 0.0f && box.x > fit) { size *= fit / box.x; box.x = fit; }
++    dl->AddText(font, size, {p.x - align * box.x, p.y}, c, s.c_str());
++}
++
++static void drawColumns(ImDrawList* dl, const Frame& f, const Area& a, float u)
++{
++    for(const Column& c : kColumns)
++    {
++        const ImVec2 p0(gColumnX[c.layer][0], a.y0), p1(gColumnX[c.layer][1], a.y1);
++        const bool gru = c.layer == Memory;
++        const float on = reveal(c.layer);
++        dl->AddRectFilled(p0, p1, gru ? colour(f.gru.columnBackground, 0.62f) : ImGui::GetColorU32(ImVec4(0.10f, 0.10f, 0.135f, 0.56f)), 8 * u);
++        dl->AddRect(p0, p1, gru ? colour(f.gru.unitBorder, 0.35f + 0.5f * on) : ImGui::GetColorU32(ImVec4(0.42f, 0.42f, 0.5f, 0.3f + 0.5f * on)),
++                    8 * u, gru ? 2.5f * u : 1.5f * u);
++        const ImVec2 h(p0.x + 8 * u, p0.y + 6 * u);
++        const int n = gNet.count(c.layer);
++        const float fit = p1.x - h.x - 5 * u;
++        text(dl, h, ImGui::GetColorU32(ImVec4(1, 1, 0.85f, 1)), c.title, 16 * u, 0, fit);
++        text(dl, {h.x, h.y + 19 * u}, ImGui::GetColorU32(ImVec4(0.85f, 0.9f, 1, 0.9f)),
++             "Neuronas: " + std::to_string(n) + (gNet.sides(c.layer) == 2 ? " + " + std::to_string(n) : ""), 13.5f * u, 0, fit);
++        text(dl, {h.x, h.y + 36 * u}, ImGui::GetColorU32(ImVec4(0.85f, 0.78f, 0.98f, 0.8f)), c.detail, 12.5f * u, 0, fit);
++    }
++    // The memory feeds itself: h(t-1) -> h(t).
++    for(int side = 0; side < 2; ++side)
++    {
++        const float x = gColumnX[Memory][0] + 7 * u, y0 = a.y0 + a.header + side * (a.half + a.gap) + 6 * u, y1 = y0 + a.half - 12 * u;
++        const ImU32 c = colour(f.gru.recurrentLoop, 0.8f * reveal(Memory));
++        dl->AddBezierCubic({x, y0}, {x - 26 * u, y0}, {x - 26 * u, y1}, {x, y1}, c, 2.0f * u);
++        dl->AddTriangleFilled({x + 4 * u, y1}, {x - 7 * u, y1 - 6 * u}, {x - 5 * u, y1 + 5 * u}, c);
++    }
++}
++
++static void drawWires(ImDrawList* dl, const Frame& f, float u)
++{
++    const int step = stepNow();
++    for(const Wire& wire : gWires)
++    {
++        Neuron to = wire.to;
++        const float push = gNet.push(gNow, wire.from, to, step);
++        if(to.layer == Answer) to.side = push < 0.0f;
++        const float size = std::pow(clamp01(std::fabs(push) / wire.strong), 0.8f);
++        // The wires of the chosen neuron always shine, unless they carry nothing
++        const bool touched = size > 0.02f && gSelected.valid() && (gSelected == wire.from || gSelected == to);
++        const float light = touched ? size : size * wireLight(to.layer) * (gSelected.valid() ? 0.25f : 1.0f);
++        const Vec3 c = playerColour(f, to.layer == Answer || to.layer == Duel ? favours(to.layer == Answer ? wire.from : to) : to.side);
++        const ImVec2 p1 = gPlace[wire.from.layer][wire.from.side][wire.from.index], p2 = gPlace[to.layer][to.side][to.index];
++
++        // NeuralT's wind: every wire bends the same way, each one at its own pace.
++        const float id = (float)(wire.from.index * 13 + to.index * 17 + to.side * 7);
++        const float turn = 0.5f * std::sin(f.time * 0.8f + 0.07f * id), amp = f.wind * (0.75f + 0.25f * std::sin(f.time + 0.05f * id));
++        const ImVec2 bend((std::cos(turn) + 0.15f * std::sin(turn)) * amp, (std::sin(turn) - 0.15f * std::cos(turn)) * amp);
++        const ImVec2 d(p2.x - p1.x, p2.y - p1.y);
++        const ImVec2 c1(p1.x + d.x * 0.33f + bend.x, p1.y + d.y * 0.12f + bend.y), c2(p1.x + d.x * 0.66f + bend.x, p1.y + d.y * 0.88f + bend.y);
++
++        if(light < 0.05f) { dl->AddBezierCubic(p1, c1, c2, p2, colour(c, 0.045f), 1.0f, 8); continue; }
++        if(light > 0.45f || touched) dl->AddBezierCubic(p1, c1, c2, p2, colour(c, 0.10f + 0.10f * light), 3.4f * u, 12);
++        dl->AddBezierCubic(p1, c1, c2, p2, colour(c, touched ? 0.30f + 0.65f * light : 0.06f + 0.55f * light), (touched ? 1.8f : 0.7f + 0.7f * light) * u, touched ? 20 : 12);
++        if(light > 0.55f || touched)
++        {
++            const float t = std::fmod(f.time * 0.55f + 0.137f * id, 1.0f), i = 1.0f - t;
++            const float a = i * i * i, b = 3 * i * i * t, e = 3 * i * t * t, g = t * t * t;
++            dl->AddCircleFilled({a * p1.x + b * c1.x + e * c2.x + g * p2.x, a * p1.y + b * c1.y + e * c2.y + g * p2.y}, 2.1f * u,
++                                colour(mix(c, {1, 1, 1}, 0.55f), 0.9f), 8);
++        }
++    }
++}
++
++static void drawNeuron(ImDrawList* dl, const Frame& f, Neuron n, float u)
++{
++    const ImVec2 p = gPlace[n.layer][n.side][n.index];
++    const float r = gRadius[n.layer], light = clamp01(std::fabs(shown(n)) / gHigh[n.layer]) * reveal(n.layer);
++    const Vec3 c = playerColour(f, favours(n));
++    const ImU32 fill = colour(mix({0.085f, 0.09f, 0.13f}, c, light), 1.0f), ring = colour(mix({0.42f, 0.44f, 0.52f}, c, light), 0.5f + 0.5f * light);
++    if(light > 0.4f) dl->AddCircleFilled(p, r * 1.9f, colour(c, 0.20f * light), 14);
++    if(n.layer == Memory)                               // NeuralT draws the GRU units as diamonds
++    {
++        const float k = r * 1.25f;
++        const ImVec2 diamond[4] = {{p.x, p.y - k}, {p.x + k, p.y}, {p.x, p.y + k}, {p.x - k, p.y}};
++        dl->AddConvexPolyFilled(diamond, 4, fill);
++        dl->AddPolyline(diamond, 4, colour(mix(f.gru.unitBorder, c, light), 0.45f + 0.5f * light), 1.3f * u, ImDrawFlags_Closed);
++    }
++    else
++    {
++        dl->AddCircleFilled(p, r, fill, 16);
++        dl->AddCircle(p, r, ring, 16, 1.2f * u);
++    }
++    for(const Change& change : gChanges)
++        if(change.neuron == n) dl->AddCircle(p, r + 3 * u, IM_COL32(255, 210, 60, 255), 20, 2.0f * u);
++    if(n == gSelected || n == gHovered) dl->AddCircle(p, r + 5 * u, IM_COL32(255, 255, 255, n == gSelected ? 255 : 150), 24, 2.0f * u);
++}
++
++static void drawNeurons(ImDrawList* dl, const Frame& f, float u)
++{
++    for(const Column& c : kColumns)
++        for(int side = 0; side < gNet.sides(c.layer); ++side)
++            for(int i = 0; i < gNet.count(c.layer); ++i)
++            {
++                const Neuron n{c.layer, side, i};
++                if(c.layer != Answer) drawNeuron(dl, f, n, u);
++                if(!c.labels) continue;
++                const ImVec2 p = gPlace[c.layer][side][i];
++                const float light = clamp01(std::fabs(shown(n)) / gHigh[c.layer]) * reveal(c.layer);
++                text(dl, {p.x - 13 * u, p.y - 7 * u}, ImGui::GetColorU32(ImVec4(1, 1, 0.92f, 0.42f + 0.58f * light)), nameOf(n).substr(c.layer == Direct ? 12 : 0),
++                     12.5f * u, 1.0f, p.x - 13 * u - gColumnX[c.layer][0] - 4 * u);
++            }
++    // Neurons whose job is known: their name appears when they light up.
++    for(int side = 0; side < 2; ++side)
++        for(const auto& e : gNet.named)
++        {
++            const Neuron n{One, side, e.first};
++            if(gNet.value(gNow, n, 0) < 0.25f * e.second.high || reveal(One) < 0.6f) continue;
++            const ImVec2 p = gPlace[One][side][e.first], box = ImGui::GetFont()->CalcTextSizeA(12.5f * u, FLT_MAX, 0, e.second.name.c_str());
++            const ImVec2 q(std::min(p.x - 0.5f * box.x, gColumnX[One][1] - box.x - 6 * u), p.y + gRadius[One] + 3 * u);
++            dl->AddRectFilled({q.x - 4 * u, q.y - 1 * u}, {q.x + box.x + 4 * u, q.y + box.y + 2 * u}, IM_COL32(255, 242, 77, 235), 3 * u);
++            text(dl, q, IM_COL32(15, 15, 20, 255), e.second.name, 12.5f * u);
++        }
++}
++
++static void drawAnswer(ImDrawList* dl, const Frame& f, float u)
++{
++    const float on = reveal(Answer);
++    for(int side = 0; side < 2; ++side)
++    {
++        const Neuron n{Answer, side, 0};
++        const ImVec2 p = gPlace[Answer][side][0];
++        const float value = gNow.value[Answer][side][0], r = gRadius[Answer];
++        const Vec3 c = playerColour(f, side);
++        dl->AddCircleFilled(p, r * (1.25f + 0.05f * std::sin(2 * f.time)), colour(c, 0.22f * on * value), 40);
++        dl->AddCircleFilled(p, r, colour(mix({0.085f, 0.09f, 0.13f}, c, on * (0.25f + 0.75f * value)), 1.0f), 40);
++        dl->AddCircle(p, r, colour(c, 0.4f + 0.6f * on), 40, 2.0f * u);
++        if(n == gSelected || n == gHovered) dl->AddCircle(p, r + 5 * u, IM_COL32_WHITE, 40, 2.0f * u);
++        if(on > 0.5f)
++        {
++            const float size = 19 * u;
++            text(dl, {p.x + 1.2f * u, p.y - 0.5f * size + 1.2f * u}, IM_COL32(0, 0, 0, 200), percent(value), size, 0.5f);
++            text(dl, {p.x, p.y - 0.5f * size}, IM_COL32_WHITE, percent(value), size, 0.5f);
++        }
++        const std::string& who = match().who[side];
++        const size_t cut = who.rfind(' ');
++        text(dl, {p.x, p.y + r + 9 * u}, ImGui::GetColorU32(ImVec4(1, 1, 0.9f, 1)), cut == std::string::npos ? who : who.substr(cut + 1), 16 * u, 0.5f);
++    }
++}
++
++// The matches of a player, one bar each: how much attention it gets for today's match.
++static void drawMatches(ImDrawList* dl, const Frame& f, int side, ImVec2 p0, ImVec2 p1, float u, bool canClick)
++{
++    const Player& p = match().player[side];
++    const Vec3 c = playerColour(f, side);
++    const auto& attention = gNow.attention[side];
++    const float top = *std::max_element(attention.begin(), attention.end()) + 1e-9f, on = clamp01(gPosition - gNet.steps);
++    const float textW = 330 * u, x0 = p0.x + textW, wide = (p1.x - x0 - 8 * u) / gNet.steps, base = p1.y - 5 * u, high = base - p0.y - 5 * u;
++    const int step = stepNow();
++    dl->AddRectFilled(p0, p1, ImGui::GetColorU32(ImVec4(0.10f, 0.10f, 0.135f, 0.62f)), 8 * u);
++    dl->AddRect(p0, p1, colour(c, 0.55f), 8 * u, 1.5f * u);
++    text(dl, {p0.x + 10 * u, p0.y + 5 * u}, colour(mix(c, {1, 1, 1}, 0.25f), 1), match().who[side], 17 * u);
++    dl->PushClipRect(p0, {x0 - 8 * u, p1.y}, true);
++    text(dl, {p0.x + 10 * u, p0.y + 26 * u}, ImGui::GetColorU32(ImVec4(0.9f, 0.92f, 1, 0.85f)),
++         on < 1 ? "Leyendo el partido " + std::to_string(step + 1) + " de " + std::to_string(gNet.steps) : "Barra más alta: partido que más mira", 13 * u);
++    dl->PopClipRect();
++
++    const ImVec2 mouse = ImGui::GetIO().MousePos;
++    for(int t = 0; t < gNet.steps; ++t)
++    {
++        const float x = x0 + t * wide;
++        const bool empty = t < p.padding, won = !empty && p.past[(size_t)t * gNet.count(Past) + 4] > 0;
++        const float h = std::max(3 * u, high * (on * attention[t] / top + (1 - on) * (t <= step && !empty ? 0.25f : 0.0f)));
++        const Vec3 bar = won ? c : Vec3{0.55f, 0.56f, 0.62f};
++        dl->AddRectFilled({x + 0.1f * wide, base - h}, {x + 0.9f * wide, base}, colour(bar, empty ? 0.12f : t <= step ? 0.95f : 0.3f), 1.5f * u);
++        if(t == step && on < 1) dl->AddRect({x - 1, p0.y + 3 * u}, {x + wide + 1, base + 2 * u}, IM_COL32(255, 242, 77, 255), 2 * u, 1.5f * u);
++        if(canClick && mouse.x >= x && mouse.x < x + wide && mouse.y > p0.y && mouse.y < p1.y)
++        {
++            ImGui::SetTooltip("%s\nSe lleva el %s de la atención", p.read[t].c_str(), percent(attention[t]).c_str());
++            if(ImGui::IsMouseClicked(ImGuiMouseButton_Left)) { gPosition = (float)t; gPlaying = false; }
++        }
++    }
++}
++
++// ─────────────────────────────────────────
++// Controls and panel
++// ─────────────────────────────────────────
++static void controls(const Frame& f, float width, float u)
++{
++    if(gNet.matches.size() > 1)
++    {
++        ImGui::SetNextItemWidth(360 * u);
++        if(ImGui::BeginCombo("##match", match().title.c_str()))
++        {
++            for(int i = 0; i < (int)gNet.matches.size(); ++i)
++                if(ImGui::Selectable(gNet.matches[i].title.c_str(), i == gMatch) && i != gMatch)
++                { gChanges.clear(); chooseMatch(i); gPosition = 0; gPlaying = true; }
++            ImGui::EndCombo();
++        }
++    }
++    else ImGui::TextUnformatted(match().title.c_str());
++    ImGui::SameLine();
++    if(ImGui::Button(gPlaying ? "Pausa" : "Seguir", {70 * u, 0})) gPlaying = !gPlaying;
++    ImGui::SameLine();
++    if(ImGui::Button("Desde el principio")) { gPosition = 0; gPlaying = true; }
++    ImGui::SameLine();
++    ImGui::SetNextItemWidth(220 * u);
++    float shownPosition = std::min(gPosition, gNet.steps + 5.0f);
++    if(ImGui::SliderFloat("##position", &shownPosition, 0, gNet.steps + 5.0f, "")) { gPosition = shownPosition; gPlaying = false; }
++    if(ImGui::IsItemHovered()) ImGui::SetTooltip("Mueve la animación");
++    ImGui::SameLine();
++    ImGui::SetNextItemWidth(120 * u);
++    ImGui::SliderFloat("##speed", &gSpeed, 0.1f, 3.0f, ("Velocidad x" + number(gSpeed, 1)).c_str(), ImGuiSliderFlags_NoRoundToFormat);
++    ImGui::SameLine();
++    ImGui::TextDisabled("(?)");
++    if(ImGui::IsItemHovered())
++        ImGui::SetTooltip("Pulsa una neurona para ver qué vale, qué la mueve y a quién avisa, y para apagarla.\n"
++                          "Espacio: pausa. Flechas: partido a partido. M: otro enfrentamiento.\n"
++                          "C: colores. R: turbina y viento. Esc: salir.");
++    ImGui::TextUnformatted(phaseText());
++
++    // The answer: when the signal arrives, or whenever something has been changed by hand
++    if(gChanges.empty() && reveal(Answer) <= 0.0f) return;
++    ImDrawList* dl = ImGui::GetWindowDrawList();
++    const ImVec2 w = ImGui::GetWindowPos();
++    const float x1 = w.x + width - 14 * u, x0 = x1 - 430 * u, y = w.y + 12 * u, p = gNow.probability, middle = x0 + (x1 - x0) * p;
++    dl->AddRectFilled({x0, y}, {middle - 1, y + 20 * u}, colour(playerColour(f, 0), 0.9f), 4 * u, ImDrawFlags_RoundCornersLeft);
++    dl->AddRectFilled({middle + 1, y}, {x1, y + 20 * u}, colour(playerColour(f, 1), 0.9f), 4 * u, ImDrawFlags_RoundCornersRight);
++    text(dl, {x0 + 8 * u, y + 2 * u}, IM_COL32(10, 10, 16, 255), percent(p), 15 * u);
++    text(dl, {x1 - 8 * u, y + 2 * u}, IM_COL32(10, 10, 16, 255), percent(1 - p), 15 * u, 1.0f);
++    const std::string all = gChanges.empty() ? "Esta red. Con las cinco juntas: " + percent(match().everyone) + " para " + match().who[0]
++                                             : "Con tus cambios. Sin ellos: " + percent(gUsual.probability) + " para " + match().who[0];
++    text(dl, {x1, y + 25 * u}, gChanges.empty() ? IM_COL32(215, 220, 235, 230) : IM_COL32(255, 220, 90, 255), all, 13 * u, 1.0f);
++}
++
++static void setChange(Neuron n, float value)
++{
++    for(Change& c : gChanges) if(c.neuron == n) { c.value = value; recalculate(); return; }
++    gChanges.push_back({n, value});
++    recalculate();
++}
++
++static void listNeurons(const char* title, std::vector<std::pair<Neuron, float>> found, float u)
++{
++    if(found.empty()) return;
++    float total = 1e-9f;
++    for(const auto& e : found) total += std::fabs(e.second);
++    const size_t keep = std::min(found.size(), (size_t)kListed);
++    std::partial_sort(found.begin(), found.begin() + keep, found.end(), [](const auto& a, const auto& b) { return std::fabs(a.second) > std::fabs(b.second); });
++    ImGui::SeparatorText(title);
++    for(size_t k = 0; k < keep; ++k)
++    {
++        const Neuron n = found[k].first;
++        const float share = found[k].second / total;
++        if(std::fabs(share) < 0.003f) break;
++        ImGui::PushID((int)k);
++        const std::string who = n.layer == Answer || n.layer == Direct || n.side == gSelected.side ? "" : " (" + match().who[n.side] + ")";
++        const ImVec2 p = ImGui::GetCursorScreenPos();
++        const float wide = ImGui::GetContentRegionAvail().x;
++        ImGui::GetWindowDrawList()->AddRectFilled(p, {p.x + wide * std::fabs(share) / std::max(0.01f, std::fabs(found[0].second) / total), p.y + ImGui::GetTextLineHeight() + 2 * u},
++                                                  share > 0 ? IM_COL32(60, 190, 130, 90) : IM_COL32(220, 90, 80, 90), 3 * u);
++        if(ImGui::Selectable((nameOf(n) + who).c_str())) gSelected = n;
++        const std::string value = (share > 0 ? "sube " : "baja ") + number(100 * std::fabs(share), 0) + " %";
++        ImGui::SameLine(wide - ImGui::CalcTextSize(value.c_str()).x);
++        ImGui::TextUnformatted(value.c_str());
++        ImGui::PopID();
++    }
++}
++
++static void listMatches(Neuron n)                       // what the summary keeps comes from the matches, not from other neurons
++{
++    const int half = gNet.count(Memory);
++    if(n.index >= half) return;
++    const auto& attention = gNow.attention[n.side];
++    std::vector<int> order(gNet.steps);
++    for(int t = 0; t < gNet.steps; ++t) order[t] = t;
++    std::partial_sort(order.begin(), order.begin() + kListed, order.end(), [&](int a, int b) { return attention[a] > attention[b]; });
++    ImGui::SeparatorText("Partidos que más mira");
++    for(int k = 0; k < kListed; ++k)
++    {
++        if(attention[order[k]] <= 0) break;
++        ImGui::PushID(1000 + k);
++        ImGui::TextColored({1, 0.95f, 0.4f, 1}, "%s", percent(attention[order[k]]).c_str());
++        ImGui::SameLine();
++        ImGui::TextWrapped("%s", match().player[n.side].read[order[k]].c_str());
++        ImGui::PopID();
++    }
++}
++
++static void panel(const Frame& f, ImVec2 p0, ImVec2 size, float u)
++{
++    ImGui::SetNextWindowPos(p0);
++    ImGui::SetNextWindowSize(size);
++    ImGui::SetNextWindowBgAlpha(0.86f);
++    bool open = true;
++    ImGui::Begin("Neurona", &open, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
++    const Neuron n = gSelected;
++    const int step = stepNow();
++    const bool shared = n.layer == Direct || (n.layer == Today && n.index >= gNet.count(Today) - 6);
++    if(n.layer != Answer && !shared)
++        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour(playerColour(f, n.side), 1)), "%s", match().who[n.side].c_str());
++    ImGui::PushFont(nullptr, 20 * u);
++    ImGui::TextWrapped("%s", nameOf(n).c_str());
++    ImGui::PopFont();
++    ImGui::TextWrapped("%s", aboutLayer(n.layer));
++    const float v = gNet.value(gNow, n, step);
++    ImGui::Spacing();
++    if(n.layer == Answer) ImGui::Text("Vale %s", percent(v).c_str());
++    else ImGui::Text("Vale %s%s", number(v, 2, true).c_str(), gNet.recurrent(n.layer) ? (" en el partido " + std::to_string(step + 1)).c_str() : "");
++    if(n.layer == Duel || n.layer == Direct)
++    {
++        const float push = shown(n);
++        ImGui::Text("Empuja hacia %s con fuerza %s", match().who[push < 0].c_str(), number(std::fabs(push), 2).c_str());
++    }
++
++    bool changed = false;
++    // Try it: hold the neuron at a value and see what happens to the answer
++    if(n.layer != Answer)
++    {
++        ImGui::SeparatorText("¿Y si la cambio?");
++        const auto it = std::find_if(gChanges.begin(), gChanges.end(), [&](const Change& c) { return c.neuron == n; });
++        changed = it != gChanges.end();
++        const float range = std::max({3.0f * gHigh[n.layer] * (n.layer == Duel || n.layer == Direct ? 0 : 1), 3.0f, 1.2f * std::fabs(v)});
++        float value = changed ? it->value : v;
++        if(ImGui::Button("Apagarla")) setChange(n, 0.0f);
++        ImGui::SameLine();
++        ImGui::BeginDisabled(!changed);
++        if(ImGui::Button("Dejarla como estaba")) { gChanges.erase(it); recalculate(); }
++        ImGui::EndDisabled();
++        ImGui::SetNextItemWidth(-1);
++        if(ImGui::SliderFloat("##value", &value, -range, range, ("Fijarla en " + number(value, 2)).c_str(), ImGuiSliderFlags_NoRoundToFormat)) setChange(n, value);
++        const bool any = !gChanges.empty();
++        ImGui::Text("%s: %s", match().who[0].c_str(), percent(gUsual.probability).c_str());
++        if(any)
++        {
++            ImGui::SameLine();
++            ImGui::TextColored({1, 0.86f, 0.35f, 1}, "\xE2\x86\x92 %s", percent(gNow.probability).c_str());
++            if(gChanges.size() > 1 || !changed)
++            {
++                if(ImGui::Button(("Quitar los cambios (" + std::to_string(gChanges.size()) + ")").c_str())) { gChanges.clear(); recalculate(); }
++            }
++        }
++        if(shared && n.layer == Today) ImGui::TextWrapped("Es del partido: cambia para los dos.");
++        else if(n.layer == Today) ImGui::TextWrapped("Las diferencias con el rival no se mueven solas: están en su propia columna.");
++    }
++
++    std::vector<std::pair<Neuron, float>> into, out;
++    if(n.layer == Summary) listMatches(n);
++    else
++        for(int layer : Net::previous(n.layer))
++            for(int side = 0; side < gNet.sides(layer); ++side)
++                for(int i = 0; i < gNet.count(layer); ++i)
++                {
++                    const float push = gNet.push(gNow, {layer, side, i}, n, step);
++                    if(push != 0.0f) into.push_back({{layer, side, i}, push});
++                }
++    listNeurons(changed ? "Lo que la movería (ahora está fijada)" : "Lo que más la mueve", into, u);
++    for(int layer = 0; layer < LayerCount; ++layer)
++    {
++        const auto before = Net::previous(layer);
++        if(layer == n.layer || std::find(before.begin(), before.end(), n.layer) == before.end()) continue;
++        for(int side = 0; side < 2; ++side)
++            for(int j = 0; j < gNet.count(layer); ++j)
++            {
++                const float push = gNet.push(gNow, n, {layer, side, j}, step);
++                if(push != 0.0f) out.push_back({{layer, side, j}, push});
++            }
++    }
++    listNeurons("A quién avisa más", out, u);
++    ImGui::End();
++    if(!open) gSelected = {};
++}
++
++static Neuron neuronAt(ImVec2 mouse, float u)
++{
++    Neuron best;
++    float closest = 1e9f;
++    for(const Column& c : kColumns)
++        for(int side = 0; side < gNet.sides(c.layer); ++side)
++            for(int i = 0; i < gNet.count(c.layer); ++i)
++            {
++                const ImVec2 p = gPlace[c.layer][side][i];
++                const float dx = mouse.x - p.x, dy = mouse.y - p.y, d = dx * dx + dy * dy, r = gRadius[c.layer] + 3 * u;
++                if(d < r * r && d < closest) { closest = d; best = {c.layer, side, i}; }
++                // The name of an input is part of it
++                if(c.labels && std::fabs(dy) < 6 * u && mouse.x > gColumnX[c.layer][0] && mouse.x < p.x && d < closest) { closest = d; best = {c.layer, side, i}; }
++            }
++    return best;
++}
++
++// ─────────────────────────────────────────
++// Public
++// ─────────────────────────────────────────
++void open(const std::string& path)
++{
++    gNet.load(path);
++    for(int layer = 0; layer < LayerCount; ++layer)
++        if(gNet.count(layer) > 192) throw std::runtime_error("The network does not fit on the screen");
++    gChanges.clear();
++    gSelected = {};
++    chooseMatch(0);
++    gOpen = true;
++}
++
++bool active() { return gOpen; }
++bool wantsToClose() { return gClose; }
++void seek(float position) { gPosition = position; gPlaying = false; }
++
++static void require(int layer, int side, int index)
++{
++    if(layer < 0 || layer >= LayerCount || side < 0 || side >= gNet.sides(layer) || index < 0 || index >= gNet.count(layer))
++        throw std::runtime_error("There is no such neuron");
++}
++void select(int layer, int side, int index) { require(layer, side, index); gSelected = {layer, side, index}; gPanel = 1.0f; }
++void change(int layer, int side, int index, float value) { require(layer, side, index); setChange({layer, side, index}, value); }
++
++bool onKey(int key, int action)
++{
++    if(!gOpen) return false;
++    switch(key)
++    {
++        case GLFW_KEY_ESCAPE:
++            if(gSelected.valid()) gSelected = {}; else gClose = true;
++            return true;
++        case GLFW_KEY_SPACE: if(action == GLFW_PRESS) gPlaying = !gPlaying; return true;
++        case GLFW_KEY_LEFT: gPlaying = false; gPosition = std::max(0.0f, std::ceil(gPosition) - 1); return true;
++        case GLFW_KEY_RIGHT: gPlaying = false; gPosition = std::min(gNet.steps + 5.0f, std::floor(gPosition) + 1); return true;
++        case GLFW_KEY_M:
++            if(gNet.matches.size() > 1) { gChanges.clear(); chooseMatch((gMatch + 1) % (int)gNet.matches.size()); gPosition = 0; gPlaying = true; }
++            return true;
++        case GLFW_KEY_C: case GLFW_KEY_R: case GLFW_KEY_V: return false;    // NeuralT's own: colours, turbine and vsync
++        default: return true;                                               // the editing keys would change another network
++    }
++}
++
++void draw(const Frame& f)
++{
++    const float u = ImGui::GetFontSize() / 16.0f;
++    const ImVec2 screen = ImGui::GetIO().DisplaySize;
++    if(gPlaying)
++    {
++        gPosition += f.dt * gSpeed * (gPosition < gNet.steps ? kReadPerSecond : kPhasePerSecond);
++        if(gPosition > gNet.steps + 5.0f + kHold) gPosition = 0.0f;
++    }
++    gPanel += ((gSelected.valid() ? 1.0f : 0.0f) - gPanel) * std::min(1.0f, 9.0f * f.dt);
++    const float panelW = 400 * u, right = screen.x - 10 * u - gPanel * (panelW + 6 * u);
++
++    ImGui::SetNextWindowPos({0, 0});
++    ImGui::SetNextWindowSize(screen);
++    ImGui::SetNextWindowBgAlpha(0.30f);
++    ImGui::Begin("Predictor ATP", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoSavedSettings);
++    controls(f, screen.x, u);
++
++    const float strip = 48 * u, top = 66 * u;
++    Area a{10 * u, top + strip + 6 * u, right, screen.y - strip - 16 * u, 64 * u, 0, 22 * u};
++    a.half = 0.5f * (a.y1 - a.y0 - a.header - a.gap - 10 * u);
++    layout(a, u);
++    const bool here = ImGui::IsWindowHovered();
++    gHovered = here ? neuronAt(ImGui::GetIO().MousePos, u) : Neuron{};
++
++    ImDrawList* dl = ImGui::GetWindowDrawList();
++    drawColumns(dl, f, a, u);
++    drawWires(dl, f, u);
++    drawNeurons(dl, f, u);
++    drawAnswer(dl, f, u);
++    drawMatches(dl, f, 0, {a.x0, top}, {right, top + strip}, u, here);
++    drawMatches(dl, f, 1, {a.x0, a.y1 + 6 * u}, {right, a.y1 + 6 * u + strip}, u, here);
++    if(gHovered.valid())
++    {
++        const float v = gNet.value(gNow, gHovered, stepNow());
++        ImGui::SetTooltip("%s\nVale %s", nameOf(gHovered).c_str(), gHovered.layer == Answer ? percent(v).c_str() : number(v, 2, true).c_str());
++        if(ImGui::IsMouseClicked(ImGuiMouseButton_Left)) gSelected = gHovered;
++    }
++    ImGui::End();
++    if(gSelected.valid()) panel(f, {screen.x - panelW - 10 * u, top}, {panelW, screen.y - top - 10 * u}, u);
++}
++
++int check(const std::string& path, const std::string& changes)
++{
++    gNet.load(path);
++    std::stringstream all(changes);
++    for(std::string one; std::getline(all, one, ';');)
++    {
++        Change c;
++        if(std::sscanf(one.c_str(), "%d,%d,%d,%f", &c.neuron.layer, &c.neuron.side, &c.neuron.index, &c.value) != 4) throw std::runtime_error("Bad change: " + one);
++        require(c.neuron.layer, c.neuron.side, c.neuron.index);
++        gChanges.push_back(c);
++    }
++    nlohmann::json out = nlohmann::json::array();
++    for(const Match& m : gNet.matches)
++    {
++        const Activity a = gNet.run(m, gChanges);
++        nlohmann::json e{{"probability", a.probability}, {"logit", a.logit}};
++        for(int side = 0; side < 2; ++side)
++            e["players"].push_back({{"attention", a.attention[side]}, {"summary", a.value[Summary][side]}, {"one", a.value[One][side]},
++                                    {"two", a.value[Two][side]}, {"duel", a.value[Duel][side]}});
++        out.push_back(std::move(e));
++    }
++    std::printf("%s\n", out.dump().c_str());
++    return 0;
++}
++
++}
+diff --git a/tennis/view.h b/tennis/view.h
+new file mode 100644
+index 0000000..5a1ceb8
+--- /dev/null
++++ b/tennis/view.h
+@@ -0,0 +1,30 @@
++#pragma once
++// Predictor ATP: draws the tennis network with NeuralT's look and lets you touch it.
++
++#include <string>
++
++#include "../main.h"
++
++namespace Tennis
++{
++
++struct Frame
++{
++    float time = 0.0f, dt = 0.0f, wind = 0.0f;  // wind: how far the turbine bends the wires, in pixels
++    UITheme theme;
++    GRUTheme gru;
++};
++
++void open(const std::string& path);             // throws std::runtime_error
++bool active();                                  // a tennis file is open: the general editor is not shown
++void draw(const Frame& frame);
++bool onKey(int key, int action);                // true: the key is ours
++bool wantsToClose();
++
++void seek(float position);                      // stops at a moment: matches read and, after them, the phases
++void select(int layer, int side, int index);
++void change(int layer, int side, int index, float value);
++
++int check(const std::string& path, const std::string& changes); // prints what the network calculates, to compare it with PyTorch
++
++}

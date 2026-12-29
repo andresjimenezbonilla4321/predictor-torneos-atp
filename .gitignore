@@ -42,3 +42,6 @@ models/
 
 # Claves privadas
 .env
+
+# neuralT y lo que necesita para compilarse (predictor/visual/neuralt/build.py)
+external/

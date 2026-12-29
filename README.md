@@ -462,7 +462,7 @@ python run_pipeline.py --live             # añade los partidos recientes: úsal
 python run_pipeline.py --skip-download    # usa los datos ya descargados
 python wta.py                             # solo los partidos femeninos con los que aprende la red (≈ 1,5 min)
 python run_pipeline.py --no-neural        # sin red neuronal: predice la regresión logística
-streamlit run app.py                      # interfaz web en http://localhost:8501
+python -m streamlit run app.py            # interfaz web en http://localhost:8501
 python market_analysis.py                 # diagnóstico frente al mercado; con --candidate, cuánto añade otro modelo
 python kalshi.py                          # precios de Kalshi: descarga o pone al día; con --check, los comprueba
 python clv.py                             # precio de apertura frente a cierre en Kalshi; la primera vez, con --train (≈ 14 min)
@@ -532,6 +532,7 @@ models/ + state/  →  predict · simulate_tournament · app · backtest_tournam
 | `train_baseline.py` | Cuánto aporta cada grupo de variables |
 | `predict.py`, `simulate_tournament.py`, `app.py` | Partido, torneo e interfaz web |
 | `predictor/visual/` | La red trabajando en partidos reales: imagen, página y pestaña «La red en vivo» de la web |
+| `predictor/visual/neuralt/` | La misma red dentro de neuralT: descarga, compilación, nuestros cambios y paso de los partidos |
 | `clv.py` | Precio de apertura frente al de cierre en Kalshi y CLV de entrar pronto |
 | `simulator.py` | Simulador realista en Kalshi: comisión, diferencial, retraso, límites y partidos que no se juegan. No puede apostar |
 | `resting_orders.py` | Órdenes en espera en Kalshi: poner un precio más barato y esperar. Solo simulación |
@@ -577,6 +578,25 @@ ella. Las demás mezclan varias cosas a la vez. Al reentrenar cambian de sitio, 
 python -m predictor.visual              # repite la página y la imagen
 python -m predictor.visual --no-image   # solo la página
 ```
+
+### La red en neuralT
+
+![La red del proyecto dentro de neuralT, con Sinner y Alcaraz: diez columnas de neuronas, desde los partidos que lee hasta la probabilidad de cada jugador](docs/neuralt.webp)
+
+[neuralT](https://github.com/justdieblondie/neuralT) es un programa en C++ que dibuja redes neuronales. Le hemos enseñado a calcular la
+nuestra, así que no es una grabación: tiene los pesos reales y repite las cuentas de PyTorch (`tests/test_neuralt.py` lo comprueba).
+
+- Lee los partidos de los dos jugadores uno a uno y enciende cada neurona según lo que vale. Son 1.649 en diez columnas, contando las de los dos jugadores.
+- Al pulsar una neurona se ve qué la mueve y a quién avisa. También se puede apagar o fijar en otro valor, y el pronóstico cambia.
+- Se dibuja una de las cinco redes; arriba a la derecha está también el resultado de las cinco juntas.
+
+```bash
+python -m predictor.visual.neuralt "Sinner" "Alcaraz" --surface Hard   # un partido por jugar
+python -m predictor.visual.neuralt                                     # tres partidos ya jugados
+```
+
+La primera vez lo descarga y lo compila en `external/` (Windows, unos 2 minutos). neuralT tiene licencia MIT, de justdieblondie; nuestros
+cambios están en `predictor/visual/neuralt/neuralt.patch`. En la web, la pestaña «La red en vivo» tiene un botón que abre el partido elegido.
 
 **Limitaciones conocidas**
 
