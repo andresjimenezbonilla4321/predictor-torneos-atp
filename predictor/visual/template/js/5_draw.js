@@ -144,7 +144,7 @@ function drawNeuronNames(t, at, project, unit) {
 function drawTitles(t, unit) {
   const { net, width, height, foot } = view;
   g.globalAlpha = 1;
-  text(net.title, width / 2, 30 * unit, 23 * unit, "#eef3ff", "center", 600);
+  sentence(net.title, width, 30 * unit, 23 * unit, "#eef3ff", 600);
   net.names.forEach((name, side) => {
     text(name, 26 * unit, side ? height - foot - 76 * unit : 72 * unit, 22 * unit, rgb(side), "left", 600);
   });
@@ -153,7 +153,7 @@ function drawTitles(t, unit) {
   for (let k = 1; k <= net.last; k++) {
     if (t > net.span[k - 1][0] + (k === 1 ? 1.2 : 0.35)) step = k;
   }
-  text(net.steps[step], width / 2, height - foot - 34 * unit, 20 * unit, "#d5def3");
+  sentence(net.steps[step], width, height - foot - 34 * unit, 20 * unit, "#d5def3");
 }
 
 function drawAnswer(t, at, unit) {
@@ -167,7 +167,7 @@ function drawAnswer(t, at, unit) {
     text(`${Math.round(100 * p)} %`, x + 34 * unit, y - 4 * unit, (wins ? 50 : 36) * unit, rgb(v.side), "left", 700);
     text(surname(v.side), x + 36 * unit, y + (wins ? 34 : 26) * unit, 18 * unit, "#dfe7f7", "left");
   });
-  text(net.verdict, width / 2, height - foot - 34 * unit, 20 * unit, "#d5def3");
+  sentence(net.verdict, width, height - foot - 34 * unit, 20 * unit, "#d5def3");
   g.globalAlpha = 1;
 }
 

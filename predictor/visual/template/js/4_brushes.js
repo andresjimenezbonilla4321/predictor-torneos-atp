@@ -50,3 +50,10 @@ function text(content, x, y, size, color, align = "center", weight = 400) {
   g.fillStyle = color;
   g.fillText(content, x, y);
 }
+
+// Una frase centrada en la página: en pantallas estrechas se encoge hasta que cabe.
+function sentence(content, width, y, size, color, weight = 400) {
+  g.font = font(size, weight);
+  const room = 0.94 * width / g.measureText(content).width;
+  text(content, width / 2, y, size * Math.min(1, room), color, "center", weight);
+}
