@@ -98,7 +98,8 @@ def network_page(_pr, date_key, a, b, surface, best_of, is_main):
     favorite = who[0] if p >= .5 else who[1]
 
     def draw():
-        from draw_network import future_match, page, picture
+        from predictor.visual.activations import future_match
+        from predictor.visual.page import page, picture
         match = future_match(_pr, a, b, surface, best_of, int(is_main))
         return page([picture(_pr.neural.network, match, p, who, title, f"Para la red, el favorito es {favorite}.")])
 

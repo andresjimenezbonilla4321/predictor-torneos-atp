@@ -1,0 +1,133 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #05070f;
+  color: #dfe7f7;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+canvas {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  cursor: grab;
+  touch-action: none;
+}
+
+canvas:active {
+  cursor: grabbing;
+}
+
+/* ---------- botones ---------- */
+button,
+select {
+  padding: 8px 14px;
+  border: 1px solid #2a3860;
+  border-radius: 8px;
+  background: #121a30;
+  color: #dfe7f7;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover,
+select:hover {
+  background: #1b2647;
+}
+
+button:focus-visible,
+select:focus-visible {
+  outline: 2px solid #46afff;
+  outline-offset: 2px;
+}
+
+#bar {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#hint {
+  color: #9fb0d6;
+  font-size: 13px;
+}
+
+/* ---------- panel de la neurona elegida ---------- */
+#panel {
+  position: fixed;
+  right: 16px;
+  top: 16px;
+  box-sizing: border-box;
+  width: min(300px, calc(100vw - 32px));
+  max-height: calc(100vh - 110px);
+  overflow: auto;
+  padding: 14px 16px;
+  border: 1px solid #2a3860;
+  border-radius: 12px;
+  background: rgba(12, 18, 36, .94);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+#panel[hidden] {
+  display: none;
+}
+
+#panel h2 {
+  margin: 0 24px 2px 0;
+  font-size: 16px;
+}
+
+#panel h3 {
+  margin: 12px 0 4px;
+  color: #9fb0d6;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#panel p {
+  margin: 0;
+}
+
+#panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#panel li button {
+  width: 100%;
+  margin-left: -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: 13px;
+  text-align: left;
+}
+
+#panel li button:hover {
+  background: #1b2647;
+}
+
+#panel .close {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  padding: 2px 9px;
+  border: 0;
+  background: none;
+  font-size: 18px;
+}
+
+/* ---------- al sacar los fotogramas solo se ve el dibujo ---------- */
+.capture #bar,
+.capture #panel {
+  display: none;
+}

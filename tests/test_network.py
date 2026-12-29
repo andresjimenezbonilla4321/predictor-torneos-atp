@@ -9,7 +9,8 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from common import FEATURES  # noqa: E402
-from draw_network import activations, page, picture  # noqa: E402
+from predictor.visual.activations import activations  # noqa: E402
+from predictor.visual.page import page, picture  # noqa: E402
 from neural import DEVICE, N_STATIC, N_TOKEN, NeuralModel, SeqNet, context_features, pad_history, surface_code  # noqa: E402
 
 WHO = ["Ana </script>", "Beto"]

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>La red neuronal trabajando en un partido</title>
+  <style>
+/*STYLE*/
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+
+  <div id="bar">
+    <button id="play">Pausa</button>
+    <button id="again">Repetir</button>
+    <select id="match" aria-label="Partido"></select>
+    <select id="speed" aria-label="Velocidad">
+      <option value="0.5">Lento</option>
+      <option value="1" selected>Normal</option>
+      <option value="2">Rápido</option>
+    </select>
+    <span id="hint">Pulsa una neurona para ver qué hace</span>
+  </div>
+
+  <div id="panel" role="region" aria-label="Neurona elegida" hidden></div>
+
+  <script>
+/*SCRIPT*/
+  </script>
+</body>
+</html>

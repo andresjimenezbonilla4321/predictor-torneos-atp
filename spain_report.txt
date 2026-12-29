@@ -1,0 +1,46 @@
+APUESTAS SIMULADAS EN BWIN ESPAÑA | 1 unidad por apuesta | reserva final cerrada
+4,390 partidos del cuadro principal, 04-01-2026 a 07-06-2026: {'Challenger': 3126, 'ATP': 1264}
+ROI con IC 95 % por torneos corregido para 4 pruebas; frente a Pinnacle, IC 95 % sin corregir
+
+GANADOR: 3,743 partidos con precio de bwin 30 minutos antes (margen 7.9%)
+   y 3,395 con precio de cierre de Pinnacle (margen 3.3%)
+                                           n   cuota              ROI    sin retiradas       a Pinnacle con dato
+   a los dos (sin modelo)              7,486    1.85     -9.9 % ± 1.8    -10.5 % ± 1.8     -9.0 % ± 0.2      85%
+   señal: red                          1,781    2.10     -2.8 % ± 6.3     -3.1 % ± 6.4     -9.0 % ± 0.3      83%
+       ATP                               618    2.35    -1.2 % ± 12.2    -0.4 % ± 12.2     -8.8 % ± 0.5      80%
+       Challenger                      1,163    2.00     -3.6 % ± 7.1     -4.5 % ± 7.2     -9.2 % ± 0.4      84%
+       precio visto hace menos de 1 h    382    2.17    +4.0 % ± 14.2    +4.0 % ± 14.6     -9.1 % ± 0.6      84%
+   señal: Pinnacle                       414    1.65    -2.8 % ± 10.3    -3.3 % ± 10.2     +1.2 % ± 0.7      97%
+       ATP                               144    1.65    +2.2 % ± 15.5    +1.7 % ± 15.4     +0.5 % ± 0.9      91%
+       Challenger                        270    1.70    -5.5 % ± 13.6    -6.0 % ± 13.6     +1.5 % ± 1.0     100%
+       precio visto hace menos de 1 h    105    1.80    +9.6 % ± 24.7    +9.9 % ± 24.9     +0.9 % ± 1.1      94%
+
+PRIMER SET: 3,568 partidos con precio de bwin 30 minutos antes (margen 8.8%)
+   y 3,349 con precio de cierre de Pinnacle (margen 4.2%)
+                                           n   cuota              ROI    sin retiradas       a Pinnacle con dato
+   a los dos (sin modelo)              7,102    1.83     -8.9 % ± 1.1     -9.0 % ± 1.2     -8.7 % ± 0.1      86%
+   señal: red                          1,193    2.05     -0.7 % ± 6.8     -0.5 % ± 7.0     -8.6 % ± 0.3      84%
+       ATP                               436    2.18     +8.4 % ± 9.2     +9.3 % ± 9.8     -8.5 % ± 0.5      78%
+       Challenger                        757    2.05     -5.9 % ± 8.6     -6.3 % ± 8.6     -8.6 % ± 0.3      87%
+       precio visto hace menos de 1 h    234    2.10    -0.5 % ± 16.5    +0.2 % ± 17.5     -8.2 % ± 0.6      82%
+   señal: Pinnacle                        57    2.35   -30.0 % ± 42.5   -30.1 % ± 43.6     +1.5 % ± 2.4      95%
+       ATP                                24    2.15   -36.2 % ± 51.2   -42.7 % ± 52.0     +0.4 % ± 2.4      92%
+       Challenger                         33    2.50   -25.5 % ± 64.0   -20.6 % ± 65.2     +2.2 % ± 3.7      97%
+       precio visto hace menos de 1 h     34    2.50   -25.6 % ± 54.7   -27.7 % ± 56.5     +0.4 % ± 2.0      91%
+
+V-06, CORREGIDO PARA TRES PRUEBAS
+   red en el primer precio de ganador  1,901    2.00     +2.4 % ± 6.4     +2.4 % ± 6.8     -4.2 % ± 0.7      83%
+       precio visto hace menos de 1 h  1,901    2.00     +2.4 % ± 6.4     +2.4 % ± 6.8     -4.2 % ± 0.7      83%
+   Pinnacle: gana al menos un set         98    1.87   -18.0 % ± 21.6   -18.0 % ± 21.6     +0.9 % ± 3.0      99%
+       precio visto hace menos de 1 h     38    1.83    +4.9 % ± 39.5    +4.9 % ± 39.5     -1.2 % ± 1.7     100%
+   Pinnacle: juegos del primer set        16    1.41   +56.6 % ± 80.7   +56.6 % ± 80.7     -2.0 % ± 3.9     100%
+       precio visto hace menos de 1 h     10    1.41   +12.6 % ± 69.1   +12.6 % ± 69.1     +0.8 % ± 1.9     100%
+
+UMBRAL: ROI corregido > 0 con y sin retiradas, y mejor precio que el cierre de Pinnacle (las líneas de detalle no cuentan)
+   ganador      red        no cumple
+   ganador      Pinnacle   no cumple
+   primer set   red        no cumple
+   primer set   Pinnacle   no cumple
+   V-06 red en el primer precio de ganador       no cumple
+   V-06 Pinnacle: gana al menos un set           no cumple
+   V-06 Pinnacle: juegos del primer set          no cumple
