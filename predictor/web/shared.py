@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 import streamlit as st
 
-from predictor.common import TABLES, newest
+from predictor.common import TABLES, WTA_SERVE, newest
 from predictor.model.predict import Predictor
 from predictor.web.style import number
 
@@ -35,8 +35,8 @@ class SafeNetwork:
 
 
 @st.cache_resource(show_spinner="Cargando modelo y estado de los jugadores…")
-def get_predictor(date):
-    pr = network_thread().submit(Predictor, date=date, folder=newest()).result()
+def get_predictor(date, wta=False):
+    pr = network_thread().submit(Predictor, date=date, folder=newest(wta), wta=wta).result()
     if pr.neural is not None:
         pr.neural = SafeNetwork(pr.neural)
     return pr
@@ -49,10 +49,11 @@ def load_csv(name, **kw):
 
 
 @st.cache_data(show_spinner="Leyendo el historial de partidos…")
-def load_matches():
+def load_matches(wta=False):
     cols = ["tourney_date", "tourney_name", "tourney_level", "surface", "round", "winner_id", "loser_id",
             "winner_name", "loser_name", "score", "elo_w", "elo_l", "elo_surf_w", "elo_surf_l"]
-    return pd.read_csv((newest() or TABLES) / "atp_matches_elo.csv", usecols=cols, parse_dates=["tourney_date"])
+    folder = newest(wta) or (WTA_SERVE.parent if wta else TABLES)
+    return pd.read_csv(folder / "atp_matches_elo.csv", usecols=cols, parse_dates=["tourney_date"])
 
 
 @st.cache_data(show_spinner=False)

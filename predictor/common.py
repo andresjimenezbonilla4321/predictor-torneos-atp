@@ -20,8 +20,9 @@ TABLES = Path(WORK_DIR or ROOT / "data" / "tables")     # tablas de partidos y p
 REPORTS = Path(WORK_DIR or ROOT / "reports")            # informes
 STATE_DIR = Path(WORK_DIR or ROOT) / "state"            # estado final de cada jugador, para predecir el futuro
 LIVE_DIR = ROOT / "data" / "live"                       # lo mismo que TABLES y STATE_DIR, con los partidos hasta hoy (live.py)
+LIVE_WTA = ROOT / "data" / "live_wta"                   # y los femeninos
 MODELS_DIR = ROOT / "models"                            # modelos entrenados
-WTA_SERVE = ROOT / "data" / "wta" / "atp_matches_serve.csv"    # partidos femeninos, solo para entrenar la red
+WTA_SERVE = ROOT / "data" / "wta" / "atp_matches_serve.csv"    # partidos femeninos
 
 START_RATING = 1500.0
 FIRST_YEAR = 2005        # años anteriores = "calentamiento" del Elo y del historial
@@ -285,10 +286,11 @@ def save_state(name, obj):
         pickle.dump(obj, fh, protocol=pickle.HIGHEST_PROTOCOL)
 
 
-def newest():
+def newest(wta=False):
     """La carpeta con los datos hasta hoy, si live.py la ha preparado; si no, None: los de medir el modelo, hasta junio de 2026."""
-    ready = all((LIVE_DIR / "state" / f"{name}.pkl").exists() for name in ("market", "sequences"))
-    return LIVE_DIR if ready else None
+    folder = LIVE_WTA if wta else LIVE_DIR
+    ready = all((folder / "state" / f"{name}.pkl").exists() for name in ("market", "sequences"))
+    return folder if ready else None
 
 
 def load_state(name, folder=None):

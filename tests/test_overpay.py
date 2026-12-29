@@ -135,6 +135,44 @@ def test_united_cup_counts_as_atp_without_doubles_or_women():
     assert d["id"].tolist() == ["men"] and not unknown
 
 
+class Women(Net):
+    names = {7: "Iga Swiatek", 8: "Coco Gauff"}
+    elo = {"last_day": dict.fromkeys(names, 90), "gen_r": dict.fromkeys(names, 1500.), "gen_n": dict.fromkeys(names, 50)}
+
+    def pairs_proba(self, pairs, surface, best_of, is_main):
+        assert best_of == 3
+        return np.full(len(pairs), .7 if is_main else .6)
+
+
+def test_women_matches_use_their_own_network():
+    who = dict(a="Swiatek, Iga", b="Gauff, Coco")
+    games = [fixture("men"), fixture("cup", name="United Cup", tour="United Cup", **who),
+             fixture("slam", name="Australian Open Women Singles", tour="WTA", **who),
+             fixture("small", name="WTA 125K Canberra, Australia Women Singles", tour="WTA 125K", **who),
+             fixture("doubles", name="WTA Brisbane, Australia Women Doubles", tour="WTA", **who)]
+    got = upcoming.download(Web(games, {g["fixtureId"]: {"bwin.es": (1.9, 1.9)} for g in games}), ["bwin.es"], now=NOW)
+    assert {g["id"]: (g["tour"], g["tournament"]) for g in got["games"]}["small"] == ("WTA 125", "WTA 125K Canberra, Australia")
+    d, unknown = overpay.board(got, Net(), {}, now=NOW, women=Women())
+    assert dict(zip(d["id"], d["net"])) == {"men": .5, "cup": .7, "slam": .7, "small": .6} and not unknown
+    d, unknown = overpay.board(got, Net(), {}, now=NOW)                                 # sin datos femeninos, no salen
+    assert d["id"].tolist() == ["men"] and not unknown
+
+
+@pytest.mark.parametrize("tour, alert", [("WTA", True), ("WTA 125K", False)])
+def test_alerts_for_women_only_in_the_main_tour(tour, alert):
+    game = fixture("g", a="Swiatek, Iga", b="Gauff, Coco", tour=tour, name=f"{tour} Canberra, Australia Women Singles")
+    web = Web([game], {"g": {"bet365.es": (1.9, 1.9), "pinnacle": (1.95, 1.95), "bwin.es": (1.4, 3.2)}})
+    d, _ = overpay.board(upcoming.download(web, ["bet365.es", "bwin.es"], now=NOW), Net(), {}, now=NOW, women=Women())
+    assert d["value"].iloc[0] > .1 and d["alert"].iloc[0] == alert
+
+
+def test_surface_of_women_tournaments_ignores_the_small_ones():
+    m = pd.DataFrame([("W100 Charleston SC", "100", "2026-11-01", "Hard"), ("Charleston", "P", "2026-04-01", "Clay"),
+                      ("Canberra 125", "C", "2026-01-01", "Hard")], columns=["tourney_name", "tourney_level", "tourney_date", "surface"])
+    assert overpay.surface_of("WTA Charleston, USA", "WTA", m) == "Clay"
+    assert overpay.surface_of("WTA 125K Canberra, Australia", "WTA 125", m) == "Hard"
+
+
 def test_a_silent_house_keeps_its_last_price_but_gives_no_alert():
     prices = {"bwin.es": (1.6, 2.4), "bet365.es": (1.9, 1.9), "pinnacle": (1.95, 1.95)}
     ask = lambda p, now: upcoming.download(Web([fixture("g")], {"g": p}), ["bet365.es", "bwin.es"], now=now)

@@ -3,8 +3,9 @@ Pone los datos al día: qué ha hecho cada jugador hasta hoy.
 
   python -m predictor.data.live      # unos minutos; también lo hace el botón «Poner al día» de la web
 
-Repite los pasos de datos con los partidos más recientes (data_set.py --live) y lo guarda todo en data/live/. No vuelve a
-entrenar: la red es la misma, pero conoce los últimos resultados, el Elo de hoy y quién lleva tiempo sin jugar.
+Repite los pasos de datos con los partidos más recientes (data_set.py --live) y lo guarda todo en data/live/. A la vez hace lo
+mismo con los femeninos (wta.py --live) en data/live_wta/. No vuelve a entrenar: las redes son las mismas, pero conocen los
+últimos resultados, el Elo de hoy y quién lleva tiempo sin jugar.
 
 Va en su propia carpeta para que las tablas con las que se mide el modelo no cambien. Los partidos posteriores a junio de 2026
 son el examen final (ver README): aquí solo sirven como historial de cada jugador y no se mide nada con ellos.
@@ -13,14 +14,16 @@ import os
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
 
-from predictor.common import LIVE_DIR, ROOT, TABLES, save_state
+from predictor.common import LIVE_DIR, LIVE_WTA, ROOT, TABLES, save_state
 from predictor.data.data_set import WARNING
 
-STEPS = ("data_set", "clean_matches", "compute_elo", "add_features", "add_serve_stats")
-NEW = LIVE_DIR.with_name("live_nuevo")            # se prepara aparte: si algo falla, siguen valiendo los datos anteriores
+STEPS = ("clean_matches", "compute_elo", "add_features", "add_serve_stats", "live")
+NEW, NEW_WTA = (d.with_name(f"{d.name}_nuevo") for d in (LIVE_DIR, LIVE_WTA))     # aparte: si algo falla, valen los de antes
+WOMEN_OLD = "no se han podido poner al día los partidos femeninos"
 
 
 def sequences():
@@ -30,29 +33,43 @@ def sequences():
     save_state("sequences", prepare(m)[2])
 
 
-def update(say=print):
-    """Ejecuta los pasos y cambia los datos anteriores por los nuevos. say: a quién se cuenta el avance. Devuelve los avisos."""
-    shutil.rmtree(NEW, ignore_errors=True)
-    NEW.mkdir(parents=True)
-    env = os.environ | {"PREDICTOR_WORK_DIR": str(NEW)}
-    for step in (*STEPS, "live"):
-        extra = {"data_set": ["--live"], "live": ["--sequences"]}.get(step, [])
-        with open(NEW / f"{step}.log", "w", encoding="utf-8") as log:
+def rebuild(folder, new, first, say):
+    """Ejecuta los pasos, empezando por `first`, en la carpeta `new` y, si todos funcionan, la cambia por `folder`."""
+    shutil.rmtree(new, ignore_errors=True)
+    new.mkdir(parents=True)
+    env = os.environ | {"PREDICTOR_WORK_DIR": str(new)}
+    for step in (first, *STEPS):
+        extra = {first: ["--live"], "live": ["--sequences"]}.get(step, [])
+        with open(new / f"{step}.log", "w", encoding="utf-8") as log:
             order = [sys.executable, "-X", "utf8", "-m", f"predictor.data.{step}", *extra]
             done = subprocess.run(order, cwd=ROOT, env=env, stdout=log, stderr=log)
         if done.returncode:
-            raise RuntimeError(f"Falló {step}: mira {NEW / f'{step}.log'}. Se siguen usando los datos anteriores.")
+            raise RuntimeError(f"Falló {step}: mira {new / f'{step}.log'}. Se siguen usando los datos anteriores.")
         say(f"{step}: hecho")
-    shutil.rmtree(LIVE_DIR, ignore_errors=True)
-    NEW.rename(LIVE_DIR)
+    shutil.rmtree(folder, ignore_errors=True)
+    new.rename(folder)
+
+
+def update(say=print):
+    """
+    Pone al día los partidos masculinos y, a la vez, los femeninos. Si fallan los femeninos solo se avisa. say: a quién se cuenta
+    el avance. Devuelve los avisos.
+    """
+    with ThreadPoolExecutor(1) as pool:
+        women = pool.submit(rebuild, LIVE_WTA, NEW_WTA, "wta", lambda _: None)
+        rebuild(LIVE_DIR, NEW, "data_set", say)
+        if women.exception() is None:
+            say("partidos femeninos: hecho")
     return last_warnings()
 
 
 def last_warnings():
     """Lo que no se pudo bajar la última vez que se pusieron los datos al día."""
-    log = LIVE_DIR / "data_set.log"
-    lines = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
-    return [line.removeprefix(WARNING) for line in lines if line.startswith(WARNING)]
+    logs = [LIVE_DIR / "data_set.log", LIVE_WTA / "wta.log"]
+    lines = [line for log in logs if log.exists() for line in log.read_text(encoding="utf-8").splitlines()]
+    when = [log.stat().st_mtime if log.exists() else 0 for log in logs]
+    old = [WOMEN_OLD] if when[0] - when[1] > 3600 else []
+    return [line.removeprefix(WARNING) for line in lines if line.startswith(WARNING)] + old
 
 
 def main():

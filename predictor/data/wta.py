@@ -4,10 +4,11 @@ Prepara los partidos femeninos (WTA e ITF), con los que la red aprende además d
   python -m predictor.data.wta             # ≈ 1,5 min; la primera vez descarga los datos
   python -m predictor.data.wta --refresh   # vuelve a descargarlos
 
-Solo sirven para entrenar: no se predicen ni se evalúan. Pasan por los mismos pasos que los masculinos (limpieza, Elo,
-forma y saque), pero en su propia carpeta, así que ningún dato de un circuito llega al otro.
+Sirven para entrenar las dos redes y para probar la estrategia en la WTA (S-02). Pasan por los mismos pasos que los masculinos
+(limpieza, Elo, forma y saque), pero en su propia carpeta, así que ningún dato de un circuito llega al otro.
 
 Fuente : datos de Jeff Sackmann (CC BY-NC-SA 4.0), del mismo espejo que data_set.py. Llegan hasta junio de 2026.
+         Con --live se añaden los posteriores (wta_live.py): solo prepara las tablas de partida, y el resto lo hace live.py.
 Salida : data/wta/atp_matches_serve.csv (mismo formato y nombres que los masculinos)
 """
 import argparse
@@ -18,8 +19,10 @@ import sys
 import numpy as np
 import pandas as pd
 
-from predictor.common import ROOT, WTA_SERVE
-from predictor.data.data_set import RAW, YEARS
+from predictor.common import ROOT, TABLES, WTA_SERVE
+from predictor.data import wta_live
+from predictor.data.data_set import RAW, WARNING, YEARS
+from predictor.data.tennismylife import rankings_from_matches
 
 BASE = "https://raw.githubusercontent.com/Aneeshers/tennis-sackmann-archive/main/wta/"
 DIR = WTA_SERVE.parent
@@ -63,10 +66,34 @@ def convert(m):
     return m.drop(columns="file")
 
 
+def live():
+    """Partidos, jugadoras y ranking hasta hoy, en la carpeta de trabajo (PREDICTOR_WORK_DIR)."""
+    last_year = pd.Timestamp.today().year
+    failed = wta_live.download(last_year)
+    m, base = wta_live.extend(download(), last_year), []
+    for name, source in (("wta_players", "wta_players"), ("wta_rankings", "wta_rankings_current")):
+        path = RAW / f"{name}.csv"
+        if not path.exists():
+            pd.read_csv(f"{BASE}{source}.csv", low_memory=False).to_csv(path, index=False)
+        base.append(pd.read_csv(path, low_memory=False))
+    TABLES.mkdir(parents=True, exist_ok=True)
+    convert(m).to_csv(TABLES / "atp_matches.csv", index=False)
+    wta_live.add_players(base[0], m).to_csv(TABLES / "atp_players.csv", index=False)
+    rankings_from_matches(base[1], m).to_csv(TABLES / "atp_rankings.csv", index=False)
+    if failed:
+        print(f"{WARNING}no se ha podido bajar {', '.join(failed)}; se usa la copia anterior, si la hay")
+    print(f"Partidos femeninos: {len(m):,} | último torneo: {int(m['tourney_date'].max())}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--refresh", action="store_true", help="volver a descargar los datos")
-    m = convert(download(ap.parse_args().refresh))
+    ap.add_argument("--live", action="store_true", help="añadir los partidos hasta hoy; lo usa live.py")
+    args = ap.parse_args()
+    if args.live:
+        live()
+        return
+    m = convert(download(args.refresh))
     DIR.mkdir(parents=True, exist_ok=True)
     m.to_csv(DIR / "atp_matches.csv", index=False)
     print(f"Partidos femeninos: {len(m):,} | " + ", ".join(f"{k}: {v:,}" for k, v in m["level_source"].value_counts().items()), flush=True)

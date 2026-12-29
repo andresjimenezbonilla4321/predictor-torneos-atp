@@ -1,5 +1,5 @@
 """
-Cuotas de los próximos partidos ATP y Challenger, casa por casa, de OddsPapi. Las usa la pantalla «Cuotas» de la web.
+Cuotas de los próximos partidos ATP, Challenger y WTA, casa por casa, de OddsPapi. Las usa la pantalla «Cuotas» de la web.
 
 El plan gratuito da 250 consultas al mes y cada puesta al día gasta 1 por la lista de partidos y 1 por casa y grupo de 5
 torneos, así que solo se pide cuando alguien pulsa el botón y todo queda guardado en odds/live/, que no se sube.
@@ -20,7 +20,9 @@ REFERENCE = "pinnacle"             # sirve para calcular el precio justo; no tie
 SPANISH = {"bet365.es": "bet365", "bwin.es": "bwin", "leovegas.es": "LeoVegas", "winamax.es": "Winamax", "betway.es": "Betway",
            "codere.es": "Codere"}
 NAMES = SPANISH | {REFERENCE: "Pinnacle"}
-TOURS = ("ATP", "Challenger")
+TOURS = ("ATP", "Challenger", "WTA", "WTA 125")
+WOMEN = TOURS[2:]
+CATEGORIES = {"WTA 125K": "WTA 125"}       # cómo los llama OddsPapi, si no es igual
 MIXED = "United Cup"                # hombres y mujeres en el mismo torneo
 DAYS = 7                           # hasta cuándo se miran partidos (la web admite menos de 10)
 GROUP = 5                          # torneos por consulta, como mucho
@@ -29,24 +31,25 @@ MEMORY = 3                         # horas que se recuerda un precio que ahora n
 
 def tidy(raw, tours, now):
     """
-    Individuales que todavía no han empezado y ya tienen cuotas. La United Cup cuenta como ATP; ahí vienen también los partidos
-    femeninos, que se quedan fuera después porque el modelo no conoce a esas jugadoras.
+    Individuales que todavía no han empezado y ya tienen cuotas. La United Cup cuenta como ATP aunque trae también partidos
+    femeninos: overpay.board los distingue por los nombres.
     """
     rows = []
     for x in raw or []:
         names, name = [x.get("participant1Name"), x.get("participant2Name")], x["tournamentName"]
         mixed = x["categoryName"] == MIXED
-        tour = "ATP" if mixed else x["categoryName"]
-        if (tour in tours and (mixed or name.endswith("Men Singles")) and x["statusId"] == 0 and x.get("hasOdds") is not False
+        tour = "ATP" if mixed else CATEGORIES.get(x["categoryName"], x["categoryName"])
+        singles = "Women Singles" if tour in WOMEN else "Men Singles"
+        if (tour in tours and (mixed or name.endswith(singles)) and x["statusId"] == 0 and x.get("hasOdds") is not False
                 and all(names) and not any("/" in n for n in names)):
-            rows.append({"id": x["fixtureId"], "tour": tour, "tournament": name.removesuffix(" Men Singles").rstrip(","),
+            rows.append({"id": x["fixtureId"], "tour": tour, "tournament": name.removesuffix(f" {singles}").rstrip(","),
                          "tournament_id": x["tournamentId"], "player_A": flip(names[0]), "player_B": flip(names[1]),
                          "start": pd.Timestamp(x["startTime"]).tz_localize(None).isoformat()})
     return sorted((r for r in rows if pd.Timestamp(r["start"]) > now), key=lambda r: (r["start"], r["id"]))
 
 
 def groups(games):
-    """Los torneos con partidos, de GROUP en GROUP; primero los del circuito ATP."""
+    """Los torneos con partidos, de GROUP en GROUP; primero los más importantes."""
     ids = list(dict.fromkeys(g["tournament_id"] for g in sorted(games, key=lambda g: TOURS.index(g["tour"]))))
     return [ids[a:a + GROUP] for a in range(0, len(ids), GROUP)]
 
@@ -97,7 +100,7 @@ def download(client, houses, tours=TOURS, now=None, say=lambda text: None):
         "from": f"{now:%Y-%m-%dT%H:%M:%SZ}", "to": f"{now + pd.Timedelta(days=DAYS):%Y-%m-%dT%H:%M:%SZ}"}), tours, now)
     parts, houses = groups(games), [*houses, REFERENCE]
     if limit - used < cost(len(houses), len(parts)):
-        raise RuntimeError(f"Hacen falta {cost(len(houses), len(parts))} consultas y quedan {limit - used}. Elige menos casas o solo ATP")
+        raise RuntimeError(f"Hacen falta {cost(len(houses), len(parts))} consultas y quedan {limit - used}. Elige menos casas o circuitos")
     before, prices, problems, wanted = latest(), {}, [], {g["id"] for g in games}
     for house in houses:
         say(f"Cuotas de {NAMES[house]}…")

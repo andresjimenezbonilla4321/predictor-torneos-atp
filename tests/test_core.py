@@ -2,6 +2,7 @@
 Tests rápidos (no necesitan los datos descargados).
 Ejecutar:  python -m pytest -q
 """
+import os
 
 import numpy as np
 import pandas as pd
@@ -398,16 +399,19 @@ def test_live_data_replace_the_old_ones_only_if_every_step_works(tmp_path, monke
     from predictor.data import live
     monkeypatch.setattr(live, "LIVE_DIR", tmp_path / "live")
     monkeypatch.setattr(live, "NEW", tmp_path / "nuevo")
+    monkeypatch.setattr(live, "LIVE_WTA", tmp_path / "live_wta")
+    monkeypatch.setattr(live, "NEW_WTA", tmp_path / "nuevo_wta")
     (tmp_path / "live").mkdir()
     (tmp_path / "live" / "antes.txt").write_text("sí")
-    fails = {"add_features"}
+    fails = {("nuevo", "add_features")}
 
     def run(order, cwd, env, stdout, **_):
         step = order[4].split(".")[-1]
-        assert env["PREDICTOR_WORK_DIR"] == str(tmp_path / "nuevo")                  # nunca en las tablas con las que se mide
+        folder = env["PREDICTOR_WORK_DIR"].removeprefix(str(tmp_path)).strip("/\\")
+        assert folder in ("nuevo", "nuevo_wta")                                      # nunca en las tablas con las que se mide
         if step == "data_set":
             print("Partidos: 3\nAVISO: no se ha podido bajar 2027.csv", file=stdout, flush=True)
-        return SimpleNamespace(returncode=int(step in fails))
+        return SimpleNamespace(returncode=int((folder, step) in fails))
 
     monkeypatch.setattr(live.subprocess, "run", run)
     with pytest.raises(RuntimeError, match="add_features"):
@@ -415,7 +419,10 @@ def test_live_data_replace_the_old_ones_only_if_every_step_works(tmp_path, monke
     assert (tmp_path / "live" / "antes.txt").exists()
     fails.clear()
     assert live.update(lambda _: None) == ["no se ha podido bajar 2027.csv"]            # si falta algo, se dice
-    assert not (tmp_path / "live" / "antes.txt").exists()
+    assert not (tmp_path / "live" / "antes.txt").exists() and (tmp_path / "live_wta" / "wta.log").exists()
+    fails.add(("nuevo_wta", "clean_matches"))                                           # sin los femeninos se sigue, pero se avisa
+    os.utime(tmp_path / "live_wta" / "wta.log", (0, 0))
+    assert live.update(lambda _: None)[-1] == live.WOMEN_OLD
 
 
 def test_two_players_never_share_a_ranking():

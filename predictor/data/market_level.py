@@ -12,6 +12,7 @@ Kalshi 5 minutos antes de empezar. Quien no tiene partidos con precio se queda e
 
 La llama add_features.py, que escribe market_w, market_l, market_n_w y market_n_l.
 """
+import re
 from pathlib import Path
 
 import numpy as np
@@ -24,7 +25,8 @@ PRIOR = 1.0               # partidos imaginarios en los que la casa coincide con
 LIMIT = 500               # puntos de Elo como mucho en un partido
 CLIP = (.02, .98)
 ELO = 400 / np.log(10)    # puntos de Elo por unidad de logit
-LIVE = Path(WORK_DIR or "").name.startswith("live")       # ¿lo llama live.py?
+# ¿lo llama live.py? Con los partidos femeninos no: su red aprendió sin precios, así que tampoco los ve al predecir
+LIVE = re.fullmatch(r"live(_nuevo)?", Path(WORK_DIR or "").name) is not None
 
 
 def book_close():

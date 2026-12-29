@@ -331,30 +331,30 @@ class NeuralModel:
         """
         return self.past_scores(data, rows)[:, :, SCORE_AT["set1"]][:, :, 1]
 
-    def _read(self, static, history, surface, is_main, best_of, day):
+    def _read(self, static, history, surface, is_main, best_of, day, wta=False):
         """Cada red con la ficha que hace de cada jugador, que se lee una sola vez, y lo que se sabe del partido."""
         n = len(static)
-        ctx = _tensor(np.repeat(context_features([surface], [is_main], [best_of]), n, axis=0))
+        ctx = _tensor(np.repeat(context_features([surface], [is_main], [best_of], wta), n, axis=0))
         args = [_tensor(x) for x in (static, *pad_history(history), np.full(n, day), np.repeat(surface_code(surface), n))]
         for net in self.nets:
             yield net, net.player(*args, ctx), ctx
 
     @torch.no_grad()
-    def pairs_proba(self, static, history, ia, ib, diffs, surface, is_main, best_of, day, calibrated=True):
+    def pairs_proba(self, static, history, ia, ib, diffs, surface, is_main, best_of, day, calibrated=True, wta=False):
         """
         Probabilidad de que ia[k] gane a ib[k] en un mismo torneo. static: (jugadores, N_STATIC);
         history: lista de (tokens, días, superficies) de cada jugador; diffs: net_features de cada pareja.
         """
         pairs = [x.split(65536) for x in (_tensor(ia), _tensor(ib), _tensor(np.asarray(diffs, dtype=np.float32) / self.scale))]
         zs = [torch.cat([net.versus(u[a], u[b], ctx[a], d) for a, b, d in zip(*pairs)])
-              for net, u, ctx in self._read(static, history, surface, is_main, best_of, day)]
+              for net, u, ctx in self._read(static, history, surface, is_main, best_of, day, wta)]
         return self._proba(torch.stack(zs).mean(0), calibrated)
 
     @torch.no_grad()
-    def pair_scores(self, static, history, diffs, surface, is_main, best_of, day):
+    def pair_scores(self, static, history, diffs, surface, is_main, best_of, day, wta=False):
         """Lo mismo que past_scores para un partido por jugar entre los dos jugadores de static: (2, N_SCORES)."""
         d, out = _tensor(np.asarray(diffs, dtype=np.float32) / self.scale).reshape(1, -1), []
-        for net, u, ctx in self._read(static, history, surface, is_main, best_of, day):
+        for net, u, ctx in self._read(static, history, surface, is_main, best_of, day, wta):
             a, b = u[:1], u[1:]
             z = net.versus(a, b, ctx[:1], d)
             out.append(torch.cat([_score_proba(net.scores(a, b, ctx[:1], z)), _score_proba(net.scores(b, a, ctx[:1], -z))]))

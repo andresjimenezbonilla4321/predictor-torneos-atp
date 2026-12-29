@@ -31,12 +31,12 @@ MIN_SHARE = 0.8               # sin fecha de nacimiento, parte de los partidos c
 
 
 # ------------------------------- descarga y lectura -------------------------------
-def download(first_year, last_year):
+def download(first_year, last_year, files=FILES):
     """Descarga lo que falte y refresca los dos últimos años: en enero aún pueden faltar partidos de diciembre. Devuelve los
     ficheros que no se han podido bajar."""
     failed = []
     for year in range(first_year, last_year + 1):
-        for pattern in FILES.values():
+        for pattern in files.values():
             path = DIR / pattern.format(year)
             old = not path.exists() or (year >= last_year - 1 and time.time() - path.stat().st_mtime > MAX_AGE_HOURS * 3600)
             if not old:
@@ -60,10 +60,10 @@ def tourney_key(x):
     return f"{year}-{number.lstrip('0')}"
 
 
-def load(first_year, last_year):
+def load(first_year, last_year, files=FILES):
     parts = []
     for year in range(first_year, last_year + 1):
-        for kind, pattern in FILES.items():
+        for kind, pattern in files.items():
             path = DIR / pattern.format(year)
             if path.exists():
                 parts.append(pd.read_csv(path, low_memory=False).assign(kind=kind))

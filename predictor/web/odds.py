@@ -5,24 +5,27 @@ import pandas as pd
 import streamlit as st
 
 from predictor.betting.overpay import RULES, board, surface_of
+from predictor.common import MODELS_DIR, newest
 from predictor.markets import upcoming
 from predictor.markets.oddspapi import Client, read_key
-from predictor.web.shared import SURFACES, load_matches
+from predictor.web.shared import SURFACES, get_predictor, load_matches
 from predictor.web.style import heading, number
 
 DEFAULT = ["bet365.es", "bwin.es", "leovegas.es"]      # las que más se parecen a las casas con las que se probó la regla
 
 
 def show(pr):
-    heading("¿Qué casa paga de más?", "Los próximos partidos ATP y Challenger. Esta pantalla solo avisa: no apuesta.")
+    heading("¿Qué casa paga de más?", "Los próximos partidos masculinos y femeninos. Esta pantalla solo avisa: no apuesta.")
+    ready = newest(wta=True) and (MODELS_DIR / "neural_wta.pt").exists()
+    women = get_predictor(str(pr.date.date()), wta=True) if ready else None
     last = upcoming.latest()
-    ask(last)
+    ask(last, women)
     if last is None:
         st.info("Todavía no se han pedido cuotas. Elige las casas y pulsa «Actualizar cuotas».")
         explanation()
         return
     surfaces = choose_surfaces(last)
-    d, unknown = board(last, pr, surfaces)
+    d, unknown = board(last, pr, surfaces, women=women)
     summary(last, d)
     if d.empty:
         st.info("No hay partidos por empezar con cuotas en lo último que se descargó. Pulsa «Actualizar cuotas».")
@@ -35,29 +38,34 @@ def show(pr):
     explanation()
 
 
-def ask(last):
-    """Las casas que se miran y el botón que pide las cuotas, con lo que cuesta."""
-    c1, c2, c3 = st.columns([5, 2, 2], vertical_alignment="bottom")
+def ask(last, women):
+    """Las casas y los circuitos que se miran y el botón que pide las cuotas, con lo que cuesta."""
+    c1, c2 = st.columns(2)
     houses = c1.multiselect("Casas con licencia en España", list(upcoming.SPANISH), default=DEFAULT, format_func=upcoming.NAMES.get)
-    challenger = c2.toggle("Incluir Challenger", value=True)
-    tours = upcoming.TOURS if challenger else upcoming.TOURS[:1]
-    if c3.button("Actualizar cuotas", type="primary", disabled=not houses, width="stretch"):
+    options = [t for t in upcoming.TOURS if women or t not in upcoming.WOMEN]
+    tours = c2.multiselect("Circuitos", options, default=options[:3])
+    text, button = st.columns([4, 1.2], vertical_alignment="center")
+    if button.button("Actualizar cuotas", type="primary", disabled=not houses or not tours, width="stretch"):
         try:
             with st.status("Pidiendo cuotas…") as status:
-                upcoming.download(Client(read_key()), houses, tours, say=lambda text: status.update(label=text))
+                upcoming.download(Client(read_key()), houses, tours, say=lambda now: status.update(label=now))
             st.rerun()
         except (RuntimeError, SystemExit) as e:
             st.error(str(e))
     n_groups = len(upcoming.groups([g for g in last["games"] if g["tour"] in tours])) if last else 2
-    st.caption(f"Cada vez gasta unas {upcoming.cost(len(houses) + 1, max(n_groups, 1))} de las {last['limit'] if last else 250} consultas "
-               "gratuitas del mes. Pinnacle se pide siempre, porque es la referencia.")
+    cost, limit = upcoming.cost(len(houses) + 1, max(n_groups, 1)), last["limit"] if last else 250
+    dates = (f"Último torneo femenino en los datos: empezó el {women.data_end:%d-%m-%Y}. En los WTA 125 no hay avisos, porque a sus "
+             "jugadoras les faltan partidos del verano." if women else
+             "Para ver los partidos femeninos, pulsa «Poner al día los datos» en el menú.")
+    text.caption(f"Cada vez gasta unas {cost} de las {limit} consultas gratuitas del mes. Pinnacle se pide siempre, porque es la "
+                 f"referencia. {dates}")
 
 
 def choose_surfaces(last):
     """{torneo: superficie}. Sale de la última edición; si el torneo es nuevo, se puede elegir."""
     found, new = {}, []
     for name, tour in dict.fromkeys((g["tournament"], g["tour"]) for g in last["games"]):
-        found[name] = surface_of(name, tour, load_matches())
+        found[name] = surface_of(name, tour, load_matches(wta=tour in upcoming.WOMEN))
         if found[name] not in SURFACES.values():
             new.append(name)
     if new:
@@ -131,6 +139,6 @@ def explanation():
             "aviso.\n\n"
             "Ejemplo: si el precio justo es 2,00 y una casa paga 2,30, paga un 15 % de más.")
         st.caption("Está en prueba. Con los precios de salida de bet365 entre 2022 y junio de 2026, esta regla habría ganado sobre el "
-                   "papel. En cinco casas españolas, entre enero y junio de 2026, no se ha demostrado que gane: +3,5 % en 431 apuestas, "
-                   "con un margen de error de 15 puntos. Además, las casas suelen limitar a quien gana. Un aviso no es un consejo "
-                   "de apuesta.")
+                   "papel, en partidos masculinos y femeninos. En cinco casas españolas solo se ha probado en los masculinos, entre "
+                   "enero y junio de 2026, y no se ha demostrado que gane: +3,5 % en 431 apuestas, con un margen de error de 15 "
+                   "puntos. Además, las casas suelen limitar a quien gana. Un aviso no es un consejo de apuesta.")

@@ -45,15 +45,19 @@ def normalize(text):
 
 
 class Predictor:
-    def __init__(self, date=None, model_path=MODELS_DIR / "best_model.joblib", use_neural=True, folder=None):
-        """folder: common.newest() para usar los datos hasta hoy; sin ella, los de medir el modelo, hasta junio de 2026."""
+    def __init__(self, date=None, model_path=MODELS_DIR / "best_model.joblib", use_neural=True, folder=None, wta=False):
+        """
+        folder: common.newest() para usar los datos hasta hoy; sin ella, los de medir el modelo, hasta junio de 2026.
+        wta: partidos femeninos, con su red y con folder=common.newest(wta=True).
+        """
+        self.wta, network = wta, "neural_wta" if wta else "neural_final"
         self.elo, self.hist, self.serve, self.market = (load_state(name, folder) for name in ("elo", "history", "serve", "market"))
         bundle = joblib.load(model_path)
         self.model, self.features, self.model_name = bundle["model"], bundle["features"], bundle["name"]
         self.neural = None
-        if use_neural and (MODELS_DIR / "neural_final.pt").exists():
+        if use_neural and (MODELS_DIR / f"{network}.pt").exists():
             from predictor.model.neural import NeuralModel
-            self.neural, self.sequences = NeuralModel.load("neural_final"), load_state("sequences", folder)
+            self.neural, self.sequences = NeuralModel.load(network), load_state("sequences", folder)
             self.model_name = self.neural.name
 
         self.data_end = pd.Timestamp(self.elo["last_date"])
@@ -183,7 +187,7 @@ class Predictor:
         pos, static = {pid: i for i, pid in enumerate(ids)}, static_features(state)
         return self.neural.pairs_proba(
             static, [self.sequences.get(p) for p in ids], [pos[a] for a, _ in pairs], [pos[b] for _, b in pairs],
-            X.to_numpy(), surface, is_main, best_of, self.day)
+            X.to_numpy(), surface, is_main, best_of, self.day, wta=self.wta)
 
     def forecast(self, a, b, surface, best_of, is_main=1):
         """Quién gana, primer set, sets, hándicap y total de juegos (scores.Forecast), desde el lado de a. Solo con la red."""
@@ -191,7 +195,7 @@ class Predictor:
         from predictor.model.scores import forecast
         X, ids, state = self.pair_features([(a, b)], surface, best_of, is_main=is_main)
         scores = self.neural.pair_scores(static_features(state), [self.sequences.get(p) for p in ids], X.to_numpy(), surface,
-                                         is_main, best_of, self.day)
+                                         is_main, best_of, self.day, wta=self.wta)
         return forecast(self.pairs_proba([(a, b)], surface, best_of, is_main=is_main)[0], scores, best_of)
 
     def logistic_proba(self, a, b, surface, best_of, is_main=1):
