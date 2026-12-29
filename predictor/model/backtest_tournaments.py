@@ -30,7 +30,7 @@ import pandas as pd
 
 from predictor.common import (LAYOFF_CAP, MODELS_DIR, REPORTS, REST_CAP, START_RATING, TABLES, TRAIN_END_YEAR,
                               VAL_END_YEAR, CalibratedModel, close_reserve, expected, load_state, make_features,
-                              round_blocks, to_day, to_predict)
+                              to_day, to_predict)
 from predictor.data.build_model_dataset import PLAYER_COLS
 from predictor.model.simulate_tournament import BYE, round_names, simulate
 
@@ -146,10 +146,10 @@ def match_calibration(split, use_neural=True):
 
 def sequences_before(m, targets):
     """{(torneo, jugador): sus últimos partidos antes de empezar el cuadro final}, para la red neuronal."""
-    from predictor.model.neural import build_sequences, match_tokens
+    from predictor.model.neural import match_tokens, past_matches
     tok, tday, tsurf = match_tokens(m)
     W, L = m["winner_id"].to_numpy(), m["loser_id"].to_numpy()
-    seq, _ = build_sequences(W, L, round_blocks(m))
+    seq, _ = past_matches(m, tday[::2])
     out = {}
     rows = np.where(m["tourney_id"].isin(targets) & to_predict(m))[0]
     for i, t in zip(rows, m["tourney_id"].to_numpy()[rows]):

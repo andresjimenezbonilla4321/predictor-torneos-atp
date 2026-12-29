@@ -82,6 +82,33 @@ def round_blocks(m):
     return [range(a, b) for a, b in zip(starts, [*starts[1:], len(m)])]
 
 
+def second_that_day(m):
+    """
+    ({"w": ..., "l": ...}) Partidos en los que ese jugador tiene, antes en la tabla, otro torneo con la misma fecha de inicio.
+    La tabla no dice cuál se jugó primero, así que lo que hizo en el otro no se puede usar.
+    """
+    t = pd.concat([m[["tourney_date", "tourney_id"]].assign(p=m[c], at=np.arange(len(m))) for c in ("winner_id", "loser_id")])
+    t = t.sort_values("at", kind="stable").drop_duplicates(["p", "tourney_id", "tourney_date"])
+    again = pd.MultiIndex.from_frame(t.loc[t.duplicated(["p", "tourney_date"]), ["p", "tourney_id"]])
+    return {s: pd.MultiIndex.from_arrays([m[c], m["tourney_id"]]).isin(again) for s, c in (("w", "winner_id"), ("l", "loser_id"))}
+
+
+def without_same_day(m, run):
+    """
+    run(m) devuelve (columnas de antes de cada partido, estado final) recorriendo la tabla en orden. Donde un jugador tiene otro
+    torneo anterior con la misma fecha, se toma lo que sale al recorrer los torneos de cada fecha al revés: así no lo ha visto.
+    """
+    out, state = run(m)
+    second = second_that_day(m)
+    if any(k.any() for k in second.values()):
+        order = np.lexsort((np.arange(len(m)), -pd.factorize(m["tourney_id"])[0], m["tourney_date"]))
+        back, place = run(m.iloc[order].reset_index(drop=True))[0], np.argsort(order)
+        for c, v in out.items():
+            k = second[c[-1]]
+            v[k] = back[c][place[k]]
+    return out, state
+
+
 def total_games(score):
     """Juegos totales de un marcador tipo '6-4 3-6 7-6(5) [10-8]' (el super tie-break no cuenta)."""
     s = re.sub(r"\[.*?\]", "", str(score))

@@ -28,7 +28,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from predictor.common import (FEATURES, FIRST_YEAR, MODELS_DIR, UNRANKED_VALUE, WTA_SERVE, CalibratedModel,
-                              games_split, make_features, round_blocks, to_day, to_predict)
+                              games_split, make_features, round_blocks, second_that_day, to_day, to_predict)
 
 # ------------------------- CONFIGURACIÓN -------------------------
 SEQ_LEN = 96          # partidos anteriores que se leen de cada jugador (con 144 o 192 no mejora)
@@ -120,6 +120,18 @@ def build_sequences(W, L, blocks=None, length=SEQ_LEN):
     return seq, {p: h[-length:][::-1] for p, h in hist.items()}
 
 
+def past_matches(m, day):
+    """build_sequences sin lo que cada jugador hizo en otro torneo con la misma fecha: no se sabe cuál se jugó antes."""
+    seq, last = build_sequences(m["winner_id"].to_numpy(), m["loser_id"].to_numpy(), round_blocks(m))
+    code, empty = pd.factorize(m["tourney_id"])[0], 2 * len(m)
+    for s, second in enumerate(second_that_day(m).values()):
+        for i in np.flatnonzero(second):
+            ix = seq[i, s][seq[i, s] < empty]
+            ix = ix[(day[ix // 2] != day[i]) | (code[ix // 2] == code[i])]
+            seq[i, s] = np.append(ix, np.full(seq.shape[2] - len(ix), empty))
+    return seq, last
+
+
 def pad_history(history):
     """Une en tres arrays los historiales (tokens, días, superficies) de varios jugadores, con relleno al final."""
     n = len(history)
@@ -182,7 +194,7 @@ def prepare(m, wta=False):
     """Todo lo que necesita la red a partir de atp_matches_serve.csv. Las filas son (ganador, perdedor)."""
     from predictor.data.build_model_dataset import PLAYER_COLS
     tok, tday, tsurf = match_tokens(m)
-    seq, last = build_sequences(m["winner_id"].to_numpy(), m["loser_id"].to_numpy(), round_blocks(m))
+    seq, last = past_matches(m, tday[::2])
     keep = ((m["tourney_date"].dt.year >= FIRST_YEAR) & to_predict(m)).to_numpy()
     k = m[keep]
     w, l = ({name: k[cols[s]].to_numpy() for name, cols in PLAYER_COLS.items()} for s in (0, 1))

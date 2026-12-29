@@ -25,7 +25,7 @@ from collections import defaultdict, deque
 import numpy as np
 import pandas as pd
 
-from predictor.common import SERVE_WINDOW, TABLES, TRAIN_END_YEAR, round_blocks, save_state, serve_state
+from predictor.common import SERVE_WINDOW, TABLES, TRAIN_END_YEAR, round_blocks, save_state, serve_state, without_same_day
 
 # ------------------------- CONFIGURACIÓN -------------------------
 INPUT = "atp_matches_features.csv"
@@ -86,7 +86,7 @@ def main():
 
     prior = circuit_prior(m)
     print("Medias del circuito (años de train):", {k: round(v, 3) for k, v in prior.items()})
-    out, final = run_serve(m, prior)
+    out, final = without_same_day(m, lambda x: run_serve(x, prior))
     for c, v in out.items():
         m[c] = v
 

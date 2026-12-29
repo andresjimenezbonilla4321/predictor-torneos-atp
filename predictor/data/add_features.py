@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 from predictor.common import (FORM_WINDOW, LAYOFF_CAP, TABLES, history_state, round_blocks, save_state, to_day,
-                              total_games)
+                              total_games, without_same_day)
 
 # ------------------------- CONFIGURACIÓN -------------------------
 INPUT = "atp_matches_elo.csv"
@@ -85,7 +85,7 @@ def main():
     m = pd.read_csv(TABLES / INPUT, low_memory=False, parse_dates=["tourney_date"])
     assert m["tourney_date"].is_monotonic_increasing, "El archivo debe estar ordenado por fecha"
 
-    out, final = run_history(m)
+    out, final = without_same_day(m, run_history)
     for c, v in out.items():
         m[c] = v
 

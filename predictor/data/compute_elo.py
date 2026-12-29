@@ -28,7 +28,7 @@ import pandas as pd
 
 from predictor.common import (FIRST_YEAR, REPORTS, START_RATING, TABLES, TRAIN_END_YEAR, accuracy, brier,
                               close_reserve, expected, games_split, inactivity_shrink, logloss, round_blocks,
-                              save_state, to_day, to_predict)
+                              save_state, to_day, to_predict, without_same_day)
 
 # ------------------------- CONFIGURACIÓN -------------------------
 INPUT = "atp_matches_clean.csv"
@@ -231,7 +231,7 @@ def main():
         tune(m)
         return
 
-    out, state = run_elo(m)
+    out, state = without_same_day(m, run_elo)
     for c, v in out.items():
         m[c] = v
     m["elo_prob_w"] = expected(m["elo_w"], m["elo_l"])

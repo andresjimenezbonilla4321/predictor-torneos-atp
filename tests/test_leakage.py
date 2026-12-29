@@ -76,7 +76,8 @@ def _flip(m, k):
 def _known_before(m, mods):
     """Todo lo que ven los modelos antes de cada partido. Primero el jugador de menor id, para que no dependa de quién gana."""
     m = m.copy()
-    for out in (mods["compute_elo"].run_elo(m)[0], mods["add_features"].run_history(m)[0], mods["add_serve_stats"].run_serve(m, PRIOR)[0]):
+    for run in (mods["compute_elo"].run_elo, mods["add_features"].run_history, lambda x: mods["add_serve_stats"].run_serve(x, PRIOR)):
+        out, _ = common.without_same_day(m, run)
         for c, v in out.items():
             m[c] = v
     first = (m["winner_id"] < m["loser_id"]).to_numpy()
@@ -154,6 +155,21 @@ def test_detector_catches(leak):
     name, old, new = LEAKS[leak]
     with pytest.raises(AssertionError, match="depende de partidos posteriores|se ve antes de tiempo"):
         _check({n: _module(n, old, new) if n == name else _module(n) for n in MODULES})
+
+
+def test_another_tournament_with_the_same_date_is_not_read():
+    """Dos torneos que empiezan el mismo día y un jugador en los dos: no se sabe cuál jugó antes, así que ninguno ve al otro."""
+    m = _season()
+    first, second = m.loc[m["tourney_date"] == m["tourney_date"].iloc[-1]].index[0], len(m) - 1
+    extra = m.iloc[[first]].assign(tourney_id="zz", winner_id=m.at[first, "winner_id"], loser_id=999, round="R32", match_num=1)
+    m = sort_matches(pd.concat([m, extra], ignore_index=True).drop(columns="round_order"))
+    mods = {name: _module(name) for name in MODULES}
+    a, b = m.index[m["tourney_id"] != "zz"][-1], m.index[m["tourney_id"] == "zz"][0]
+    assert common.second_that_day(m)["w"][b] and not common.second_that_day(m)["l"][b] and second < b
+    base = _known_before(m, mods)
+    for k in m.index[(m["tourney_date"] == m["tourney_date"].iloc[-1]) & (m["tourney_id"] != "zz")]:
+        np.testing.assert_array_equal(_known_before(_flip(m, k), mods)[b], base[b], err_msg="lee otro torneo de la misma fecha")
+    np.testing.assert_array_equal(_known_before(_flip(m, b), mods)[: a + 1], base[: a + 1])
 
 
 def test_round_blocks():
