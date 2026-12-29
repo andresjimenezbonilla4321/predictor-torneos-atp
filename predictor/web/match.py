@@ -43,6 +43,13 @@ def show(pr, ids, labels):
         reasons(pr, a, b, surface, best_of, is_main)
 
 
+# lo medido en reports/scores_report.txt (M-13)
+CHECKED = {3: "Comprobado en 21.067 partidos al mejor de 3 de 2024 a junio de 2026: de media, lo previsto y lo que pasó se separan menos "
+              "de medio punto. Por ejemplo, tercer set: previsto 35,8 %, real 35,5 %.",
+           5: "Al mejor de 5 hay menos partidos para comprobarlo (1.203) y la red se queda algo corta: preveía más de 3 sets en el 52,6 % "
+              "y ocurrió en el 56,2 %."}
+
+
 def sets_and_games(f, na, nb):
     """Primer set, sets exactos, hándicap y total de juegos, con la cuota justa de cada apuesta."""
     st.markdown("**Sets y juegos**")
@@ -69,8 +76,9 @@ def sets_and_games(f, na, nb):
     with right:
         st.caption("Total de juegos del partido")
         odds_table([(f"{abs(line):.1f}".replace(".", ","), q) for line, q in f.total], "Más de", "Menos de")
-    st.caption("Entre paréntesis, la cuota justa: la que ni gana ni pierde si la red acierta. Son pronósticos orientativos, para partidos "
-               "que se terminan. Una casa que pague más no asegura ganar: en el primer set, la red no ha superado los precios de bwin "
+    st.caption(CHECKED[f.best_of])
+    st.caption("Entre paréntesis, la cuota justa: la que ni gana ni pierde si la red acierta. Son pronósticos para partidos que se "
+               "terminan. Una casa que pague más no asegura ganar: en el primer set, la red no ha superado los precios de bwin "
                "España ni los de Kalshi, y en lo demás no hay ventaja demostrada.")
 
 
