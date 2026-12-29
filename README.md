@@ -22,9 +22,9 @@ demostraría unas 6 de cada 10 veces.
 | Estado | 29-12-2026 |
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures, aprende también de partidos WTA y de cómo queda el marcador, y sabe cómo han visto las casas a cada jugador en sus partidos anteriores (`neural.py`) |
-| Fase actual | **Fase 4: buscar dónde se podría usar legalmente en España.** La puerta 2 no se supera y la 3 está pendiente de confirmar: no hay ventaja demostrada sobre la cuota |
-| Siguiente tarea | V-01, en enero de 2027: cuánto dinero hay en el tenis de Betfair España durante el Open de Australia |
-| Trabajo pendiente | La fase 5 está terminada. Quedan V-01, V-03 y V-04. La reserva final sigue cerrada; la confirmación en vivo cuesta 4–7 meses |
+| Fase actual | **Fase 6: seguir mejorando** y buscar dónde se podría usar legalmente en España. La puerta 2 no se supera y la 3 está pendiente de confirmar: no hay ventaja demostrada en un sitio donde se pueda usar |
+| Siguiente tarea | S-01, de la [fase 6](#fase-6-seguir-mejorando): comprobar que la ganancia de R-08 no sale de errores del archivo de cuotas |
+| Trabajo pendiente | La fase 6 (12,9 horas) y tres tareas de la 4: V-01, en enero de 2027, V-03 y V-04. La reserva final sigue cerrada; la confirmación en vivo cuesta 4–7 meses |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo un partido entre Alcaraz y Sinner con los datos hasta diciembre de 2026: lee los últimos partidos de cada jugador y la señal avanza de neurona en neurona hasta la probabilidad final](docs/red_neuronal.webp)
@@ -265,7 +265,7 @@ Cada fase termina en una puerta. **Si no se supera, no se pasa a la siguiente.**
 | **3. Simulación** | Apuestas en papel, CLV y tamaño de apuesta | 1.000 apuestas simuladas con precios históricos de Kalshi anteriores al partido, restando comisión y diferencial: CLV medio positivo con IC 95 % que excluya el 0 y ROI no negativo | 1,5 | **Pendiente de confirmar** (K-09): 1.098 compras, CLV +1,5 % ± 1,1, ROI +6,3 % ± 5,5, pero sobre precios ya usados. Aceptando el precio que haya, no se supera (B-04) |
 | **4. Confirmación y decisión** | Prueba en vivo (4–7 meses), búsqueda de un operador con licencia en España (margen, límites a quien gana y precios) e informe final con riesgos | La toma el responsable del proyecto. Ningún script apuesta dinero | | |
 
-**Orden:** D-02, D-01, D-03, D-04, D-05, K-01, M-03, M-04, M-05, M-06, K-02, K-03, K-04, K-05, B-04, K-06, M-07, B-01, B-02, B-03, K-07, M-08, M-09, K-08, K-09, K-10, M-10, K-11, V-02, V-05, M-11, M-12, K-12, V-06, M-13, M-14, M-15, M-16, M-17, R-01, R-02, R-03, R-04, R-05, R-06, R-07, R-08, R-09, R-10, R-11, V-07, V-01, V-03, V-04.
+**Orden:** D-02, D-01, D-03, D-04, D-05, K-01, M-03, M-04, M-05, M-06, K-02, K-03, K-04, K-05, B-04, K-06, M-07, B-01, B-02, B-03, K-07, M-08, M-09, K-08, K-09, K-10, M-10, K-11, V-02, V-05, M-11, M-12, K-12, V-06, M-13, M-14, M-15, M-16, M-17, R-01, R-02, R-03, R-04, R-05, R-06, R-07, R-08, R-09, R-10, R-11, V-07, S-01, R-12, S-02, S-03, S-04, S-05, S-06, S-07, S-08, S-09, S-10, S-11, S-12, S-13, S-14, S-15, S-16, S-17, S-18, V-01, V-03, V-04.
 Las tareas marcadas como bloqueadas por una puerta también se hacen en este orden, porque son solo simulación.
 
 **Cuándo parar.** Si diez experimentos seguidos de la fase 2 no mejoran a la cuota, se da por descartada la ventaja
@@ -277,7 +277,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: 1 hora** (V-01 y V-03), más la espera de la confirmación en vivo.
+iteración anota el tiempo real para corregirlas. **Total pendiente: 13,9 horas** (12,9 de la fase 6 y 1 de V-01 y V-03), más la espera de la confirmación en vivo.
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -412,6 +412,58 @@ de 2026. Todas las probabilidades de la red son de redes que no habían visto es
 **Cuidado con la cuota de apertura.** El archivo no dice a qué hora se publicó y cada casa abre a una distinta: sirve para saber si hay una
 ventaja, no para asegurar que se pudiera aprovechar. Eso lo decide R-09.
 
+### Fase 6: seguir mejorando
+
+Son **12,9 horas** estimadas de trabajo autónomo. Van en orden de lo que más puede cambiar las cosas: primero saber si la ganancia de R-08 es de verdad,
+después empezar a guardar pruebas reales y después mejorar la red.
+
+| ID | Tarea | Criterio de aceptación | Horas | Estado |
+|---|---|---|---:|---|
+| S-01 | **Auditar las cuotas de apertura.** ¿La ganancia de R-08 sale de precios de verdad o de errores del archivo: jugadores cambiados de lado, cifras mal copiadas, cuotas imposibles? Se compara la apertura de bet365 con las otras tres casas y con su propio cierre | Se escribe antes qué es sospechoso. Sin esas apuestas, el ROI de R-08 sigue por encima de 0 con IC 95 % en 2022–2023 y en 2024–2026 | 0,5 | `pendiente` |
+| R-12 | **¿Dura el precio de salida de bet365?** La regla de R-08 con precios con hora de la bet365 internacional | El escrito en el registro | 0,25 | `en curso`: regla escrita; descargando los precios |
+| S-02 | **La misma regla en el tenis femenino.** El archivo trae unos 66.000 partidos femeninos de 2014 a 2026 con la apertura de bet365, que nunca se han mirado. Es la prueba más limpia que queda de R-08, y además otro mercado | R-08 sin cambiar nada, con una red que no haya visto ese año: ROI, con y sin retiradas, por encima de 0 con IC 95 % en 2022–2023 y en 2024–2026 | 1 | `pendiente` |
+| S-03 | **Apuntar solos los avisos.** Cada aviso de la pantalla «Cuotas» entra en el registro de papel (B-01), y su cierre y resultado se buscan después. Hoy hay 0 predicciones guardadas antes de un partido | Un aviso de prueba recorre todo el camino, no se apunta dos veces y no se puede cambiar sin que se note | 0,75 | `pendiente` |
+| S-04 | **Cuándo gastar las 250 consultas del mes.** Con los precios con hora de 2026, a qué horas conviene mirar para ver más avisos a tiempo | Un horario que vea más avisos que mirar siempre a la misma hora, con IC 95 % que excluya el 0 | 0,5 | `pendiente` |
+| S-05 | **Aprender también de la cuota de cierre.** Hoy la red aprende de quién ganó: un 1 o un 0 con mucho azar. El cierre dice cuánto favorito era cada uno. Se entrena con una mezcla de los dos, solo en partidos pasados | Regla de modelo | 1,25 | `pendiente` |
+| S-06 | **La red entera, mirando el precio.** Parte de la cuota de apertura y aprende solo cuánto se equivoca, leyendo los 96 partidos. En R-03 solo veía datos resumidos | Mejora a la mezcla de R-02 en log-loss, con la regla de modelo | 1,25 | `pendiente` |
+| S-07 | **Cuánto duda la red.** Si sus cinco copias no se ponen de acuerdo, ¿se equivoca más? Si es así, se acerca a la cuota o se apuesta menos | Mejor log-loss de cuota + red, o más ROI con el mismo dinero, con la regla de modelo | 0,5 | `pendiente` |
+| S-08 | **Dar más peso a los partidos recientes** al entrenar, y probar cada cuánto conviene entrenarla otra vez | Regla de modelo | 0,5 | `pendiente` |
+| S-09 | **Media de pesos** (EMA y SWA) durante el entrenamiento: una red más estable por el mismo precio | Regla de modelo | 0,5 | `pendiente` |
+| S-10 | **Cómo entró cada jugador en el torneo:** previa, invitación, repescado o ranking protegido, que delata a quien vuelve de una lesión. El dato ya está en las tablas; antes se comprueba que no se rellenó después | Regla de modelo | 0,5 | `pendiente` |
+| S-11 | **Un repaso final por circuito:** una copia afinada con ATP y otra con Challenger, en vez de una para los dos | Regla de modelo, en cada circuito | 0,5 | `pendiente` |
+| S-12 | **Ejercicio previo sin resultado.** Antes de aprender quién gana, la red practica adivinando partidos tapados del historial, con los 700.000 disponibles, Futures incluidos | Regla de modelo | 1 | `pendiente` |
+| S-13 | **La casa lenta.** Cuando Pinnacle mueve su precio, ¿qué casa española tarda más en seguirla? Se entra en la que aún no se ha movido | ROI y precio frente al cierre de Pinnacle por encima de 0, con IC 95 % corregido por casas | 0,5 | `pendiente` |
+| S-14 | **Dos señales a la vez:** valor frente a las demás casas (R-05) y cierre estimado a favor (R-04) | Más extremo bajo del ROI que R-08 en 2022–2023, y se confirma en 2024–2026 | 0,4 | `pendiente` |
+| S-15 | **El campeón del torneo.** El simulador frente al precio de campeón de Kalshi, un mercado con menos ojos encima. Solo para investigar | Simulador + precio mejora al precio solo, con IC 95 % por torneos que excluya el 0 | 0,75 | `pendiente` |
+| S-16 | **A qué precio poner la orden.** En Kalshi, cuánto por debajo y hasta cuándo esperar según el partido, para que no compren solo cuando uno se equivoca (sigue a K-09) | Mejor CLV que K-09 en los mismos partidos, con IC 95 % que excluya el 0 | 0,5 | `pendiente` |
+| S-17 | **Dejarlo listo para publicar.** README más corto, con el registro en su propio archivo, y repaso de que no se sube ninguna clave ni dato ajeno. **Se hace antes del primer push**, le toque o no | Tests y estilo pasan en un clon nuevo; nada privado en ningún commit pendiente | 0,75 | `pendiente` |
+| S-18 | **Investigación a fondo.** Leer papers de redes neuronales con éxito y proyectos parecidos, y sacar ideas nuevas. **Se hace cuando fallen cuatro tareas seguidas o no quede ninguna**, dos veces como mucho | `docs/investigacion.md` con al menos 15 fuentes leídas, qué demuestra cada una y si aquí se puede probar; y cinco tareas nuevas o más, con umbral y horas | 1 | `pendiente` |
+
+**Regla de modelo.** Las opciones se eligen con 2019–2021. La elegida tiene que mejorar el log-loss de la red en uso en 2022–2023, con IC 95 % por
+torneos que excluya el 0, y otra vez en 2024 – 7 de junio de 2026. Se entrena con las mismas 5 semillas que la red en uso.
+
+**Qué es un paso adelante.** Una tarea que cumple su criterio en los dos periodos y pasa la búsqueda de fugas. Entonces se integra, se pasan todos los tests,
+se actualiza este README y **se sube a GitHub**. Lo que no cumple se anota, se revierte y se queda en local hasta la siguiente subida.
+
+**Los mismos años se han mirado muchas veces.** Por eso se piden dos periodos seguidos, y por eso valen más S-02, S-03 y R-12: usan partidos o precios
+que no se han visto. La reserva final sigue cerrada.
+
+**De dónde salen las ideas**
+
+| Fuente | Qué dice | Dónde se usa |
+|---|---|---|
+| [Whelan, 2025](https://mpra.ub.uni-muenchen.de/126351/) | En una bolsa de apuestas gana más quien pone el precio y espera que quien lo acepta | S-16 |
+| [TabReD, 2025](https://arxiv.org/abs/2406.19380) y [Cai y Ye, 2025](https://arxiv.org/abs/2502.20260) | Con datos que cambian con el tiempo, el orden de los mejores modelos cambia: hay que elegir y entrenar pensando en la fecha | S-08 |
+| [RisingBALLER, 2024](https://arxiv.org/abs/2410.00943) | Una red de fútbol practica primero adivinando jugadores tapados, y luego predice mejor las estadísticas del partido siguiente | S-12 |
+| [Ryan, 2026](https://arxiv.org/abs/2608.01494) | Apostar menos cuando el modelo duda suena bien, pero en bolsa no siempre da más dinero: hay que medirlo | S-07 |
+| [Kaunitz y otros, 2017](https://arxiv.org/abs/1710.02824) | Los errores de las casas se ven comparándolas entre sí, y a quien gana le limitan la cuenta | S-13 |
+| [Clegg y Cartlidge, 2025](https://arxiv.org/abs/2510.20454) | Su red de grafos acierta el 65,7 %, menos que Pinnacle. Dice ganar un 3,26 % en 1.903 apuestas elegidas | Contexto |
+
+De Clegg y Cartlidge se ha leído casi todo; de las demás, el resumen. Cada una se lee entera antes de hacer su tarea.
+
+**Descartado antes de empezar:** transformers, más capas y equipos de redes (M-03, M-14, M-15); TabM y TabICL (R-03); descanso, altitud y pista cubierta (M-04,
+M-05); rivales comunes (M-12, K-12). Ya se probaron.
+
 **Cuándo parar la fase 4.** Si en Betfair España no hay dinero y las casas españolas no dejan ventaja, el proyecto se queda como sistema de
 predicción y análisis, no como forma de ganar dinero.
 
@@ -431,7 +483,8 @@ Una iteración es una tarea, de principio a fin:
 4. **Medir** contra la versión vigente, con los mismos partidos y con IC 95 %.
 5. **Sospechar** de toda mejora grande: buscar fugas quitando variables antes de aceptarla.
 6. **Decidir:** si cumple el criterio, se integra; si no, se revierte el código. El resultado se anota siempre.
-7. **Actualizar** este README (estado, tareas, horas reales y registro) y hacer commit en `main`.
+7. **Actualizar** este README (estado, tareas, horas reales y registro) y hacer commit en `main`. Solo se sube a GitHub cuando hay un
+   [paso adelante](#fase-6-seguir-mejorando).
 
 ### Reglas
 
