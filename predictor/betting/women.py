@@ -79,6 +79,17 @@ def signal(d, men):
     return out
 
 
+def expected(d, b, men):
+    """
+    Lo que debería ganar cada apuesta según el cierre de Betfair y la red, con los pesos del circuito masculino. Si se gana mucho
+    más que eso, la ganancia no sale de lo que sabe la red: hay una fuga o un error en las cuotas.
+    """
+    x, past = (np.column_stack([early.logit(t["bf_close"]), early.logit(t["neural"])]) for t in (d, men))
+    fair = early.sigmoid(x @ early.fit(past[np.isfinite(past).all(axis=1) & (men["year"] >= PERIODS["decidir"][0]).to_numpy()]))
+    fair = fair[b.index]
+    return pd.Series(np.where(b["profit"] > -1, fair, 1 - fair), index=b.index) * b["odds"] - 1
+
+
 def main():
     lines = []
 
@@ -91,7 +102,8 @@ def main():
     if not PREDICTIONS.exists():
         train()
     d = early.table(pd.read_csv(PREDICTIONS), opening.load(MATCHED))
-    rest, p = early.others(d, HOUSE, "open"), signal(d, early.table())
+    men = early.table()
+    rest, p = early.others(d, HOUSE, "open"), signal(d, men)
     bad = np.logical_or(*suspicious(d[f"{HOUSE}_open"], rest, d[f"{HOUSE}_close"]))
     b, verdict = bets(d, (p, p), MIN_VALUE), []
     say("LA ESTRATEGIA DE APERTURA EN EL TENIS FEMENINO | bet365, las demás casas + red, valor > 10 % | reserva final cerrada")
@@ -108,10 +120,16 @@ def main():
             say(f"   {label:36s} {describe(clean[k])}")
         for year, part in clean.groupby("year"):
             say(f"   {f'  {year}':36s} {describe(part)}")
+        fair = expected(d, clean, men)
+        k = fair.notna().to_numpy()
+        for label, y in (("ganado", clean["profit"]), ("esperado con el cierre de Betfair y la red", fair)):
+            mean, half = paired((clean["stake"] * y)[k] / clean["stake"][k].mean(), clean["tourney"][k])
+            say(f"     Búsqueda de fugas, {label}: {mean:+.1%} ± {100 * half:.1f}")
         now = d["year"].between(*PERIODS[period]).to_numpy() & np.isfinite(p)
         gain, half = paired(loss(rest[now]) - loss(p[now]), d.loc[now, "tourney_id"])
         say(f"     Lo que añade la red a las demás casas, en log-loss ({now.sum():,} partidos): {gain:+.4f} ± {half:.4f}")
-    say(f"\nUMBRAL (ROI por encima de 0 en los dos periodos, con y sin retiradas y sospechosas): {'CUMPLE' if all(verdict) else 'no cumple'}")
+    say("\nUMBRAL (ROI por encima de 0 en los dos periodos, con y sin retiradas y sospechosas): "
+        + ("CUMPLE" if all(verdict) else "no cumple"))
     with open(REPORTS / "women_report.txt", "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 

@@ -4,7 +4,7 @@ import pandas as pd
 
 from predictor.betting import early
 from predictor.betting.strategy import PERIODS
-from predictor.betting.women import LAST_SEEN, signal
+from predictor.betting.women import LAST_SEEN, expected, signal
 
 
 def _table(years, seed):
@@ -35,3 +35,10 @@ def test_match_without_two_other_houses_gives_no_signal():
     men, women = _table(np.repeat([2020, 2021], 200), 1), _table(np.repeat([2022], 5), 2)
     women.loc[0, "uni_open"] = np.nan
     assert np.isnan(signal(women, men)[0]) and np.isfinite(signal(women, men)[1:]).all()
+
+
+def test_expected_profit_uses_the_side_of_the_bet():
+    men, women = _table(np.repeat([2022, 2023], 300), 1), _table(np.repeat([2022], 2), 2)
+    b = pd.DataFrame({"odds": [2.0, 2.0], "profit": [1.0, -1.0]}, index=[0, 0])       # a la ganadora y a la perdedora del mismo partido
+    a, c = expected(women, b, men)
+    assert np.isclose(a + c, 0)                                                         # a cuota 2, lo que gana una lo pierde la otra
