@@ -58,9 +58,10 @@ def predictions():
     return pd.concat([old[cols], new[cols]], ignore_index=True).dropna(subset=["neural"]).drop_duplicates(KEY)
 
 
-def table():
+def table(neural=None, odds=None):
     """Una fila por partido, desde el lado del ganador: red, cuotas y probabilidad sin margen de cada casa (casa_momento) y su media."""
-    d = predictions().merge(load(), on=KEY, how="inner", validate="one_to_one").sort_values("year", kind="stable").reset_index(drop=True)
+    neural, odds = predictions() if neural is None else neural, load() if odds is None else odds
+    d = neural.merge(odds, on=KEY, how="inner", validate="one_to_one").sort_values("year", kind="stable").reset_index(drop=True)
     for stage in STAGES:
         for h in (*HOUSES, "bf"):
             w = f"{h}_win_{stage}_w"

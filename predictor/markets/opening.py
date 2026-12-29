@@ -45,12 +45,15 @@ def valid_pair(a, b):
     return a.where(ok), b.where(ok)
 
 
-def tidy(raw):
-    """Partidos masculinos con la fecha buena y las cuotas en columnas casa_mercado_momento_lado. El jugador a es el ganador."""
+def tidy(raw, tour="ATP"):
+    """
+    Partidos de un circuito (ATP, con los Challenger, o WTA, con los ITF) con la fecha buena y las cuotas en columnas
+    casa_mercado_momento_lado. El jugador a es el ganador.
+    """
     day, text = pd.to_datetime(raw["match_date_formatted"], errors="coerce"), raw["match_date"].astype(str)
     # la otra columna de fecha pone el día antes que el mes: solo valen las filas en las que coinciden
     ok = (day.dt.strftime("%d.%m.%Y").str.replace(".", "", regex=False) == text.str[:2] + text.str[3:5] + text.str[6:10])
-    d = close_reserve(raw.assign(start=day)[ok & (raw["tour"] == "ATP")], "start").reset_index(drop=True)
+    d = close_reserve(raw.assign(start=day)[ok & (raw["tour"] == tour)], "start").reset_index(drop=True)
     out = d[["start", "tournament", "player_a", "player_b", "completed"]].copy()
     out["round"] = d["round"].map(ROUND_NAMES).map({v: k for k, v in ROUNDS.items()})
     new = {}
@@ -89,9 +92,9 @@ def link(odds, matches):
     return d.assign(same_winner=[same_player(x, y) >= same_player(x, z) for x, y, z in zip(a, w, lo)]).reset_index(drop=True)
 
 
-def load():
+def load(path=MATCHED):
     """Los partidos unidos en los que las dos fuentes dan el mismo ganador, sin la reserva final."""
-    d = pd.read_csv(MATCHED, parse_dates=["start", "tourney_date"], low_memory=False)
+    d = pd.read_csv(path, parse_dates=["start", "tourney_date"], low_memory=False)
     return close_reserve(close_reserve(d[d["same_winner"]], "start"), "tourney_date").reset_index(drop=True)
 
 
