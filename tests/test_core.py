@@ -2,20 +2,19 @@
 Tests rápidos (no necesitan los datos descargados).
 Ejecutar:  python -m pytest -q
 """
-import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from build_model_dataset import assign_split, main_draw_only  # noqa: E402
-from common import (FEATURES, START_RATING, CalibratedModel, SymmetricModel, accuracy, calibration_table,  # noqa: E402
-                    expected, history_state, inactivity_shrink, logloss, make_features, serve_state,
-                    total_games)
-from simulate_tournament import BYE, bracket_order, round_names, simulate  # noqa: E402
+from predictor.common import (FEATURES, START_RATING, CalibratedModel, SymmetricModel, accuracy, calibration_table,
+                              expected, games_split, history_state, inactivity_shrink, logloss, make_features,
+                              serve_state, total_games)
+from predictor.data.build_model_dataset import assign_split, main_draw_only
+from predictor.data.compute_elo import elo_trend
+from predictor.markets.compare_odds import blend, odds_key, player_key
+from predictor.model.backtest_tournaments import BracketError, build_bracket
+from predictor.model.simulate_tournament import BYE, bracket_order, round_names, simulate
 
 
 # ---------------- marcadores ----------------
@@ -154,7 +153,6 @@ def test_simulate_probabilities_sum():
 
 
 # ---------------- reconstrucción de cuadros (backtest) ----------------
-from backtest_tournaments import BracketError, build_bracket  # noqa: E402
 
 
 def test_build_bracket_full_draw():
@@ -195,9 +193,6 @@ def test_build_bracket_rejects_bad_structures(rows):
 
 
 # ---------------- Elo mejorado y cuotas ----------------
-from common import games_split  # noqa: E402
-from compare_odds import blend, odds_key, player_key  # noqa: E402
-from compute_elo import elo_trend  # noqa: E402
 
 
 def test_games_split():
@@ -281,7 +276,7 @@ def _toy_matches(n=60, players=8, seed=0):
 
 def _untrained_model(seeds=2):
     """Red con pesos al azar (sin las capas a cero del inicio), suficiente para comprobar sus propiedades."""
-    from neural import DEVICE, NeuralModel, SeqNet
+    from predictor.model.neural import DEVICE, NeuralModel, SeqNet
     nets = []
     for s in range(seeds):
         torch.manual_seed(s)
@@ -293,7 +288,7 @@ def _untrained_model(seeds=2):
 
 
 def test_sequences_only_use_the_past():
-    from neural import build_sequences
+    from predictor.model.neural import build_sequences
     W, L = np.array([1, 2, 1, 3]), np.array([2, 3, 3, 1])
     seq, last = build_sequences(W, L, length=2)
     assert (seq[0] == 8).all()                       # primer partido: nadie tiene historial
@@ -304,7 +299,7 @@ def test_sequences_only_use_the_past():
 
 def test_neural_inputs_ignore_future_results():
     """Cambiar lo que pasa a partir del partido k no puede alterar las entradas de los partidos hasta k."""
-    from neural import prepare
+    from predictor.model.neural import prepare
     m, k = _toy_matches(), 40
     other = m.copy()
     late = other.index >= k
@@ -318,7 +313,7 @@ def test_neural_inputs_ignore_future_results():
 
 def test_neural_is_antisymmetric_and_matches_history():
     """Predecir una pareja suelta da lo mismo que predecirla como partido histórico, y P(A) = 1 - P(B)."""
-    from neural import SEQ_LEN, prepare
+    from predictor.model.neural import SEQ_LEN, prepare
     m = _toy_matches()
     data, k, _ = prepare(m)
     model, pad = _untrained_model(), len(data["tok"]) - 1
@@ -338,7 +333,7 @@ def test_neural_is_antisymmetric_and_matches_history():
 
 
 def test_score_labels():
-    from neural import SCORES, score_labels
+    from predictor.model.neural import SCORES, score_labels
     low = {name: first for name, (first, _) in SCORES.items()}
 
     def labels(score, best_of=3, retired=0, name="Toy"):
@@ -355,7 +350,7 @@ def test_score_labels():
 
 def test_score_outputs_only_help_to_train():
     """El marcador del partido no puede cambiar quién gana, ni la red mirarlo al predecir."""
-    from neural import _forward, _to_device, prepare
+    from predictor.model.neural import _forward, _to_device, prepare
     data, k, _ = prepare(_toy_matches())
     model, rows = _untrained_model(1), np.arange(len(k))
     other = data | {"score": np.full_like(data["score"], -1)}
@@ -369,7 +364,7 @@ def test_score_outputs_only_help_to_train():
 
 def test_joined_circuits_do_not_mix():
     """Al unir los partidos masculinos y femeninos, cada partido conserva sus entradas y su historial."""
-    from neural import join, prepare
+    from predictor.model.neural import join, prepare
     m = _toy_matches()
     other = m[:45].assign(winner_id=m["winner_id"][:45] + 1, score="6-0 6-0")
     a, b = prepare(m)[0], prepare(other, wta=True)[0]
@@ -383,7 +378,7 @@ def test_joined_circuits_do_not_mix():
 
 
 def test_wta_levels_and_impossible_stats():
-    import wta
+    from predictor.data import wta
     good = {"ace": 3, "df": 2, "svpt": 60, "1stIn": 40, "1stWon": 30, "2ndWon": 10}
     row = {"tourney_id": "x", "score": "6-4 6-4", "round": "R32", "file": "qual_itf", "winner_seed": "7", "tourney_level": "15"}
     row |= {f"{s}_{c}": v for s in "wl" for c, v in good.items()}
@@ -395,7 +390,7 @@ def test_wta_levels_and_impossible_stats():
 
 def test_find_player_prefers_active_players(capsys):
     """Con solo el apellido, gana quien sigue en el ranking aunque el retirado tenga más partidos."""
-    from predict import Predictor
+    from predictor.model.predict import Predictor
     pr = Predictor.__new__(Predictor)
     names = ["Mischa Zverev", "Alexander Zverev", "Roger Federer"]
     pr.players = pd.DataFrame({"name": names, "key": [n.lower() for n in names], "n_matches": [900, 800, 1500]}, index=[1, 2, 3])
@@ -405,7 +400,7 @@ def test_find_player_prefers_active_players(capsys):
 
 
 def test_neural_save_and_load(tmp_path, monkeypatch):
-    import neural
+    from predictor.model import neural
     monkeypatch.setattr(neural, "MODELS_DIR", tmp_path)
     data, k, _ = neural.prepare(_toy_matches())
     model = _untrained_model()
@@ -416,8 +411,8 @@ def test_neural_save_and_load(tmp_path, monkeypatch):
 
 # ---------------- evaluación ----------------
 def test_reserve_stays_closed_unless_asked():
-    from common import RESERVE_START, close_reserve
-    from evaluate import yearly_rows
+    from predictor.common import RESERVE_START, close_reserve
+    from predictor.model.evaluate import yearly_rows
     day = pd.Timestamp(RESERVE_START)
     df = pd.DataFrame({"tourney_date": [day - pd.Timedelta(days=1), day, day + pd.Timedelta(days=30)], "is_retirement": 0})
     assert len(close_reserve(df, "tourney_date")) == 1
@@ -427,7 +422,7 @@ def test_reserve_stays_closed_unless_asked():
 
 
 def test_yearly_rows_train_on_the_past_and_keep_retirements():
-    from evaluate import yearly_rows
+    from predictor.model.evaluate import yearly_rows
     k = pd.DataFrame({"tourney_date": pd.to_datetime(["2013-05-01", "2014-05-01", "2014-06-01", "2015-01-05", "2015-02-01", "2016-01-01"]),
                       "is_retirement": [0, 1, 0, 0, 1, 0]})
     train, test = yearly_rows(k, 2015)
@@ -435,7 +430,7 @@ def test_yearly_rows_train_on_the_past_and_keep_retirements():
 
 
 def test_paired_interval_accounts_for_tournaments():
-    from evaluate import paired
+    from predictor.model.evaluate import paired
     x = np.random.default_rng(0).normal(0.1, 1, 400)
     mean, half = paired(x)
     assert mean == pytest.approx(x.mean()) and half == pytest.approx(1.96 * x.std(ddof=1) / 20)
@@ -444,7 +439,7 @@ def test_paired_interval_accounts_for_tournaments():
 
 
 def test_calibration_only_looks_back():
-    from evaluate import calibrate_forward
+    from predictor.model.evaluate import calibrate_forward
     rng = np.random.default_rng(1)
     d = pd.DataFrame({"year": np.repeat([2015, 2016, 2017], 300), "logistic": rng.uniform(.2, .95, 900),
                       "neural": rng.uniform(.2, .95, 900)})
@@ -462,7 +457,7 @@ def test_accuracy_counts_even_odds_as_half():
 
 def test_odds_only_match_main_tour():
     """Los mismos jugadores en un Challenger y, días después, en un torneo con cuota no son el mismo partido."""
-    from compare_odds import match_with_odds, player_key
+    from predictor.markets.compare_odds import match_with_odds, player_key
     players = pd.DataFrame({"player_id": [1, 2], "name_first": ["Ana", "Luz"], "name_last": ["Uno", "Dos"]})
     d = pd.DataFrame({"player_A_id": [1, 1], "player_B_id": [2, 2], "target": [1, 1], "level_source": ["challenger_qual", "main"],
                       "match_date": pd.to_datetime(["2025-06-02", "2025-06-09"])})
@@ -495,14 +490,14 @@ def _two_sources():
 
 
 def test_tennismylife_player_ids():
-    from tennismylife import NEW_ID, map_players, new_id
+    from predictor.data.tennismylife import NEW_ID, map_players, new_id
     ids = map_players(*_two_sources())["player_id"]
     assert ids[["A", "B", "C", "D"]].tolist() == [1, 2, 3, 4]
     assert ids["ZZ"] == new_id("ZZ") > NEW_ID
 
 
 def test_tennismylife_only_adds_later_tournaments(monkeypatch, tmp_path):
-    import tennismylife as T
+    from predictor.data import tennismylife as T
     t, base, players = _two_sources()
     (tmp_path / "2025.csv").write_text("x")
     monkeypatch.setattr(T, "DIR", tmp_path)
@@ -518,7 +513,7 @@ def test_tennismylife_only_adds_later_tournaments(monkeypatch, tmp_path):
 # ---------------- mercado ----------------
 @pytest.mark.parametrize("method", ["proportional", "power", "shin"])
 def test_remove_margin(method):
-    from market_analysis import remove_margin
+    from predictor.markets.market_analysis import remove_margin
     a, b = np.array([1.90, 1.25, 1.01, 8.0]), np.array([1.90, 4.00, 26.0, 1.08])
     p = remove_margin(a, b, method)
     assert p[0] == pytest.approx(0.5)
@@ -533,7 +528,7 @@ def test_remove_margin(method):
 
 def test_two_stage_weights():
     """Si la cuota ya lo sabe todo, el modelo no pesa; si el modelo sabe algo más, sí y mejora el log-loss."""
-    from market_analysis import fit_weights, two_stage
+    from predictor.markets.market_analysis import fit_weights, two_stage
     rng = np.random.default_rng(0)
     z, extra = rng.normal(0, 1, 40000), rng.normal(0, 0.7, 40000)
     s = lambda x: 1 / (1 + np.exp(-x))
@@ -546,7 +541,7 @@ def test_two_stage_weights():
 
 
 def test_profits_and_bets_needed():
-    from market_analysis import bets_needed, profits
+    from predictor.markets.market_analysis import bets_needed, profits
     d = pd.DataFrame({"odd_A": [2.0, 3.0], "odd_B": [1.8, 1.4], "target": [1, 0]})
     assert profits([True, True], [False, True], d) == pytest.approx([1.0, -1.0, 0.4])
     assert bets_needed(0.05) == pytest.approx(2800, rel=0.01)
@@ -554,7 +549,7 @@ def test_profits_and_bets_needed():
 
 def test_futures_debut_and_weight():
     """Quien debuta en un Futures empieza con menos Elo, y ese partido mueve menos el Elo."""
-    from compute_elo import PARAMS, run_elo
+    from predictor.data.compute_elo import PARAMS, run_elo
     m = _toy_matches(2).assign(winner_id=[1, 1], loser_id=[2, 3], score="6-4 6-4", best_of=3)
     out, state = run_elo(m.assign(level_source=["futures", "main"]))
     assert out["elo_w"][0] == out["elo_l"][0] == PARAMS["futures_start"] and out["elo_l"][1] == 1500

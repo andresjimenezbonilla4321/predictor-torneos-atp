@@ -3,8 +3,8 @@ import hashlib
 
 import numpy as np
 
-from common import FEATURE_NAMES, FEATURES
-from neural import N_STATIC, PAD_SURF
+from predictor.common import FEATURE_NAMES, FEATURES
+from predictor.model.neural import N_STATIC, PAD_SURF
 
 # ------------------------- CONFIGURACIÓN -------------------------
 # Entradas de la red, en el orden de neural.static_features y neural.context_features

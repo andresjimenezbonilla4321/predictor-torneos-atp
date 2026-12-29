@@ -1,17 +1,14 @@
 """Lo que enseña la animación tiene que ser lo que calcula la red."""
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
 import torch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from common import FEATURES  # noqa: E402
-from predictor.visual.activations import activations  # noqa: E402
-from predictor.visual.page import page, picture  # noqa: E402
-from neural import DEVICE, N_STATIC, N_TOKEN, NeuralModel, SeqNet, context_features, pad_history, surface_code  # noqa: E402
+from predictor.common import FEATURES
+from predictor.model.neural import (DEVICE, N_STATIC, N_TOKEN, NeuralModel, SeqNet, context_features, pad_history,
+                                    surface_code)
+from predictor.visual.activations import activations
+from predictor.visual.page import page, picture
 
 WHO = ["Ana </script>", "Beto"]
 

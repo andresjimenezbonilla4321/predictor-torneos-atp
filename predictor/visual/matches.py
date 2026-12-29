@@ -2,7 +2,8 @@
 import numpy as np
 import pandas as pd
 
-from neural import NeuralModel, prepare
+from predictor.common import TABLES
+from predictor.model.neural import NeuralModel, prepare
 from predictor.visual.activations import future_match, past_match
 
 # ------------------------- CONFIGURACIÓN -------------------------
@@ -15,7 +16,7 @@ SURFACE = {"Hard": "pista dura", "Clay": "tierra batida", "Grass": "hierba", "Ca
 
 def played():
     """La red y los tres partidos: (partido, probabilidad del ganador, [ganador, perdedor], título, nota)."""
-    data, k, _ = prepare(pd.read_csv("atp_matches_serve.csv", low_memory=False, parse_dates=["tourney_date"]))
+    data, k, _ = prepare(pd.read_csv(TABLES / "atp_matches_serve.csv", low_memory=False, parse_dates=["tourney_date"]))
     model, out = NeuralModel.load(MODEL), []
     for tourney, year, rnd in PLAYED:
         found = (k["tourney_name"].str.lower() == tourney.lower()) & (k["tourney_date"].dt.year == year) & (k["round"] == rnd)

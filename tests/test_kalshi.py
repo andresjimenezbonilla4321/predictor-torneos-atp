@@ -1,18 +1,14 @@
 """Precios de Kalshi: nada posterior al inicio, emparejamiento con nuestros partidos y previas de Challenger."""
 import json
-import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
-import clv  # noqa: E402
-import kalshi  # noqa: E402
-import simulator  # noqa: E402
-from kalshi import compact, futures_results, load_events, match_events, qualifying_results, quotes, same_player, tokens  # noqa: E402
+from predictor.betting import clv, simulator
+from predictor.markets import kalshi
+from predictor.markets.kalshi import (compact, futures_results, load_events, match_events, qualifying_results, quotes,
+                                      same_player, tokens)
 
 
 def _candle(ts, bid, ask, price=None, volume="0.00"):

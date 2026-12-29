@@ -31,7 +31,7 @@ def main():
 
     from predictor.visual.matches import future, played
     if args.players:
-        from predict import Predictor
+        from predictor.model.predict import Predictor
         pr = Predictor(date=args.date)
         a, b = map(pr.find_player, args.players)
         p = float(pr.pairs_proba([(a, b)], args.surface, args.best_of, is_main=int(not args.challenger))[0])

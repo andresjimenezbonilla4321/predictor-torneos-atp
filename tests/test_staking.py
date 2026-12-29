@@ -5,8 +5,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import staking
-from paper import Ledger
+from predictor.betting import staking
+from predictor.betting.paper import Ledger
 
 NOW = datetime(2030, 1, 5, tzinfo=timezone.utc)
 

@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import bookmakers
+from predictor.betting import bookmakers
 
 
 def _raw():

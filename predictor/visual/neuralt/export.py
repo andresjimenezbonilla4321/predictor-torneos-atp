@@ -3,8 +3,8 @@ import json
 
 import numpy as np
 
-from common import FEATURE_NAMES, FEATURES
-from neural import H, H_SEQ, N_CTX, N_STATIC, N_TOKEN, PAD_SURF, SEQ_LEN
+from predictor.common import FEATURE_NAMES, FEATURES
+from predictor.model.neural import H, H_SEQ, N_CTX, N_STATIC, N_TOKEN, PAD_SURF, SEQ_LEN
 from predictor.visual.explain import CONTEXT, STATE, matches_read, named
 
 # ------------------------- CONFIGURACIÓN -------------------------

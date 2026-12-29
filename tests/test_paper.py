@@ -11,10 +11,10 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 import pytest
 
-import kalshi
-import paper_report
-from common import ROOT
-from paper import Ledger, digest
+from predictor.betting import paper_report
+from predictor.betting.paper import Ledger, digest
+from predictor.common import ROOT
+from predictor.markets import kalshi
 
 NOW = datetime(2030, 1, 1, tzinfo=timezone.utc)
 
@@ -121,7 +121,7 @@ def test_bad_bets_are_rejected(tmp_path, changes, message):
 
 
 def test_two_processes_at_once(tmp_path):
-    code = ("import sys; from datetime import datetime, timedelta, timezone; from paper import Ledger\n"
+    code = ("import sys; from datetime import datetime, timedelta, timezone; from predictor.betting.paper import Ledger\n"
             "for i in range(8):\n"
             "    Ledger(sys.argv[1]).append('bet', dict(pick=sys.argv[2] + str(i), rival='r', start='2999-01-01T00:00+00:00', where='w',"
             " odds=2.0, p=0.5, stake=1, model={}))")

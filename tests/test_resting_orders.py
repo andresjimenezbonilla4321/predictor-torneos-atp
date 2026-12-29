@@ -3,8 +3,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from clv import CLOSE, fee
-from resting_orders import bought, limit_price, rest, summary
+from predictor.betting.clv import CLOSE, fee
+from predictor.betting.resting_orders import bought, limit_price, rest, summary
 
 
 def match(**changes):

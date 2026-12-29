@@ -1,13 +1,13 @@
 """Dibuja la red en tres partidos que no vio al entrenar: docs/red_neuronal.html (en vivo) y docs/red_neuronal.webp"""
 import argparse
-from pathlib import Path
 
+from predictor.common import ROOT
 from predictor.visual.capture import save_image
 from predictor.visual.explain import named
 from predictor.visual.matches import played
 from predictor.visual.page import page, picture
 
-PAGE, IMAGE = Path("docs/red_neuronal.html"), Path("docs/red_neuronal.webp")
+PAGE, IMAGE = ROOT / "docs" / "red_neuronal.html", ROOT / "docs" / "red_neuronal.webp"
 
 
 def main():

@@ -1,0 +1,17 @@
+# Estilo: python -m ruff check .
+[tool.ruff]
+line-length = 140
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]
+ignore = [
+    "E731",   # lambdas cortas con nombre
+    "E741",   # w / l = ganador y perdedor, como en los datos
+    "B905",   # zip() sin strict
+    "B008",
+]
+
+# Tests: python -m pytest -q
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

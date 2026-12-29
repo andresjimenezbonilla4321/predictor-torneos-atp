@@ -1,17 +1,13 @@
 """Cuotas de bwin España: nada posterior al inicio ni de la reserva, precio en vigor en cada momento y señales de V-05."""
-import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
-import oddspapi  # noqa: E402
-import spain  # noqa: E402
-from common import RESERVE_START  # noqa: E402
-from oddspapi import FIRST_SET, WINNER  # noqa: E402
+from predictor.betting import spain
+from predictor.common import RESERVE_START
+from predictor.markets import oddspapi
+from predictor.markets.oddspapi import FIRST_SET, WINNER
 
 
 def _fixture(i, start, name="ATP Rome, Italy Men Singles", tour="ATP", status=2):
@@ -151,7 +147,7 @@ def test_download_asks_only_for_what_is_missing(tmp_path):
     import gzip
     import json
 
-    import oddspapi
+    from predictor.markets import oddspapi
     path = tmp_path / "p.gz"
     lines = [{"id": "a", "houses": {"bwin.es": {"121": {}}}}, {"id": "b", "asked": list(oddspapi.HOUSES[:3]), "houses": {}},
              {"id": "a", "asked": ["betway.es", "leovegas.es", "winamax.es"], "houses": {"betway.es": {"123": {}}}}]
@@ -163,7 +159,7 @@ def test_download_asks_only_for_what_is_missing(tmp_path):
 
 
 def test_best_price_picks_the_house_that_pays_more_and_holds():
-    import best_price
+    from predictor.betting import best_price
     d = _matches(3)
     pin = _book([[900, 2.0, 1]], [[900, 2.0, 1]])
     prices = {"m0": {"pinnacle": pin, "bwin.es": _book([[800, 2.05, 1]], [[800, 1.7, 1]]),
@@ -177,7 +173,7 @@ def test_best_price_picks_the_house_that_pays_more_and_holds():
 
 
 def test_best_price_with_one_house_is_the_pinnacle_signal():
-    import best_price
+    from predictor.betting import best_price
     r = np.random.default_rng(3)
     d = _matches(40)
 

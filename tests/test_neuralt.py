@@ -1,22 +1,17 @@
 """neuralT hace en C++ las mismas cuentas que la red en PyTorch, también al fijar neuronas a mano."""
 import copy
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
 import torch
 import torch.nn.functional as F
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from neural import N_STATIC, NeuralModel  # noqa: E402
-from predictor.visual.activations import activations  # noqa: E402
-from predictor.visual.neuralt.build import PROGRAM  # noqa: E402
-from predictor.visual.neuralt.export import PAST, document, past_inputs, save  # noqa: E402
-from predictor.visual.neuralt.program import calculate  # noqa: E402
-from test_network import WHO, case  # noqa: E402, F401
+from predictor.model.neural import N_STATIC, NeuralModel
+from predictor.visual.activations import activations
+from predictor.visual.neuralt.build import PROGRAM
+from predictor.visual.neuralt.export import PAST, document, past_inputs, save
+from predictor.visual.neuralt.program import calculate
+from test_network import WHO, case  # noqa: F401
 
 compiled = pytest.mark.skipif(not PROGRAM.exists(), reason="neuralT no está compilado: python -m predictor.visual.neuralt --build")
 EMBED, MEMORY, TODAY, ONE, TWO, DUEL, DIRECT = 1, 2, 4, 5, 6, 7, 8                  # capas en tennis/net.h

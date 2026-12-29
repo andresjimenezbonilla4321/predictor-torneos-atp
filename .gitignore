@@ -1,28 +1,11 @@
 # Entorno virtual
 .venv/
 
-# Archivos CSV grandes y datasets generados
-atp_matches.csv
-atp_matches_clean.csv
-atp_matches_elo.csv
-atp_matches_features.csv
-atp_matches_serve.csv
-atp_players.csv
-atp_rankings.csv
-model_dataset.csv
-predictions_best.csv
-predictions_neural.csv
-predictions_yearly.csv
-predictions_prices.csv
-backtest_tournaments.csv
-backtest_tournaments_val.csv
-odds_matches.csv
-
-# Copias locales de fuentes externas (no se pueden redistribuir)
-data/
+# Copias locales de fuentes externas (no se pueden redistribuir) y tablas calculadas
+/data/
 
 # Cuotas descargadas
-odds/
+/odds/
 
 # Apuestas en papel: el registro lleva precios de terceros; las huellas (paper/bets.seal.csv) sí se suben
 paper/*
@@ -34,8 +17,8 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Estado y modelos generados por el pipeline
-state/
-models/
+/state/
+/models/
 
 # Configuración local de herramientas
 .claude/
@@ -44,4 +27,4 @@ models/
 .env
 
 # neuralT y lo que necesita para compilarse (predictor/visual/neuralt/build.py)
-external/
+/external/

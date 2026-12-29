@@ -63,7 +63,7 @@ La red mejora a la logística en 0,0091 ± 0,0015, tanto en el circuito principa
 - **Torneos:** en 678 torneos reales, el log-loss del campeón es 2,723, frente a 2,810 con solo Elo.
 - **Apuestas simuladas:** ROI de −3,3 % ± 4,4. Con el modelo de noviembre era de −8,4 % ± 4,5.
 
-Todo sale de un solo comando, `python evaluate.py --yearly` (unos 30 min con GPU). Informes completos: `evaluate_report.txt`, `train_neural_report.txt`, `train_best_report.txt`, `odds_report.txt`, `clv_report.txt`, `simulator_report.txt`, `backtest_report.txt`.
+Todo sale de un solo comando, `python -m predictor.model.evaluate --yearly` (unos 30 min con GPU). Informes completos: `reports/evaluate_report.txt`, `reports/train_neural_report.txt`, `reports/train_best_report.txt`, `reports/odds_report.txt`, `reports/clv_report.txt`, `reports/simulator_report.txt`, `reports/backtest_report.txt`.
 
 ---
 
@@ -166,7 +166,7 @@ siempre al favorito de la casa, un 3,3 % ± 1,7: la diferencia no se distingue d
 casa carga más a los no favoritos. Por eso se quita con el método de Shin y no en proporción (K-02). En 2022–2023, las
 cuotas de 5 a 10 perdieron un 29 % y las de más de 10, un 56 %; desde 2024, un 18 % y un 20 %.
 
-Esas cuotas son las de **bet365**. Con otros precios (K-07, `bookmakers_report.txt`), en 2024 – junio de 2026 y devolviendo las
+Esas cuotas son las de **bet365**. Con otros precios (K-07, `reports/bookmakers_report.txt`), en 2024 – junio de 2026 y devolviendo las
 apuestas de los partidos con retirada:
 
 | Precio | Margen | Sin modelo | Red | Cuota + red |
@@ -189,7 +189,7 @@ precios pagados siguen siendo algo malos (entre −0,5 % y −2,6 % en estos dos
 Por eso la métrica principal en vivo será el **CLV** (si la cuota tomada era mejor que la de cierre), que da señal
 con menos apuestas. Y por eso interesa Challenger, que tiene muchos más partidos.
 
-**5. Entrar pronto es la mejor pista, pero aún no es dinero** (K-05, `clv_report.txt`). En 5.538 partidos de Kalshi, de junio de
+**5. Entrar pronto es la mejor pista, pero aún no es dinero** (K-05, `reports/clv_report.txt`). En 5.538 partidos de Kalshi, de junio de
 2025 a junio de 2026:
 
 - El precio de apertura es peor que el de cierre: 0,0053 ± 0,0028 de log-loss.
@@ -200,7 +200,7 @@ En contra: la mitad de las apuestas no tiene CLV positivo, y sin las 10 mejores 
 precios erróneos que duran minutos. Pagando el precio de 15 minutos después queda en +0,8 % ± 2,2, y a los 30 minutos ya es
 negativo. Además, en el 51 % de las apuestas nadie negoció un solo contrato a ese precio.
 
-El simulador realista (B-04, `simulator_report.txt`) añade los costes uno a uno. Por dólar invertido:
+El simulador realista (B-04, `reports/simulator_report.txt`) añade los costes uno a uno. Por dólar invertido:
 
 | Simulación | Apuestas | CLV | ROI |
 |---|---:|---:|---:|
@@ -213,7 +213,7 @@ El simulador realista (B-04, `simulator_report.txt`) añade los costes uno a uno
 El ROI es mucho mayor que el CLV, y esa parte (14 puntos) puede ser suerte: cinco apuestas suman el 35 % de la ganancia. El freno
 principal es que se negocia poco: la apuesta mediana es de 12 $.
 
-**6. Esperar con una orden sale mejor que aceptar el precio** (K-09, `resting_orders_report.txt`). En la apertura se pone una orden 6
+**6. Esperar con una orden sale mejor que aceptar el precio** (K-09, `reports/resting_orders_report.txt`). En la apertura se pone una orden 6
 centavos por debajo del cierre estimado y se retira 5 minutos antes de empezar. Solo cuenta como comprado lo que después se negoció más
 barato que nuestro precio. Prueba con 2026; el margen se eligió con 2025:
 
@@ -320,7 +320,7 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 |---|---|---|---:|---|
 | V-01 | Medir en enero de 2027, con el Open de Australia, cuánto dinero hay en el tenis de Betfair España, la bolsa de apuestas a la que se accede desde aquí | Al menos 100 € a cada lado, 3 horas antes de empezar, en la mitad de los partidos ATP mirados (mínimo 30) | 0,5 | `pendiente`. Primer vistazo el 28-12-2026: un solo partido, una exhibición en juego, con entre 1 € y 45 € por cuota |
 | V-02 | Buscar cómo guardar cuotas con hora de casas con licencia en España: ganador, sets, juegos y Challenger | Una fuente permitida, con el coste escrito. Si pide cuenta o pago, lo decide el responsable | 0,5 | **aceptada** (real: 0,4 h). [OddsPapi](https://oddspapi.io/en/docs), gratis: 250 consultas al mes, y el histórico no gasta cupo. Hay histórico en 2026 y no en las dos semanas de 2025 probadas. En una muestra de 32 partidos, bwin España está en 31; Pinnacle, en 2 de 16 en enero y 16 de 16 en mayo (de febrero a abril, 7 de 9 mirados); Codere, en 3; de bet365, Betfair y 888sport en versión española no salió nada. Con cuota actual sí hay siete casas españolas en un partido de la United Cup: bet365, bwin, Codere, 888sport, LeoVegas, Paf y Winamax. El 98 % de los partidos se empareja con los del proyecto |
-| V-05 | Probar la red contra bwin España con los partidos de enero al 7 de junio de 2026, ATP y Challenger: ganador y primer set. Pinnacle, sin su margen, sirve de referencia | ROI positivo con el precio de bwin España e IC 95 % por torneos, corregido por los mercados probados, que excluya el 0. La hipótesis se escribe en el registro antes de descargar las cuotas | 1,0 | **descartada** (real: 0,8 h, más 3 de descarga): ninguna de las cuatro pruebas da ganancia (`spain_report.txt`). bwin se queda un 7,9 % en el ganador y un 8,8 % en el primer set, y lo que elige la red se paga un 9 % por debajo de lo justo |
+| V-05 | Probar la red contra bwin España con los partidos de enero al 7 de junio de 2026, ATP y Challenger: ganador y primer set. Pinnacle, sin su margen, sirve de referencia | ROI positivo con el precio de bwin España e IC 95 % por torneos, corregido por los mercados probados, que excluya el 0. La hipótesis se escribe en el registro antes de descargar las cuotas | 1,0 | **descartada** (real: 0,8 h, más 3 de descarga): ninguna de las cuatro pruebas da ganancia (`reports/spain_report.txt`). bwin se queda un 7,9 % en el ganador y un 8,8 % en el primer set, y lo que elige la red se paga un 9 % por debajo de lo justo |
 | V-06 | Otras puertas en bwin España: los primeros precios, «gana al menos un set» y juegos del primer set | Los de V-05, corregidos para tres pruebas | 0,25 | **descartada** (real: 0,2 h): ninguna de las tres da ganancia demostrada |
 | V-07 | El mejor precio entre cinco casas con licencia en España (bwin, Betway, LeoVegas, Winamax y Codere) frente a lo justo según Pinnacle | Los de V-05, corregidos para dos pruebas, y que aguante sin los precios que parecen un error | 0,5 | `en curso`: descargando. En 8 partidos de prueba, Betway y LeoVegas tienen histórico en los 8, Paf en 7 y Winamax en 2; PokerStars y GoldenPark, en ninguno |
 | V-03 | Repetir K-09 en la reserva final, una sola vez y sin cambiar nada | El escrito en el registro | 0,5 | `pendiente`. No se abre hasta terminar V-01 y con permiso del responsable |
@@ -456,40 +456,40 @@ pip install -r requirements.txt
 ```
 
 ```bash
-python run_pipeline.py                    # descargar, calcular y entrenar (unos 20 min con GPU, más la descarga)
-python run_pipeline.py --backtest --odds  # añade el backtest de torneos y la comparación con cuotas
-python run_pipeline.py --live             # añade los partidos recientes: úsalo para predecir partidos actuales
-python run_pipeline.py --skip-download    # usa los datos ya descargados
-python wta.py                             # solo los partidos femeninos con los que aprende la red (≈ 1,5 min)
-python run_pipeline.py --no-neural        # sin red neuronal: predice la regresión logística
-python -m streamlit run app.py            # interfaz web en http://localhost:8501
-python market_analysis.py                 # diagnóstico frente al mercado; con --candidate, cuánto añade otro modelo
-python kalshi.py                          # precios de Kalshi: descarga o pone al día; con --check, los comprueba
-python clv.py                             # precio de apertura frente a cierre en Kalshi; la primera vez, con --train (≈ 14 min)
-python simulator.py                       # simulación realista en Kalshi: ROI con y sin costes
-python resting_orders.py                  # lo mismo, poniendo órdenes y esperando (K-09)
-python paper.py show                      # apuestas en papel: ver, añadir (add) y comprobar (verify)
-python paper_report.py                    # cierra las apuestas en papel y escribe el informe semanal (≈ 1 min)
-python bookmakers.py                      # apuestas simuladas con el precio de cada casa (archivos a mano)
-python staking.py                         # cuánto apostar: topes y riesgo de ruina (≈ 1 min)
-python evaluate.py                        # métricas del README; con --yearly, también año a año
-python -m pytest -q                       # tests
-python -m ruff check .                    # estilo
+python -m predictor.pipeline                     # descargar, calcular y entrenar (unos 20 min con GPU, más la descarga)
+python -m predictor.pipeline --backtest --odds   # añade el backtest de torneos y la comparación con cuotas
+python -m predictor.pipeline --live              # añade los partidos recientes: úsalo para predecir partidos actuales
+python -m predictor.pipeline --skip-download     # usa los datos ya descargados
+python -m predictor.data.wta                     # solo los partidos femeninos con los que aprende la red (≈ 1,5 min)
+python -m predictor.pipeline --no-neural         # sin red neuronal: predice la regresión logística
+python -m streamlit run app.py                   # interfaz web en http://localhost:8501
+python -m predictor.markets.market_analysis      # diagnóstico frente al mercado; con --candidate, cuánto añade otro modelo
+python -m predictor.markets.kalshi               # precios de Kalshi: descarga o pone al día; con --check, los comprueba
+python -m predictor.betting.clv                  # precio de apertura frente a cierre en Kalshi; la primera vez, con --train (≈ 14 min)
+python -m predictor.betting.simulator            # simulación realista en Kalshi: ROI con y sin costes
+python -m predictor.betting.resting_orders       # lo mismo, poniendo órdenes y esperando (K-09)
+python -m predictor.betting.paper show           # apuestas en papel: ver, añadir (add) y comprobar (verify)
+python -m predictor.betting.paper_report         # cierra las apuestas en papel y escribe el informe semanal (≈ 1 min)
+python -m predictor.betting.bookmakers           # apuestas simuladas con el precio de cada casa (archivos a mano)
+python -m predictor.betting.staking              # cuánto apostar: topes y riesgo de ruina (≈ 1 min)
+python -m predictor.model.evaluate               # métricas del README; con --yearly, también año a año
+python -m pytest -q                              # tests
+python -m ruff check .                           # estilo
 ```
 
 ```bash
 # Un partido (con --logistic, la regresión logística)
-python predict.py "Jannik Sinner" "Carlos Alcaraz" --surface Clay --best-of 5
+python -m predictor.model.predict "Jannik Sinner" "Carlos Alcaraz" --surface Clay --best-of 5
 
-# Apuntar una apuesta en papel, sin dinero, por el primer jugador (con los datos al día: run_pipeline.py --live)
-python paper.py add "Jannik Sinner" "Carlos Alcaraz" --odds 1.85 --where "Casa X" --start "2027-01-05 15:00" --surface Hard
+# Apuntar una apuesta en papel, sin dinero, por el primer jugador (con los datos al día: python -m predictor.pipeline --live)
+python -m predictor.betting.paper add "Jannik Sinner" "Carlos Alcaraz" --odds 1.85 --where "Casa X" --start "2027-01-05 15:00" --surface Hard
 
 # Un torneo: con un cuadro concreto o con los N mejores por Elo
-python simulate_tournament.py --draw draws/ejemplo_16_clay.txt --surface Clay
-python simulate_tournament.py --top 32 --surface Grass --best-of 5 --out wimbledon.csv
+python -m predictor.model.simulate_tournament --draw draws/ejemplo_16_clay.txt --surface Clay
+python -m predictor.model.simulate_tournament --top 32 --surface Grass --best-of 5 --out wimbledon.csv
 
 # Un torneo real del backtest
-python backtest_tournaments.py --show "Roland Garros" --year 2025
+python -m predictor.model.backtest_tournaments --show "Roland Garros" --year 2025
 ```
 
 - **Cuadros (`draws/*.txt`):** un jugador por línea en el orden del cuadro, `BYE` para huecos y `#` para
@@ -499,9 +499,9 @@ python backtest_tournaments.py --show "Roland Garros" --year 2025
   `paper/bets.seal.csv`, sí: una vez subidas, ni rehaciendo el registro entero se podría disimular un cambio.
 - **Cuánto apostar:** `paper.py add` calcula la cantidad con un capital ficticio de 100 unidades: un cuarto de Kelly, como mucho
   un 0,25 % del capital por apuesta y un 5 % por día. Si no hay valor, no la apunta. Los topes evitan la ruina, no dan ventaja.
-- **Informe semanal:** `run_pipeline.py --live` lo genera al terminar si hay apuestas apuntadas. El cierre es el precio medio de
+- **Informe semanal:** `python -m predictor.pipeline --live` lo genera al terminar si hay apuestas apuntadas. El cierre es el precio medio de
   Kalshi 5 minutos antes, aunque la apuesta se apuntara en otra casa. Lo que no esté en Kalshi se cierra a mano con
-  `python paper.py settle`. Solo se miran los partidos apuntados: el resto de la reserva final sigue cerrado.
+  `python -m predictor.betting.paper settle`. Solo se miran los partidos apuntados: el resto de la reserva final sigue cerrado.
 - **Fecha:** `--date AAAA-MM-DD` fija la del partido. Por defecto, una semana después del último torneo de los datos.
 
 ---
@@ -518,36 +518,51 @@ wta  (los mismos pasos con los partidos femeninos)  ─────────�
 models/ + state/  →  predict · simulate_tournament · app · backtest_tournaments · compare_odds
 ```
 
-| Script | Función |
-|---|---|
-| `data_set.py`, `tennismylife.py` | Partidos (también Futures), jugadores y rankings desde 2000; con `--live`, hasta la última semana |
-| `kalshi.py` | Precios de Kalshi minuto a minuto hasta el inicio, emparejados con nuestros partidos |
-| `clean_matches.py` | Limpieza, documentada en `cleaning_report_matches.txt` |
-| `compute_elo.py` | Elo general y por superficie; `--tune` ajusta los parámetros con 2005–2021 |
-| `add_features.py`, `add_serve_stats.py` | Forma, descanso, cansancio, cara a cara, saque y resto |
-| `build_model_dataset.py` | Diferencias entre jugadores y división por fechas, con la reserva final aparte |
-| `wta.py` | Partidos femeninos, en su propia carpeta (`data/wta/`): solo sirven para entrenar la red |
-| `train_best.py` | Regresión logística y árboles: la referencia que hay que superar |
-| `neural.py`, `train_neural.py` | Red con secuencias: definición, entrenamiento, calibración y comparación |
-| `train_baseline.py` | Cuánto aporta cada grupo de variables |
-| `predict.py`, `simulate_tournament.py`, `app.py` | Partido, torneo e interfaz web |
-| `predictor/visual/` | La red trabajando en partidos reales: imagen, página y pestaña «La red en vivo» de la web |
-| `predictor/visual/neuralt/` | La misma red dentro de neuralT: descarga, compilación, nuestros cambios y paso de los partidos |
-| `clv.py` | Precio de apertura frente al de cierre en Kalshi y CLV de entrar pronto |
-| `simulator.py` | Simulador realista en Kalshi: comisión, diferencial, retraso, límites y partidos que no se juegan. No puede apostar |
-| `resting_orders.py` | Órdenes en espera en Kalshi: poner un precio más barato y esperar. Solo simulación |
-| `paper.py` | Registro de apuestas en papel, solo para añadir. No apuesta dinero |
-| `bookmakers.py` | Apuestas simuladas con el precio de bet365, la mejor cuota y Betfair Exchange |
-| `oddspapi.py` | Descarga las cuotas con hora de Pinnacle y cinco casas españolas (hace falta una clave gratuita en `.env`) |
-| `spain.py` | Apuestas simuladas en bwin España, en ganador y primer set (V-05), y en primeros precios y mercados secundarios (V-06) |
-| `best_price.py` | Apuestas simuladas al mejor precio de cinco casas españolas (V-07) |
-| `staking.py` | Cuánto apostar en papel (un cuarto de Kelly con topes) y simulación del riesgo de ruina |
-| `paper_report.py` | Cierre, resultado y CLV de las apuestas en papel, con un informe por semanas |
-| `market_analysis.py` | Margen de la casa, combinación modelo + cuota en dos etapas y ROI por tipo de apuesta |
-| `evaluate.py` | Evaluación única: control, frente a la casa, año a año y candidatos. Protege la reserva final |
-| `backtest_tournaments.py`, `compare_odds.py` | Validación con torneos reales y con cuotas |
-| `tests/` | Tests del cálculo, del mercado y de fugas de datos |
-| `common.py` | Configuración y funciones compartidas: entrenamiento y predicción usan el mismo código |
+```
+app.py             abre la web
+predictor/         el código, una carpeta por función
+  data/            descargar y preparar los datos
+  model/           entrenar, predecir y medir
+  markets/         precios de casas y mercados
+  betting/         apuestas simuladas y en papel
+  visual/          la red dibujada mientras trabaja
+  web/             la interfaz, un archivo por pestaña
+  common.py        rutas, configuración y funciones compartidas: entrenamiento y predicción usan el mismo código
+  pipeline.py      ejecuta los pasos en orden
+reports/           los informes con los resultados
+tests/             tests del cálculo, del mercado y de fugas de datos
+draws/  docs/      cuadros de ejemplo e imágenes
+```
+
+En tu ordenador se crean además `data/` (datos y tablas), `odds/`, `models/`, `state/`, `paper/` y `external/`. No se suben a GitHub, salvo las huellas de `paper/`.
+
+| Carpeta de `predictor/` | Archivo | Función |
+|---|---|---|
+| `data/` | `data_set.py`, `tennismylife.py` | Partidos (también Futures), jugadores y rankings desde 2000; con `--live`, hasta la última semana |
+| | `clean_matches.py` | Limpieza, documentada en `reports/cleaning_report_matches.txt` |
+| | `compute_elo.py` | Elo general y por superficie; `--tune` ajusta los parámetros con 2005–2021 |
+| | `add_features.py`, `add_serve_stats.py` | Forma, descanso, cansancio, cara a cara, saque y resto |
+| | `build_model_dataset.py` | Diferencias entre jugadores y división por fechas, con la reserva final aparte |
+| | `wta.py` | Partidos femeninos, en su propia carpeta (`data/wta/`): solo sirven para entrenar la red |
+| `model/` | `neural.py`, `train_neural.py` | Red con secuencias: definición, entrenamiento, calibración y comparación |
+| | `train_best.py`, `train_baseline.py` | Regresión logística y árboles, la referencia que hay que superar, y cuánto aporta cada grupo de variables |
+| | `predict.py`, `simulate_tournament.py` | Predecir un partido o un torneo |
+| | `evaluate.py` | Evaluación única: control, frente a la casa, año a año y candidatos. Protege la reserva final |
+| | `backtest_tournaments.py` | Validación con torneos reales |
+| `markets/` | `kalshi.py` | Precios de Kalshi minuto a minuto hasta el inicio, emparejados con nuestros partidos |
+| | `oddspapi.py` | Cuotas con hora de Pinnacle y cinco casas españolas (hace falta una clave gratuita en `.env`) |
+| | `compare_odds.py`, `market_analysis.py` | Modelo frente a la casa, combinación modelo + cuota en dos etapas y ROI por tipo de apuesta |
+| `betting/` | `bookmakers.py` | Con el precio de bet365, la mejor cuota y Betfair Exchange |
+| | `spain.py` | En bwin España: ganador y primer set (V-05), primeros precios y mercados secundarios (V-06) |
+| | `best_price.py` | Al mejor precio de cinco casas españolas (V-07) |
+| | `clv.py` | Precio de apertura frente al de cierre en Kalshi y CLV de entrar pronto |
+| | `simulator.py`, `resting_orders.py` | En Kalshi, con comisión, diferencial, retraso y límites, o poniendo un precio más barato y esperando |
+| | `staking.py` | Cuánto apostar en papel (un cuarto de Kelly con topes) y simulación del riesgo de ruina |
+| | `paper.py`, `paper_report.py` | Registro de apuestas en papel, solo para añadir, y su informe por semanas |
+| `visual/` | `python -m predictor.visual` | La red en partidos reales: imagen, página y pestaña «La red en vivo» de la web |
+| | `neuralt/` | La misma red dentro de neuralT: descarga, compilación, nuestros cambios y paso de los partidos |
+
+Nada de este proyecto puede apostar dinero: `betting/` solo simula y apunta en papel.
 
 **Cómo es la red.** Una GRU con atención resume los últimos 96 partidos de cada jugador. Ese resumen se une a su
 estado actual y se compara con el del rival. Es la media de cinco redes, y P(A gana) = 1 − P(B gana) por construcción.
@@ -621,7 +636,7 @@ cambios están en `predictor/visual/neuralt/neuralt.patch`. En la web, la pesta�
 | [OddsPapi](https://oddspapi.io/en/docs) | Cuotas con hora de unas 370 casas, 11 de ellas en versión española (V-02) | Histórico desde enero de 2026. [Sus condiciones](https://oddspapi.io/us/legal/terms) prohíben revender y redistribuir los datos; de guardarlos para uso propio no dicen nada. Necesita una clave personal, en `.env`, que no se sube |
 | [Tennis-Data](http://www.tennis-data.co.uk/alldata.php) | Cuotas de bet365, Pinnacle, Betfair Exchange y la mejor del mercado (K-07) | Circuito principal, 2022–2026, sin hora. La web pide que no entren programas: se descarga a mano y no se sube a GitHub |
 | [Kaggle: dissfya, WTA](https://www.kaggle.com/datasets/dissfya/wta-tennis-2007-2023-daily-update) | Cuotas WTA, solo para la prueba de K-06 | Hasta el 30 de agosto de 2026, sin hora ni casa. No hace falta para usar el proyecto |
-| [Kalshi](https://docs.kalshi.com/getting_started/quick_start_market_data) | Precios con hora (K-01) y ganadores de las previas de Challenger y de los Futures | En uso. Datos públicos sin cuenta. `python kalshi.py` los pone al día |
+| [Kalshi](https://docs.kalshi.com/getting_started/quick_start_market_data) | Precios con hora (K-01) y ganadores de las previas de Challenger y de los Futures | En uso. Datos públicos sin cuenta. `python -m predictor.markets.kalshi` los pone al día |
 
 **Por qué Kalshi.** Es un mercado de predicción con precios de compra y venta fechados, y conserva el histórico:
 

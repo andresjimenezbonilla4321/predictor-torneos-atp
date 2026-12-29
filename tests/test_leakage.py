@@ -3,22 +3,18 @@ Fugas de datos: lo que se sabe antes de un partido no puede depender de ese part
 los posteriores. Se recorre todo el cálculo (Elo, historial, saque y secuencias de la red) con partidos inventados y
 se comprueba también que el detector funciona: tiene que fallar con cada una de las fugas de LEAKS.
 """
-import sys
 from functools import lru_cache
-from importlib.util import module_from_spec, spec_from_file_location
+from importlib.util import find_spec, module_from_spec, spec_from_file_location
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-
-import common  # noqa: E402
-from build_model_dataset import PLAYER_COLS  # noqa: E402
-from clean_matches import ROUND_ORDER, sort_matches  # noqa: E402
-from common import round_blocks  # noqa: E402
+from predictor import common
+from predictor.common import round_blocks
+from predictor.data.build_model_dataset import PLAYER_COLS
+from predictor.data.clean_matches import ROUND_ORDER, sort_matches
 
 PRIOR = {"spw": .63, "rpw": .37, "ace": .08, "df": .035, "fin": .61}
 STATS = ["svpt", "1stIn", "1stWon", "2ndWon", "ace", "df"]
@@ -111,16 +107,17 @@ def _check(mods):
             assert not len(later) or (changed[later[0]] != base[later[0]]).any(), "el cambio no llega a los partidos siguientes"
 
 
-MODULES = ("compute_elo", "add_features", "add_serve_stats", "neural")
+MODULES = {name: find_spec(f"predictor.{folder}.{name}").origin for folder, name in
+           (("data", "compute_elo"), ("data", "add_features"), ("data", "add_serve_stats"), ("model", "neural"))}
 
 
 def _module(name, old=None, new=None):
     """El módulo tal cual o, si se indica, con un trozo de su código cambiado."""
-    src = (ROOT / f"{name}.py").read_text(encoding="utf-8")
+    src = Path(MODULES[name]).read_text(encoding="utf-8")
     if old:
         assert src.count(old) == 1, f"el código de {name}.py ha cambiado: actualiza esta fuga de ejemplo"
         src = src.replace(old, new)
-    mod = module_from_spec(spec_from_file_location(name, ROOT / f"{name}.py"))
+    mod = module_from_spec(spec_from_file_location(name, MODULES[name]))
     exec(compile(src, mod.__file__, "exec"), mod.__dict__)
     return mod
 

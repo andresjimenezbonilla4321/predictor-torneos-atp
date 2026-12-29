@@ -1,7 +1,7 @@
 """Coloca las neuronas en 3D y elige las conexiones que se pintan: con todas no se vería nada."""
 import numpy as np
 
-from neural import SEQ_LEN
+from predictor.model.neural import SEQ_LEN
 from predictor.visual.explain import explain_duel, explain_player
 
 # ------------------------- CONFIGURACIÓN -------------------------

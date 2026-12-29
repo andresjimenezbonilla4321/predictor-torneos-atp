@@ -3,7 +3,8 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from neural import N_CTX, N_STATIC, PAD_SURF, context_features, pad_history, static_features, surface_code
+from predictor.model.neural import (N_CTX, N_STATIC, PAD_SURF, context_features, pad_history, static_features,
+                                    surface_code)
 
 
 # ------------------------------- lo que recibe la red -------------------------------
