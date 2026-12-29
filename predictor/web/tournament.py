@@ -1,4 +1,4 @@
-"""Pestaña «Torneo»: formar un cuadro y simularlo miles de veces."""
+"""Pantalla «Torneo»: formar un cuadro y simularlo miles de veces."""
 import altair as alt
 import pandas as pd
 import streamlit as st
@@ -6,25 +6,26 @@ import streamlit as st
 from predictor.common import ROOT
 from predictor.model.simulate_tournament import BYE, days_out, read_draw, simulate_draw, top_players
 from predictor.web.shared import SURFACES
+from predictor.web.style import chart, heading, number
 
 
 LONG_OUT = 90              # días sin jugar a partir de los que se propone como baja
 
 
 def show(pr, ids, labels):
-    st.subheader("Simular un torneo")
+    heading("Simular un torneo")
     mode = st.radio("¿Cómo se forma el cuadro?",
                     ["Los mejores por Elo", "Elegir jugadores", "Cuadro exacto (texto)"], horizontal=True)
     c1, c2, c3, c4 = st.columns(4)
     t_surface = SURFACES[c1.selectbox("Superficie", list(SURFACES), key="t_surf")]
     t_bo = c2.selectbox("Sets", [3, 5], format_func=lambda x: f"Al mejor de {x}", key="t_bo")
     t_main = c3.selectbox("Circuito", ["Principal (ATP)", "Challenger"], key="t_lvl") == "Principal (ATP)"
-    sims = c4.selectbox("Simulaciones", [5000, 20000, 50000], index=1)
+    sims = c4.selectbox("Simulaciones", [5000, 20000, 50000], index=1, format_func=lambda n: number(n, 0))
 
     entries, seed_by_elo, error = choose_players(pr, mode, ids, labels)
     if error:
         st.error(error)
-    elif st.button("▶ Simular torneo", type="primary"):
+    elif st.button("Simular torneo", type="primary", icon=":material/play_arrow:"):
         try:
             with st.spinner("Jugando el torneo miles de veces…"):
                 res = simulate_draw(pr, entries, t_surface, t_bo, sims, seed_by_elo, int(t_main))
@@ -76,14 +77,14 @@ def results(res):
     """Probabilidad de cada jugador de llegar a cada ronda."""
     table = res["table"]
     rounds = [c for c in table.columns if c not in ("Jugador", "Elo") and not c.startswith("Elo ")]
-    st.markdown(f"**{res['n']} jugadores · cuadro de {res['size']} · {res['sims']:,} simulaciones**")
+    st.subheader(f"{res['n']} jugadores, cuadro de {res['size']}, {number(res['sims'], 0)} simulaciones", anchor=False)
     top = table.head(16)
-    st.altair_chart(
-        alt.Chart(top).mark_bar().encode(
+    chart(
+        alt.Chart(top).mark_bar(size=18, cornerRadiusEnd=4).encode(
             x=alt.X("Campeón:Q", title="Probabilidad de ser campeón (%)"),
             y=alt.Y("Jugador:N", sort="-x", title=None, axis=alt.Axis(labelOverlap=False, labelLimit=220)),
             tooltip=["Jugador", alt.Tooltip("Campeón:Q", format=".1f")],
-        ).properties(height=max(200, 28 * len(top))), width="stretch")
+        ).properties(height=max(200, 28 * len(top))))
     st.dataframe(
         table, width="stretch", height=min(600, 38 + 35 * len(table)),
         column_config={r: st.column_config.ProgressColumn(r, format="%.1f %%", min_value=0, max_value=100)

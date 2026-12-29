@@ -59,8 +59,11 @@ def snapshots(d, prices, hold=HOLD):
     return [np.concatenate(x) for x in (keys, when, now, then)]
 
 
-def values(x, p_net, rule, w):
-    """Cuánto se gana de media por unidad en cada [momento, casa española, lado] según una regla; NaN si no se puede calcular."""
+def values(x, p_net, rule, w, can_bet=len(SPANISH)):
+    """
+    Cuánto se gana de media por unidad en cada [momento, casa, lado] según una regla; NaN si no se puede calcular. Solo de las
+    `can_bet` primeras casas: las demás sirven de referencia.
+    """
     n, h, _ = x.shape
     p = fair(x[:, :, 0].ravel(), x[:, :, 1].ravel()).reshape(n, h)
     if rule == "A":
@@ -68,7 +71,7 @@ def values(x, p_net, rule, w):
         rest = known.sum(axis=1, keepdims=True) - known
         p = np.where(rest >= 2, (seen.sum(axis=1, keepdims=True) - seen) / np.maximum(rest, 1), np.nan)
     q = early.sigmoid(w[0] * early.logit(p) + w[1] * early.logit(p_net)[:, None])
-    return (np.stack([q, 1 - q], axis=2) * x - 1)[:, :len(SPANISH)]
+    return (np.stack([q, 1 - q], axis=2) * x - 1)[:, :can_bet]
 
 
 def first_bets(d, snaps, close, rule, w):

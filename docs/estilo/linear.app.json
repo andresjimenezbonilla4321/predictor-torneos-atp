@@ -1,0 +1,167 @@
+{
+  "source": "https://linear.app",
+  "tokens": {
+    "spacing": {
+      "scale": [
+        4,
+        6,
+        8,
+        12,
+        20,
+        24,
+        32,
+        128
+      ],
+      "base_unit": 4
+    },
+    "typography": {
+      "families": [
+        "Inter Variable",
+        "Berkeley Mono"
+      ],
+      "scale": [
+        {
+          "role": "hero",
+          "size": "44px",
+          "weight": "590",
+          "family": "Inter Variable"
+        },
+        {
+          "role": "h2",
+          "size": "32px",
+          "weight": "590",
+          "family": "Inter Variable"
+        },
+        {
+          "role": "h3",
+          "size": "24px",
+          "weight": "590",
+          "family": "Inter Variable"
+        },
+        {
+          "role": "lead",
+          "size": "18px",
+          "weight": "400",
+          "family": "Inter Variable"
+        },
+        {
+          "role": "body",
+          "size": "15px",
+          "weight": "400",
+          "family": "Inter Variable"
+        },
+        {
+          "role": "ui",
+          "size": "13px",
+          "weight": "400-510",
+          "family": "Inter Variable"
+        }
+      ]
+    },
+    "colors": [
+      {
+        "role": "background",
+        "value": "#08090a"
+      },
+      {
+        "role": "panel",
+        "value": "#0f1011"
+      },
+      {
+        "role": "raised",
+        "value": "#1c1c1f"
+      },
+      {
+        "role": "border",
+        "value": "#23252a"
+      },
+      {
+        "role": "text-primary",
+        "value": "#f7f8f8"
+      },
+      {
+        "role": "text-secondary",
+        "value": "#d0d6e0"
+      },
+      {
+        "role": "text-tertiary",
+        "value": "#8a8f98"
+      },
+      {
+        "role": "text-quaternary",
+        "value": "#62666d"
+      },
+      {
+        "role": "button",
+        "value": "#e5e5e6"
+      },
+      {
+        "role": "brand",
+        "value": "#5e6ad2"
+      },
+      {
+        "role": "link",
+        "value": "#828fff"
+      }
+    ],
+    "radius": [
+      "4px",
+      "6px",
+      "8px",
+      "12px",
+      "9999px"
+    ],
+    "shadows": [
+      "inset 0 0 0 1px rgba(255,255,255,0.08)"
+    ],
+    "image_ratios": [],
+    "grid": {
+      "max_width": "1284px (~approx)",
+      "columns": 12,
+      "gutter": "32px"
+    }
+  },
+  "taste": [
+    {
+      "name": "Four greys do the work of colour",
+      "trigger": "When a dense screen needs hierarchy",
+      "decision": "Chose four fixed text greys over coloured headings and badges",
+      "reason": "Readers sort by brightness faster than by hue, so the eye lands on the number before its label",
+      "evidence": [
+        "#f7f8f8, #d0d6e0, #8a8f98, #62666d",
+        "84 of about 190 sampled texts use #8a8f98; 35 use #f7f8f8"
+      ]
+    },
+    {
+      "name": "The main button is off-white, not the brand colour",
+      "trigger": "When one action per screen has to stand out",
+      "decision": "Chose a #e5e5e6 pill with #08090a text over an indigo #5e6ad2 button",
+      "reason": "On black, the lightest shape is found first; the brand hue stays free to mean something",
+      "evidence": [
+        "Sign up and Get started: #e5e5e6, radius 9999px, 32px and 40px tall",
+        "indigo never fills a button in the capture"
+      ]
+    },
+    {
+      "name": "Hairlines instead of shadows",
+      "trigger": "When panels must separate from a #08090a page",
+      "decision": "Chose 1px borders at 5-8 % white over elevation shadows",
+      "reason": "A dark shadow on black cannot be seen; a faint line marks the edge without adding a box to read",
+      "evidence": [
+        "borders #23252a and rgba(255,255,255,.08)",
+        "inset 0 0 0 1px rgba(255,255,255,.08) on 5 elements"
+      ]
+    },
+    {
+      "name": "Small type, medium weight",
+      "trigger": "When labels, menus and data share one view",
+      "decision": "Chose 13px at 400-510 with -0.13px tracking over 16px text with 700 headings",
+      "reason": "People scan these screens many times a day; small steps in weight keep the place without shouting",
+      "evidence": [
+        "78 texts at 13px, the most used size",
+        "weights 400, 510 and 590; no 700",
+        "h1 is only 44px"
+      ]
+    }
+  ]
+}

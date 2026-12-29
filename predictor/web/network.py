@@ -1,12 +1,13 @@
-"""Pestaña «La red en vivo»: el partido elegido, neurona a neurona, y el botón que lo abre en neuralT."""
+"""Pantalla «La red en vivo»: el partido elegido, neurona a neurona, y el botón que lo abre en neuralT."""
 import streamlit as st
 
 from predictor.visual.neuralt.build import PROGRAM, SOURCE
 from predictor.web.shared import choose_match, network_thread
+from predictor.web.style import heading
 
 
 def show(pr, date, ids, labels):
-    st.subheader("La red neuronal, neurona a neurona")
+    heading("La red neuronal, neurona a neurona")
     a, b, surface, best_of, is_main = choose_match("n", ids, labels)
     if pr.neural is None:
         st.info("Hace falta la red neuronal: ejecuta `python -m predictor.model.train_neural`.")

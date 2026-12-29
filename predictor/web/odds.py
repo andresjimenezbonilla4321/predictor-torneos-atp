@@ -1,0 +1,135 @@
+"""Pantalla «Cuotas»: los próximos partidos, lo que paga cada casa y un aviso cuando una paga de más. No apuesta."""
+from html import escape
+
+import pandas as pd
+import streamlit as st
+
+from predictor.betting.overpay import RULES, board, surface_of
+from predictor.markets import upcoming
+from predictor.markets.oddspapi import Client, read_key
+from predictor.web.shared import SURFACES, load_matches
+from predictor.web.style import heading, number
+
+DEFAULT = ["bet365.es", "bwin.es", "leovegas.es"]      # las que más se parecen a las casas con las que se probó la regla
+
+
+def show(pr):
+    heading("¿Qué casa paga de más?", "Los próximos partidos ATP y Challenger. Esta pantalla solo avisa: no apuesta.")
+    last = upcoming.latest()
+    ask(last)
+    if last is None:
+        st.info("Todavía no se han pedido cuotas. Elige las casas y pulsa «Actualizar cuotas».")
+        explanation()
+        return
+    surfaces = choose_surfaces(last)
+    d, unknown = board(last, pr, surfaces)
+    summary(last, d)
+    if d.empty:
+        st.info("No hay partidos por empezar con cuotas en lo último que se descargó. Pulsa «Actualizar cuotas».")
+    else:
+        alerts(d[d["alert"]].sort_values("value", ascending=False))
+        everything(last, d)
+    if unknown:
+        with st.expander(f"Sin pronóstico: {len(unknown)} partidos con algún jugador que no se reconoce"):
+            st.caption(" · ".join(unknown))
+    explanation()
+
+
+def ask(last):
+    """Las casas que se miran y el botón que pide las cuotas, con lo que cuesta."""
+    c1, c2, c3 = st.columns([5, 2, 2], vertical_alignment="bottom")
+    houses = c1.multiselect("Casas con licencia en España", list(upcoming.SPANISH), default=DEFAULT, format_func=upcoming.NAMES.get)
+    challenger = c2.toggle("Incluir Challenger", value=True)
+    tours = upcoming.TOURS if challenger else upcoming.TOURS[:1]
+    if c3.button("Actualizar cuotas", type="primary", disabled=not houses, width="stretch"):
+        try:
+            with st.status("Pidiendo cuotas…") as status:
+                upcoming.download(Client(read_key()), houses, tours, say=lambda text: status.update(label=text))
+            st.rerun()
+        except (RuntimeError, SystemExit) as e:
+            st.error(str(e))
+    n_groups = len(upcoming.groups([g for g in last["games"] if g["tour"] in tours])) if last else 2
+    st.caption(f"Cada vez gasta unas {upcoming.cost(len(houses) + 1, max(n_groups, 1))} de las {last['limit'] if last else 250} consultas "
+               "gratuitas del mes. Pinnacle se pide siempre, porque es la referencia.")
+
+
+def choose_surfaces(last):
+    """{torneo: superficie}. Sale de la última edición; si el torneo es nuevo, se puede elegir."""
+    found, new = {}, []
+    for name, tour in dict.fromkeys((g["tournament"], g["tour"]) for g in last["games"]):
+        found[name] = surface_of(name, tour, load_matches())
+        if found[name] not in SURFACES.values():
+            new.append(name)
+    if new:
+        with st.expander(f"Torneos sin superficie conocida: {len(new)}. Se cuentan como pista dura si no la cambias"):
+            for name in new:
+                found[name] = SURFACES[st.selectbox(name, list(SURFACES), key=f"surface_{name}")]
+    return found
+
+
+def summary(last, d):
+    seen = pd.Timestamp(last["time"], tz="UTC")
+    minutes = (pd.Timestamp.now(tz="UTC") - seen).total_seconds() / 60
+    hours = minutes / 60
+    ago = "hace " + (f"{minutes:.0f} min" if hours < 1.5 else f"{hours:.0f} h" if hours < 48 else f"{hours / 24:.0f} días")
+    k = st.columns(4)
+    k[0].metric("Partidos con cuotas", len(d))
+    k[1].metric("Avisos", int(d["alert"].sum()) if len(d) else 0)
+    k[2].metric("Cuotas vistas", ago, help=f"{seen.tz_convert('Europe/Madrid'):%d/%m/%Y a las %H:%M}")
+    k[3].metric("Consultas que quedan", last["limit"] - last["used"], help="Vuelven a 250 el día 1 de cada mes")
+    if minutes > 60 and len(d):
+        st.warning("Estas cuotas ya son viejas: actualízalas antes de hacer caso a un aviso.")
+    for problem in last["problems"]:
+        st.warning(problem)
+    silent = [upcoming.NAMES[h] for h in last["houses"] if len(d) and not any(upcoming.fresh(last, i, h) for i in d["id"])]
+    if silent:
+        st.warning(f"OddsPapi no ha dado cuotas de {', '.join(silent)}. Le pasa a ratos: prueba otra vez en unos minutos.")
+
+
+def alerts(d):
+    st.subheader("Avisos", anchor=False)
+    if d.empty:
+        st.caption(f"Ninguna casa paga ahora más de un {RULES['A']:.0%} por encima del precio justo. Es lo normal.".replace("%", " %"))
+        return
+    cards = []
+    for r in d.itertuples():
+        when = r.start.tz_localize("UTC").tz_convert("Europe/Madrid")
+        cards.append(f'<div class="alert"><div><b>{escape(r.pick)}</b> a {number(r.odds, 2)} en {escape(upcoming.NAMES[r.house])}'
+                     f'<div class="note">{escape(r.player_A)} – {escape(r.player_B)} · {escape(r.tournament)} · {when:%d/%m a las %H:%M}, '
+                     f'dentro de {r.hours:.0f} h</div></div><div class="more"><b>+{number(100 * r.value, 0)} %</b>'
+                     f'<div class="note">precio justo {number(r.fair, 2)}</div></div></div>')
+    st.html("".join(cards))
+
+
+def everything(last, d):
+    """Todos los partidos, con la cuota de cada casa."""
+    st.subheader("Todos los partidos", anchor=False)
+    prices = last["prices"]
+
+    def pair(i, h):
+        mark = "" if upcoming.fresh(last, i, h) else " *"
+        return " / ".join(number(q, 2) for q in prices[i][h][:2]) + mark if h in prices[i] else "–"
+
+    t = pd.DataFrame({"Empieza": d["start"].dt.tz_localize("UTC").dt.tz_convert("Europe/Madrid").dt.strftime("%d/%m %H:%M"),
+                      "Partido": d["player_A"] + " – " + d["player_B"], "Red": [f"{100 * p:.0f} / {100 - 100 * p:.0f} %" for p in d["net"]]}
+                     | {upcoming.NAMES[h]: [pair(i, h) for i in d["id"]] for h in last["houses"]}
+                     | {"Mejor pagado": d["pick"].fillna("–"), "Precio justo": [number(x, 2) if x == x else "–" for x in d["fair"]],
+                        "De más": [f"{number(100 * v, 1, '+')} %" if v == v else "–" for v in d["value"]], "Torneo": d["tournament"]})
+    st.dataframe(t, width="stretch", hide_index=True, height=min(640, 37 + 35 * len(t)),
+                 column_config={"De más": st.column_config.TextColumn(help="Cuánto paga por encima (+) o por debajo (−) del precio justo"),
+                                "Red": st.column_config.TextColumn(help="Probabilidad de ganar de cada jugador según la red")})
+    st.caption("En cada casa, la cuota del primer jugador y la del segundo. El precio justo necesita otras dos casas con cuota. "
+               f"* Precio de una descarga anterior, de hace menos de {upcoming.MEMORY} horas.")
+
+
+def explanation():
+    with st.expander("Cómo se calcula y qué fiabilidad tiene"):
+        st.markdown(
+            "1. Se juntan las cuotas de las **demás casas** y se les quita su margen.\n"
+            "2. Se mezclan con lo que dice **la red**, a partes casi iguales. De ahí sale el **precio justo**.\n"
+            "3. Si una casa paga **más de un 10 %** por encima, ese precio se acaba de ver y faltan **3 horas o más**, aparece un "
+            "aviso.\n\n"
+            "Ejemplo: si el precio justo es 2,00 y una casa paga 2,30, paga un 15 % de más.")
+        st.caption("Está en prueba. Con los precios de salida de bet365 entre 2022 y junio de 2026, esta regla habría ganado sobre el "
+                   "papel. Falta saber si en las casas españolas el precio aguanta hasta que alguien puede cogerlo, y las casas suelen "
+                   "limitar a quien gana. Un aviso no es un consejo de apuesta.")

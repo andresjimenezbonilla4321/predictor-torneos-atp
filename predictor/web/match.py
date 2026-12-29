@@ -1,4 +1,4 @@
-"""Pestaña «Partido»: quién gana, sets y juegos, la comparación de los dos jugadores y qué inclina la balanza."""
+"""Pantalla «Partido»: quién gana, sets y juegos, la comparación de los dos jugadores y qué inclina la balanza."""
 import altair as alt
 import numpy as np
 import pandas as pd
@@ -6,10 +6,11 @@ import streamlit as st
 
 from predictor.common import FEATURE_NAMES, FEATURES, CalibratedModel, expected, make_features
 from predictor.web.shared import SURF_ES, choose_match, pct
+from predictor.web.style import chart, duel, heading, number
 
 
 def show(pr, ids, labels):
-    st.subheader("¿Quién gana?")
+    heading("¿Quién gana?")
     a, b, surface, best_of, is_main = choose_match("m", ids, labels)
 
     if a == b:
@@ -21,17 +22,7 @@ def show(pr, ids, labels):
     p = expects.win if expects else float(pr.pairs_proba([(a, b)], surface, best_of, is_main=int(is_main))[0])
     na, nb = pr.name(a), pr.name(b)
 
-    m1, m2, m3 = st.columns([2, 2, 1])
-    m1.metric(na, pct(p))
-    m2.metric(nb, pct(1 - p))
-    m3.metric("Solo Elo", pct(expected(pa_["elo"], pb_["elo"])), help=f"Probabilidad de {na} según la fórmula del Elo")
-    bar = pd.DataFrame({"Jugador": [na, nb], "Probabilidad": [p, 1 - p], "orden": [0, 1]})
-    st.altair_chart(
-        alt.Chart(bar).mark_bar(height=34).encode(
-            x=alt.X("sum(Probabilidad):Q", stack="normalize", axis=alt.Axis(format="%", title=None)),
-            color=alt.Color("Jugador:N", sort=[na, nb], legend=alt.Legend(orient="bottom", title=None)),
-            order="orden:Q", tooltip=["Jugador", alt.Tooltip("Probabilidad:Q", format=".1%")],
-        ).properties(height=70), width="stretch")
+    duel(na, nb, p, f"Solo con el Elo, {na} ganaría el {pct(expected(pa_['elo'], pb_['elo']))} de las veces.")
 
     if expects:
         sets_and_games(expects, na, nb)
@@ -52,7 +43,7 @@ CHECKED = {3: "Comprobado en 21.067 partidos al mejor de 3 de 2024 a junio de 20
 
 def sets_and_games(f, na, nb):
     """Primer set, sets exactos, hándicap y total de juegos, con la cuota justa de cada apuesta."""
-    st.markdown("**Sets y juegos**")
+    st.subheader("Sets y juegos", anchor=False)
     left, right = st.columns([3, 2])
     with left:
         st.caption("Resultado en sets")
@@ -63,9 +54,9 @@ def sets_and_games(f, na, nb):
             y=alt.Y("Resultado:N", sort=None, title=None, axis=alt.Axis(labelLimit=220)),
             x=alt.X("Probabilidad:Q", axis=None, scale=alt.Scale(domain=[0, sets["Probabilidad"].max() * 1.25])),
             tooltip=["Resultado", alt.Tooltip("Probabilidad:Q", format=".1%")])
-        st.altair_chart((bars.mark_bar().encode(color=alt.Color("Gana:N", sort=[na, nb], legend=None))
-                         + bars.mark_text(align="left", dx=4, color="gray").encode(text=alt.Text("Probabilidad:Q", format=".0%"))
-                         ).properties(height=36 * len(sets)), width="stretch")
+        chart((bars.mark_bar(size=18, cornerRadiusEnd=4).encode(color=alt.Color("Gana:N", sort=[na, nb], legend=None))
+               + bars.mark_text(align="left", dx=6, color="#d0d6e0").encode(text=alt.Text("Probabilidad:Q", format=".0%"))
+               ).properties(height=36 * len(sets)))
     with right:
         st.caption("Quién gana el primer set")
         odds_table([("Primer set", f.first_set)], na, nb)
@@ -75,7 +66,7 @@ def sets_and_games(f, na, nb):
         odds_table([(f"{signed(line)} / {signed(-line)}", q) for line, q in f.handicap], na, nb)
     with right:
         st.caption("Total de juegos del partido")
-        odds_table([(f"{abs(line):.1f}".replace(".", ","), q) for line, q in f.total], "Más de", "Menos de")
+        odds_table([(number(abs(line)), q) for line, q in f.total], "Más de", "Menos de")
     st.caption(CHECKED[f.best_of])
     st.caption("Entre paréntesis, la cuota justa: la que ni gana ni pierde si la red acierta. Son pronósticos para partidos que se "
                "terminan. Una casa que pague más no asegura ganar: en el primer set, la red no ha superado los precios de bwin "
@@ -83,12 +74,12 @@ def sets_and_games(f, na, nb):
 
 
 def signed(line):
-    return f"{line:+.1f}".replace(".", ",").replace("-", "−")
+    return number(line, 1, "+")
 
 
 def odds_table(rows, first, second):
     """Una fila por línea: probabilidad y cuota justa de cada lado. En Markdown, que se adapta a pantallas estrechas."""
-    side = lambda q: f"{pct(q)} ({1 / max(q, 1e-3):.2f})".replace(".", ",")
+    side = lambda q: f"{pct(q)} ({number(1 / max(q, 1e-3), 2)})"
     lines = [("", first, second), ("---", "---:", "---:")] + [(name, side(q), side(1 - q)) for name, q in rows]
     st.markdown("\n".join("| " + " | ".join(cells) + " |" for cells in lines))
 
@@ -96,17 +87,21 @@ def odds_table(rows, first, second):
 def comparison(pr, a, b, surface):
     """Los datos de los dos jugadores, uno al lado del otro."""
     pa_, pb_, na, nb = pr.profile(a, surface), pr.profile(b, surface), pr.name(a), pr.name(b)
-    st.markdown("**Comparativa**")
+    st.subheader("Comparativa", anchor=False)
     h2h = pr.hist["h2h"]
-    rows = [("Elo general", "elo", "{:.0f}"), (f"Elo en {SURF_ES[surface].lower()}", "elo_surf", "{:.0f}"),
-            ("Tendencia Elo (90 días)", "trend", "{:+.0f}"), ("Ranking ATP", "rank", "{:.0f}"),
-            ("Puntos ATP", "points", "{:.0f}"), ("Edad", "age", "{:.1f}"),
-            ("Forma (últimos 10, suavizada)", "form", "{:.2f}"), ("Días sin jugar", "layoff", "{:.0f}"),
-            ("% puntos ganados al saque", "spw", "{:.1%}"), ("% puntos ganados al resto", "rpw", "{:.1%}"),
-            ("Partidos en los datos", "n", "{:.0f}")]
+    rows = [("Elo general", "elo", 0), (f"Elo en {SURF_ES[surface].lower()}", "elo_surf", 0),
+            ("Tendencia Elo (90 días)", "trend", "+"), ("Ranking ATP", "rank", 0),
+            ("Puntos ATP", "points", 0), ("Edad", "age", 1),
+            ("Forma (últimos 10, suavizada)", "form", 2), ("Días sin jugar", "layoff", 0),
+            ("% puntos ganados al saque", "spw", "%"), ("% puntos ganados al resto", "rpw", "%"),
+            ("Partidos en los datos", "n", 0)]
+
+    def show_value(x, how):
+        return "–" if pd.isna(x) else pct(x) if how == "%" else number(x, 0, "+") if how == "+" else number(x, how)
+
     comp = pd.DataFrame(
-        [(lab, fmt.format(pa_[k]) if pd.notna(pa_[k]) else "–", fmt.format(pb_[k]) if pd.notna(pb_[k]) else "–")
-         for lab, k, fmt in rows] + [("Cara a cara", str(h2h.get((a, b), 0)), str(h2h.get((b, a), 0)))],
+        [(lab, show_value(pa_[k], how), show_value(pb_[k], how)) for lab, k, how in rows]
+        + [("Cara a cara", str(h2h.get((a, b), 0)), str(h2h.get((b, a), 0)))],
         columns=["", na, nb]).set_index("")
     st.dataframe(comp, width="stretch")
 
@@ -115,7 +110,7 @@ def reasons(pr, a, b, surface, best_of, is_main):
     """Cuánto pesa cada factor en la regresión logística."""
     pa_, pb_, na, nb = pr.profile(a, surface), pr.profile(b, surface), pr.name(a), pr.name(b)
     h2h = pr.hist["h2h"]
-    st.markdown("**¿Por qué?** Lo que más inclina la balanza")
+    st.subheader("Qué inclina la balanza", anchor=False)
     if pr.neural is not None:
         p_log = float(pr.logistic_proba(a, b, surface, best_of, int(is_main)))
         st.caption(f"La probabilidad de arriba es de la red neuronal, que no se explica por factores. Este "
@@ -132,13 +127,13 @@ def reasons(pr, a, b, surface, best_of, is_main):
         cdf = pd.DataFrame({"Factor": [FEATURE_NAMES.get(f, f) for f in FEATURES], "Peso": contrib})
         cdf = cdf.reindex(cdf["Peso"].abs().sort_values(ascending=False).index).head(8)
         cdf["A favor de"] = np.where(cdf["Peso"] > 0, na, nb)
-        st.altair_chart(
-            alt.Chart(cdf).mark_bar().encode(
+        chart(
+            alt.Chart(cdf).mark_bar(size=16, cornerRadiusEnd=4).encode(
                 x=alt.X("Peso:Q", title=f"← {nb}   ·   {na} →"),
                 y=alt.Y("Factor:N", sort=None, title=None, axis=alt.Axis(labelLimit=260)),
                 color=alt.Color("A favor de:N", sort=[na, nb], legend=None),
                 tooltip=["Factor", "A favor de", alt.Tooltip("Peso:Q", format=".2f")],
-            ).properties(height=260), width="stretch")
+            ).properties(height=260))
         st.caption("Contribución de cada factor al resultado del modelo (escala logit).")
     else:
         st.info("La explicación por factores solo está disponible con el modelo de regresión logística.")

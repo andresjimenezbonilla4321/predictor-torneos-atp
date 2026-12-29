@@ -1,13 +1,14 @@
-"""Pestaña «Ranking Elo»: los jugadores ordenados por nivel."""
+"""Pantalla «Ranking Elo»: los jugadores ordenados por nivel."""
 import altair as alt
 import pandas as pd
 import streamlit as st
 
 from predictor.data.compute_elo import elo_trend
+from predictor.web.style import chart, heading
 
 
 def show(pr, ids):
-    st.subheader("Ranking Elo")
+    heading("Ranking Elo")
     c1, c2 = st.columns([1, 2])
     sort_by = c1.selectbox("Ordenar por", ["Elo general", "Elo dura", "Elo tierra", "Elo hierba", "Tendencia"])
     search = c2.text_input("Buscar jugador", "")
@@ -32,11 +33,11 @@ def show(pr, ids):
     top20 = rk.dropna(subset=[sort_by]).head(20)
     if len(top20):
         lo, hi = float(top20[sort_by].min()), float(top20[sort_by].max())
-        pad = max(10.0, (hi - lo) * 0.1)
-        st.altair_chart(
-            alt.Chart(top20).mark_bar(clip=True).encode(
-                x=alt.X(f"{sort_by}:Q", scale=alt.Scale(domain=[lo - pad, hi + pad / 2])),
-                y=alt.Y("Jugador:N", sort="-x", title=None, axis=alt.Axis(labelOverlap=False, labelLimit=220)),
+        pad = max(10.0, (hi - lo) * 0.05)
+        chart(                                     # puntos y no barras: la escala no empieza en 0
+            alt.Chart(top20).mark_circle(size=90, opacity=1).encode(
+                x=alt.X(f"{sort_by}:Q", scale=alt.Scale(domain=[lo - pad, hi + pad])),
+                y=alt.Y("Jugador:N", sort="-x", title=None, axis=alt.Axis(labelOverlap=False, labelLimit=220, grid=True)),
                 tooltip=list(top20.columns)[:6],
-            ).properties(height=28 * len(top20)), width="stretch")
+            ).properties(height=28 * len(top20)))
     st.dataframe(rk, width="stretch", height=500)

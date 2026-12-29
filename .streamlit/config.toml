@@ -1,5 +1,30 @@
+# Colores y medidas sacados de docs/estilo/linear.app.md
 [theme]
-primaryColor = "#2e7d32"
+base = "dark"
+primaryColor = "#7281e8"
+backgroundColor = "#08090a"
+secondaryBackgroundColor = "#141516"
+textColor = "#f7f8f8"
+linkColor = "#828fff"
+borderColor = "#23252a"
+dataframeBorderColor = "#23252a"
+dataframeHeaderBackgroundColor = "#0f1011"
+greenColor = "#27a644"
+redColor = "#eb5757"
+yellowColor = "#f0bf00"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400..600&display=swap, -apple-system, 'Segoe UI', sans-serif"
+baseFontSize = 14
+baseRadius = "8px"
+buttonRadius = "full"
+headingFontSizes = ["32px", "24px", "18px", "15px", "14px", "13px"]
+headingFontWeights = [590, 590, 590, 590, 590, 590]
+showWidgetBorder = true
+showSidebarBorder = true
+# jugador A y jugador B: pasan el control de daltonismo y de contraste sobre #0f1011
+chartCategoricalColors = ["#7281e8", "#d9730d"]
+
+[client]
+toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false

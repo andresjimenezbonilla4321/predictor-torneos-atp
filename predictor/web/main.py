@@ -1,10 +1,10 @@
-"""La página: barra lateral con la fecha y los jugadores, y una pestaña por archivo de esta carpeta."""
+"""La web: menú lateral, fecha y estado de los datos, y una pantalla por archivo de esta carpeta."""
 import pandas as pd
 import streamlit as st
 
 from predictor.common import newest
 from predictor.data.live import last_warnings, update
-from predictor.web import bookmakers, match, network, player, ranking, reliability, tournament
+from predictor.web import bookmakers, match, network, odds, player, ranking, reliability, style, tournament
 from predictor.web.shared import get_predictor, player_options
 
 
@@ -38,41 +38,38 @@ def data_age(pr):
         st.rerun()
 
 
+def pages(pr, date, ids, labels):
+    """Las pantallas, por secciones. Solo se ejecuta la que está abierta."""
+    def page(title, icon, path, show, *args, **kw):
+        return st.Page(lambda: show(*args), title=title, icon=f":material/{icon}:", url_path=path, **kw)
+
+    return {
+        "Pronósticos": [page("Partido", "sports_tennis", None, match.show, pr, ids, labels, default=True),
+                        page("Cuotas", "sell", "cuotas", odds.show, pr),
+                        page("Torneo", "emoji_events", "torneo", tournament.show, pr, ids, labels)],
+        "Jugadores": [page("Ranking Elo", "leaderboard", "ranking", ranking.show, pr, ids),
+                      page("Ficha", "person", "jugador", player.show, pr, ids, labels)],
+        "Modelo": [page("Fiabilidad", "fact_check", "fiabilidad", reliability.show),
+                   page("Frente a las casas", "balance", "casas", bookmakers.show),
+                   page("La red en vivo", "hub", "red", network.show, pr, date, ids, labels)]}
+
+
 def main():
-    st.set_page_config(page_title="Predictor ATP", page_icon="🎾", layout="wide")
+    st.set_page_config(page_title="Predictor ATP", page_icon=":material/sports_tennis:", layout="wide")
+    style.apply()
     pr0 = get_predictor(None)
     with st.sidebar:
-        st.title("🎾 Predictor ATP")
         default_date = max(pr0.date, pr0.data_end).date()
-        date = st.date_input("Fecha del partido / torneo", value=default_date, min_value=pr0.data_end.date(),
+        date = st.date_input("Fecha del partido o torneo", value=default_date, min_value=pr0.data_end.date(), format="DD/MM/YYYY",
                              help="Afecta a la edad, el ranking, los días sin jugar y el ajuste por inactividad del Elo.")
         pr = get_predictor(str(date))
-        data_age(pr)
-        st.caption(f"Modelo: {pr.model_name}")
         include_inactive = st.toggle("Incluir jugadores inactivos", value=False,
                                      help="Por defecto solo aparecen quienes han jugado en el último año.")
-        st.divider()
-        st.caption("Datos de partidos: Jeff Sackmann (CC BY-NC-SA 4.0) y, desde junio de 2026, TennisMyLife y Kalshi. Cuotas: "
-                   "conjunto público de Kaggle. "
-                   "Uso no comercial. Las probabilidades son estimaciones, no consejos de apuesta.")
+        data_age(pr)
+        with st.expander("Sobre los datos"):
+            st.caption(f"Modelo: {pr.model_name}")
+            st.caption("Partidos: Jeff Sackmann (CC BY-NC-SA 4.0) y, desde junio de 2026, TennisMyLife y Kalshi. Cuotas: conjunto "
+                       "público de Kaggle. Uso no comercial. Las probabilidades son estimaciones, no consejos de apuesta.")
 
     options = player_options(pr, str(date), include_inactive)
-    labels = {p: lab for p, lab in options}
-    ids = [p for p, _ in options]
-
-    tabs = st.tabs(["🎾 Partido", "🏆 Torneo", "📈 Ranking Elo", "👤 Jugador", "✅ Fiabilidad del modelo",
-                    "💰 Casas de apuestas", "🧠 La red en vivo"])
-    with tabs[0]:
-        match.show(pr, ids, labels)
-    with tabs[1]:
-        tournament.show(pr, ids, labels)
-    with tabs[2]:
-        ranking.show(pr, ids)
-    with tabs[3]:
-        player.show(pr, ids, labels)
-    with tabs[4]:
-        reliability.show()
-    with tabs[5]:
-        bookmakers.show()
-    with tabs[6]:
-        network.show(pr, str(date), ids, labels)
+    st.navigation(pages(pr, str(date), [p for p, _ in options], dict(options))).run()
