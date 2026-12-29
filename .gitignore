@@ -39,3 +39,6 @@ models/
 
 # Configuración local de herramientas
 .claude/
+
+# Claves privadas
+.env

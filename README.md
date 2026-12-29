@@ -18,12 +18,12 @@ repetirlo con la reserva final. Además, la web de Kalshi está bloqueada en Esp
 precio baja a +0,2 % ± 1,6 y con 2.000 es negativa. La reserva final tendría unas 1.250 compras: si la ventaja real es del 1,3 %, la
 demostraría unas 6 de cada 10 veces.
 
-| Estado | 28-12-2026 |
+| Estado | 29-12-2026 |
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures, y aprende también de partidos WTA y de cómo queda el marcador (`neural.py`) |
 | Fase actual | **Fase 4: buscar dónde se podría usar legalmente en España.** La puerta 2 no se supera y la 3 está pendiente de confirmar: no hay ventaja demostrada sobre la cuota |
-| Siguiente tarea | V-01: medir cuánto dinero hay en el tenis de Betfair España, en enero de 2027 |
-| Trabajo pendiente | Las cuatro tareas de la fase 4. La reserva final sigue cerrada; la confirmación en vivo cuesta 4–7 meses |
+| Siguiente tarea | V-05: probar la red contra las cuotas de bwin España, y V-01, el dinero que hay en Betfair España, en enero de 2027 |
+| Trabajo pendiente | Cuatro tareas de la fase 4. La reserva final sigue cerrada; la confirmación en vivo cuesta 4–7 meses |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo la final de Roland Garros 2025: lee los últimos partidos de cada jugador y la señal avanza de neurona en neurona hasta la probabilidad final](docs/red_neuronal.webp)
@@ -245,7 +245,7 @@ Cada fase termina en una puerta. **Si no se supera, no se pasa a la siguiente.**
 | **3. Simulación** | Apuestas en papel, CLV y tamaño de apuesta | 1.000 apuestas simuladas con precios históricos de Kalshi anteriores al partido, restando comisión y diferencial: CLV medio positivo con IC 95 % que excluya el 0 y ROI no negativo | 1,5 | **Pendiente de confirmar** (K-09): 1.098 compras, CLV +1,5 % ± 1,1, ROI +6,3 % ± 5,5, pero sobre precios ya usados. Aceptando el precio que haya, no se supera (B-04) |
 | **4. Confirmación y decisión** | Prueba en vivo (4–7 meses), búsqueda de un operador con licencia en España (margen, límites a quien gana y precios) e informe final con riesgos | La toma el responsable del proyecto. Ningún script apuesta dinero | | |
 
-**Orden:** D-02, D-01, D-03, D-04, D-05, K-01, M-03, M-04, M-05, M-06, K-02, K-03, K-04, K-05, B-04, K-06, M-07, B-01, B-02, B-03, K-07, M-08, M-09, K-08, K-09, K-10, M-10, K-11, V-01, V-02, V-03, V-04.
+**Orden:** D-02, D-01, D-03, D-04, D-05, K-01, M-03, M-04, M-05, M-06, K-02, K-03, K-04, K-05, B-04, K-06, M-07, B-01, B-02, B-03, K-07, M-08, M-09, K-08, K-09, K-10, M-10, K-11, V-02, V-05, V-01, V-03, V-04.
 Las tareas marcadas como bloqueadas por una puerta también se hacen en este orden, porque son solo simulación.
 
 **Cuándo parar.** Si diez experimentos seguidos de la fase 2 no mejoran a la cuota, se da por descartada la ventaja
@@ -257,7 +257,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: 1,5 horas**, más la espera de la confirmación en vivo.
+iteración anota el tiempo real para corregirlas. **Total pendiente: 2 horas**, más la espera de la confirmación en vivo.
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -316,7 +316,8 @@ Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 | ID | Tarea | Criterio de aceptación | Horas | Estado |
 |---|---|---|---:|---|
 | V-01 | Medir en enero de 2027, con el Open de Australia, cuánto dinero hay en el tenis de Betfair España, la bolsa de apuestas a la que se accede desde aquí | Al menos 100 € a cada lado, 3 horas antes de empezar, en la mitad de los partidos ATP mirados (mínimo 30) | 0,5 | `pendiente`. Primer vistazo el 28-12-2026: un solo partido, una exhibición en juego, con entre 1 € y 45 € por cuota |
-| V-02 | Buscar cómo guardar cuotas con hora de casas con licencia en España: ganador, sets, juegos y Challenger | Una fuente permitida, con el coste escrito. Si pide cuenta o pago, lo decide el responsable | 0,5 | `en curso`. Candidato: [OddsPapi](https://oddspapi.io/en/docs/coverage/bookmakers.md), que dice tener bet365, Betfair, Codere, Bwin y 888sport en su versión española, primer set, hándicap, total de juegos, Challenger e histórico con hora. [Gratis hasta 250 peticiones al mes](https://oddspapi.io/pricing), pero pide registrarse. Sin comprobar: desde cuándo hay histórico, qué mercados hay en Challenger y si permite guardar los datos |
+| V-02 | Buscar cómo guardar cuotas con hora de casas con licencia en España: ganador, sets, juegos y Challenger | Una fuente permitida, con el coste escrito. Si pide cuenta o pago, lo decide el responsable | 0,5 | **aceptada** (real: 0,4 h). [OddsPapi](https://oddspapi.io/en/docs), gratis: 250 consultas al mes, y el histórico no gasta cupo. Hay histórico en 2026 y no en las dos semanas de 2025 probadas. En una muestra de 32 partidos, bwin España está en 31; Pinnacle, en 2 de 16 en enero y 16 de 16 en mayo (de febrero a abril, 7 de 9 mirados); Codere, en 3; de bet365, Betfair y 888sport en versión española no salió nada. Con cuota actual sí hay siete casas españolas en un partido de la United Cup: bet365, bwin, Codere, 888sport, LeoVegas, Paf y Winamax. El 98 % de los partidos se empareja con los del proyecto |
+| V-05 | Probar la red contra bwin España con los partidos de enero al 7 de junio de 2026, ATP y Challenger: ganador y primer set. Pinnacle, sin su margen, sirve de referencia | ROI positivo con el precio de bwin España e IC 95 % por torneos, corregido por los mercados probados, que excluya el 0. La hipótesis se escribe en el registro antes de descargar las cuotas | 1,0 | `pendiente`. Parte difícil: bwin se queda un 7,6 % en el ganador y un 8,2 % en el primer set, frente al 3,4 % y el 4,3 % de Pinnacle. La descarga tarda unas 4–7 horas porque la web pide esperar 3 segundos por consulta |
 | V-03 | Repetir K-09 en la reserva final, una sola vez y sin cambiar nada | El escrito en el registro | 0,5 | `pendiente`. No se abre hasta terminar V-01 y con permiso del responsable |
 | V-04 | Apuestas en papel con precios reales de donde se pueda usar | 1.000 apuestas, CLV positivo con IC 95 % que excluya el 0 | | `pendiente` (4–7 meses) |
 
@@ -576,11 +577,12 @@ python draw_network.py --no-image   # solo la página
 
 ## Datos, licencias y riesgos
 
-| Fuente | Uso | Situación (28-12-2026) |
+| Fuente | Uso | Situación (29-12-2026) |
 |---|---|---|
 | [Espejo de los datos de Jeff Sackmann](https://github.com/Aneeshers/tennis-sackmann-archive) | Partidos (también Futures y WTA), jugadores y rankings (en uso) | Copia fija del 25 de junio de 2026; el repositorio original devuelve 404. Licencia CC BY-NC-SA 4.0, **no comercial** |
 | [TennisMyLife](https://stats.tennismylife.org/tennis-match-database) | Partidos desde junio de 2026, con `--live` (D-01) | ATP y Challenger al día, con la fecha real de cada partido. Sin previas de Challenger y sin 25 torneos Challenger de 2024–2025. **Solo uso personal, educativo o de investigación, y sin redistribuir**: por eso `data/` no se sube a GitHub |
 | [Kaggle: dissfya](https://www.kaggle.com/datasets/dissfya/atp-tennis-2000-2023daily-pull) | Una cuota por partido del circuito principal (en uso) | Hasta el 1 de noviembre de 2026, sin hora. Son las de bet365, sin los partidos con retirada (comprobado en K-07) |
+| [OddsPapi](https://oddspapi.io/en/docs) | Cuotas con hora de unas 370 casas, 11 de ellas en versión española (V-02) | Histórico desde enero de 2026. [Sus condiciones](https://oddspapi.io/us/legal/terms) prohíben revender y redistribuir los datos; de guardarlos para uso propio no dicen nada. Necesita una clave personal, en `.env`, que no se sube |
 | [Tennis-Data](http://www.tennis-data.co.uk/alldata.php) | Cuotas de bet365, Pinnacle, Betfair Exchange y la mejor del mercado (K-07) | Circuito principal, 2022–2026, sin hora. La web pide que no entren programas: se descarga a mano y no se sube a GitHub |
 | [Kaggle: dissfya, WTA](https://www.kaggle.com/datasets/dissfya/wta-tennis-2007-2023-daily-update) | Cuotas WTA, solo para la prueba de K-06 | Hasta el 30 de agosto de 2026, sin hora ni casa. No hace falta para usar el proyecto |
 | [Kalshi](https://docs.kalshi.com/getting_started/quick_start_market_data) | Precios con hora (K-01) y ganadores de las previas de Challenger y de los Futures | En uso. Datos públicos sin cuenta. `python kalshi.py` los pone al día |
