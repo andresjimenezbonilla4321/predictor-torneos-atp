@@ -160,3 +160,33 @@ def test_download_asks_only_for_what_is_missing(tmp_path):
     todo = oddspapi.pending(["a", "b", "c"], oddspapi.read_lines(path))
     assert todo[0] == ("c", ["bwin.es", "pinnacle", "betway.es"])                               # lo de V-05 va delante
     assert sorted(todo[1:]) == [("b", ["leovegas.es", "winamax.es", "codere.es"]), ("c", ["leovegas.es", "winamax.es", "codere.es"])]
+
+
+def test_best_price_picks_the_house_that_pays_more_and_holds():
+    import best_price
+    d = _matches(3)
+    pin = _book([[900, 2.0, 1]], [[900, 2.0, 1]])
+    prices = {"m0": {"pinnacle": pin, "bwin.es": _book([[800, 2.05, 1]], [[800, 1.7, 1]]),
+                     "betway.es": _book([[700, 2.2, 1]], [[700, 1.6, 1]])},
+              "m1": {"pinnacle": pin, "bwin.es": _book([[600, 2.1, 1]], [[600, 1.7, 1]]),
+                     "leovegas.es": _book([[600, 2.5, 1], [597, 1.9, 1]], [[600, 1.6, 1]])},              # el mejor precio no aguanta
+              "m2": {"bwin.es": _book([[600, 9.0, 1]], [[600, 9.0, 1]])}}                                 # sin Pinnacle no hay referencia
+    b = best_price.best_bets(d, prices, WINNER, pd.Series(0.5, d.index))
+    assert b["house"].tolist() == ["bwin.es", "bwin.es"] and b["odds"].tolist() == [2.05, 2.1] and b["t"].tolist() == [800, 597]
+    assert b["after_60"].tolist() == [1, 1] and b["value"].tolist() == pytest.approx([1.025, 1.05])
+
+
+def test_best_price_with_one_house_is_the_pinnacle_signal():
+    import best_price
+    r = np.random.default_rng(3)
+    d = _matches(40)
+
+    def side(low, high):
+        t = np.sort(r.uniform(1, 2000, 12))[::-1]
+        return [[float(a), float(q), int(r.random() > 0.1)] for a, q in zip(t, r.uniform(low, high, 12))]
+
+    prices = {i: {"pinnacle": _book(side(1.8, 2.1), side(1.8, 2.1)), "bwin.es": _book(side(1.5, 2.0), side(1.5, 2.0))} for i in d["id"]}
+    close = spain.snapshot(d, prices, WINNER)["close"]
+    a, b = spain.sharp_bets(d, prices, WINNER, close), best_price.best_bets(d, prices, WINNER, close)
+    assert len(a) > 5
+    pd.testing.assert_frame_equal(a[["odds", "profit", "edge", "t"]], b[["odds", "profit", "edge", "t"]])

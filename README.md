@@ -538,7 +538,8 @@ models/ + state/  →  predict · simulate_tournament · app · backtest_tournam
 | `paper.py` | Registro de apuestas en papel, solo para añadir. No apuesta dinero |
 | `bookmakers.py` | Apuestas simuladas con el precio de bet365, la mejor cuota y Betfair Exchange |
 | `oddspapi.py` | Descarga las cuotas con hora de Pinnacle y cinco casas españolas (hace falta una clave gratuita en `.env`) |
-| `spain.py` | Apuestas simuladas en bwin España, en ganador y primer set (V-05) |
+| `spain.py` | Apuestas simuladas en bwin España, en ganador y primer set (V-05), y en primeros precios y mercados secundarios (V-06) |
+| `best_price.py` | Apuestas simuladas al mejor precio de cinco casas españolas (V-07) |
 | `staking.py` | Cuánto apostar en papel (un cuarto de Kelly con topes) y simulación del riesgo de ruina |
 | `paper_report.py` | Cierre, resultado y CLV de las apuestas en papel, con un informe por semanas |
 | `market_analysis.py` | Margen de la casa, combinación modelo + cuota en dos etapas y ROI por tipo de apuesta |

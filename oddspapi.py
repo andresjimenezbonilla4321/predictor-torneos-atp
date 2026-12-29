@@ -191,7 +191,8 @@ def main():
     main_left = sum(HOUSES[0] in houses for _, houses in todo)
     quota = client.get("account")["subscriptions"][0]
     print(f"{len(start):,} partidos del cuadro principal. Faltan {len(todo):,} consultas; "
-          f"las {main_left:,} primeras son las de {HOUSES[0]}. Cupo del mes: {quota['request_count']} de {quota['request_limit']}", flush=True)
+          f"las {main_left:,} primeras son las de {HOUSES[0]}. "
+          f"Cupo del mes: {quota['request_count']} de {quota['request_limit']}", flush=True)
     if args.check:
         done = load_prices()
         for house in HOUSES:
