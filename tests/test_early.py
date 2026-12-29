@@ -76,6 +76,14 @@ def test_bets_pay_only_the_winner_and_need_value():
     assert len(everything) == 2 * len(d) and (everything["profit"] > -1).sum() == len(d)
 
 
+def test_commission_is_paid_only_on_what_is_won():
+    d = matches()
+    free, paid = (early.bets(d, np.full(len(d), .5), "b365", "open", -1, c) for c in (0, .05))
+    won = free["profit"] > 0
+    np.testing.assert_allclose(paid.loc[won.to_numpy(), "profit"], .95 * free.loc[won.to_numpy(), "profit"])
+    assert (paid.loc[(free["profit"] == -1).to_numpy(), "profit"] == -1).all()
+
+
 def test_a_rule_without_enough_bets_is_never_chosen():
     b = early.bets(matches(), np.full(400, .5), "b365", "open", -1)
     assert early.lower(b.head(10)) == -np.inf and np.isfinite(early.lower(b))

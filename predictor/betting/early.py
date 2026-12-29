@@ -1,12 +1,13 @@
 """
-¿Se equivoca la casa cuando abre? Red + cuota de apertura, 2015 - 7 jun. 2026, ATP y Challenger (tareas R-02, R-04 y R-05 del README).
+¿Se equivoca la casa cuando abre? Red + cuota de apertura, 2015 - 7 jun. 2026, ATP y Challenger (tareas R-02, R-04, R-05 y R-10 del README).
 
   python -m predictor.betting.early             # ≈ 1 minuto; antes: python -m predictor.markets.opening
 
-Tres preguntas:
+Cuatro preguntas:
   R-02  ¿Añade algo la red a la cuota? Log-loss de cuota + red frente a la cuota sola.
   R-04  Con la apertura y la red se estima el cierre, y se apuesta en la apertura si ese cierre da valor.
   R-05  Se apuesta en una casa si paga más de lo justo según las demás, con o sin la red.
+  R-10  ¿Gana cuota + red en Betfair Exchange, al último precio y pagando comisión?
 
 Nada mira al futuro: cada año lo predice una red entrenada con años anteriores, y los pesos de cuota y red salen también solo
 de los años anteriores. Se elige con 2016-2021, se decide con 2022-2023 y se confirma con 2024 - 7 jun. 2026.
@@ -29,6 +30,7 @@ STAGES = {"open": "apertura", "close": "cierre"}
 FIRST_BET = 2016                          # 2015 solo sirve para ajustar los primeros pesos
 PERIODS = {"elegir": (2016, 2021), "decidir": (2022, 2023), "confirmar": (2024, 2026)}
 MIN_VALUES = (0, .02, .05, .10)           # valor mínimo para apostar; se elige con el primer periodo
+COMMISSION = (.05, .02)                   # de Betfair, sobre lo ganado: con la primera se decide; la otra solo informa
 MIN_BETS = 300                            # con menos apuestas no se elige una opción
 Z_TWO, Z_THREE, Z_FOUR = 2.2414 / 1.96, 2.3940 / 1.96, 2.4977 / 1.96     # ensanchan el IC 95 % para 2, 3 y 4 pruebas
 
@@ -102,14 +104,14 @@ def others(d, house, stage):
 
 
 # ------------------------------- apuestas -------------------------------
-def bets(d, p, house, stage, min_value=0.0):
+def bets(d, p, house, stage, min_value=0.0, commission=0.0):
     """
     Una fila por apuesta de 1 unidad donde p (probabilidad del ganador) × cuota - 1 supera min_value.
-    clv: lo que paga de más frente al cierre medio sin margen.
+    clv: lo que paga de más frente al cierre medio sin margen. La comisión se resta de lo ganado, y value ya la cuenta.
     """
     p, out = np.asarray(p, dtype=float), []
     for side, q, close, won in (("w", p, d["avg_close"], 1), ("l", 1 - p, 1 - d["avg_close"], 0)):
-        odds = d[f"{house}_win_{stage}_{side}"]
+        odds = 1 + (d[f"{house}_win_{stage}_{side}"] - 1) * (1 - commission)
         value = q * odds - 1
         out.append(pd.DataFrame({"year": d["year"], "tourney": d["tourney_id"], "main": d["level_source"] == "main",
                                  "retired": d["is_retirement"] == 1, "odds": odds, "value": value, "profit": won * odds - 1,
@@ -190,6 +192,23 @@ def outlier_report(say, d):
             verdict(say, found[h, v], Z_FOUR)
 
 
+def exchange_report(say, d):
+    say(f"\n4) R-10: BETFAIR EXCHANGE, ÚLTIMO PRECIO + RED, después de una comisión del {COMMISSION[0]:.0%} (decide el ROI, no el CLV)")
+    say(f"   {'':34s} {HEAD}")
+    p = forward([d["bf_close"], d["neural"]], d["year"])
+    found = {v: bets(d, p, "bf", "close", v, COMMISSION[0]) for v in MIN_VALUES}
+    best = max(MIN_VALUES, key=lambda v: lower(during(found[v], "elegir")))
+    for v, b in found.items():
+        say(f"      {f'elegir 2016-2021, valor > {v:.0%}':31s} {describe(during(b, 'elegir'))}{'   elegido' if v == best else ''}")
+    for c in COMMISSION:
+        b = bets(d, p, "bf", "close", best, c)
+        for period, name in (("decidir", "2022-2023"), ("confirmar", "2024 - jun. 2026")):
+            say(f"      {f'{name}, comisión {c:.0%}':31s} {describe(during(b, period))}")
+            for label, k in (("   principal", True), ("   Challenger", False)):
+                g = during(b, period)
+                say(f"      {label:31s} {describe(g[g['main'] == k])}")
+
+
 def verdict(say, b, wide):
     """Las tres etapas de una regla ya elegida. Solo se confirma lo que ha superado la decisión."""
     say(f"      {'elegir 2016-2021':31s} {describe(during(b, 'elegir'))}")
@@ -216,6 +235,7 @@ def main():
     adds_report(say, d)
     early_report(say, d)
     outlier_report(say, d)
+    exchange_report(say, d)
     say("\nSin modelo, a los dos jugadores en la apertura, 2022-2023:")
     for h, house in HOUSES.items():
         say(f"   {house:34s} {describe(during(bets(d, np.full(len(d), .5), h, 'open', -1), 'decidir'))}")
