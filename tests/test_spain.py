@@ -97,15 +97,44 @@ def test_sharp_bets_wait_until_the_price_holds():
 
 def test_orient_follows_the_first_player():
     d = pd.DataFrame({"player_A": ["Jannik Sinner", "Carlos Alcaraz"], "winner_name": "Jannik Sinner", "loser_name": "Carlos Alcaraz",
-                      "p_w": 0.7, "set_if_w": 0.8, "set_if_l": 0.9, "set_w": [1, -1]})
+                      "p_w": 0.7, "set_if_w": 0.8, "set_if_l": 0.9, "set_w": [1, -1], "score": ["7-5 3-6 6-4", "3-2 RET"],
+                      "best_of": 3, "is_retirement": [0, 1]})
     o = spain.orient(d)
     p_set = 0.7 * 0.8 + 0.3 * 0.1
     assert o["target"].tolist() == [1, 0] and o["p_A"].tolist() == pytest.approx([0.7, 0.3])
     assert o["set_p_A"].tolist() == pytest.approx([p_set, 1 - p_set])
     assert o.at[0, "set_A"] == 1 and np.isnan(o.at[1, "set_A"])           # el primer set no se terminó: se devuelve
+    assert o.loc[0, list(spain.A_SET)].tolist() == [1, 1] and o.loc[1, list(spain.A_SET)].isna().all()
+    assert o.loc[0, list(spain.LINES)].tolist() == [1] * 6 + [0] * 2 and o.loc[1, list(spain.LINES)].isna().all()      # 12 juegos
     prices = {i: {"bwin.es": {FIRST_SET: {"123": [[60, 2.0, 1]], "124": [[60, 1.7, 1]]}}} for i in ("m0", "m1")}
     d2 = _matches(2).assign(set_A=o["set_A"], set_p_A=0.6)
     assert len(spain.model_bets(d2, FIRST_SET, spain.snapshot(d2, prices, FIRST_SET))) == 1
+
+
+def test_winning_a_set_is_compared_with_the_set_handicap():
+    d = _matches(2).assign(best_of=[3, 5], **{spain.A_SET[0]: 1.0, spain.A_SET[1]: 0.0})
+    bwin = {"12245": {"12245": [[500, 1.3, 1]], "12246": [[500, 3.0, 1]]}, "12247": {"12247": [[500, 2.2, 1]], "12248": [[500, 1.5, 1]]}}
+    pin = {"12241": {"12241": [[500, 1.25, 1]], "12242": [[500, 4.2, 1]]}, "12239": {"12240": [[500, 2.0, 1]], "12239": [[500, 2.0, 1]]}}
+    b = spain.more_bets(d, {i: {"bwin.es": bwin, "pinnacle": pin} for i in d["id"]}, spain.A_SET)
+    assert b.index.tolist() == [0, 0] and sorted(b["odds"]) == [1.3, 2.2]                       # al mejor de 5 no se apuesta
+    assert dict(zip(b["odds"], b["profit"])) == pytest.approx({1.3: 0.3, 2.2: -1})
+
+
+def test_games_lines_give_one_bet_per_match():
+    d = _matches(1).assign(best_of=3, **{name: 1.0 for name in spain.LINES})
+    book = lambda t, over: {"12267": {"12267": [[t, over, 1]], "12268": [[t, 1.6, 1]]},
+                            "12271": {"12271": [[300, 2.3, 1]], "12272": [[300, 1.6, 1]]}}
+    pin = {m: {m: [[600, 2.0, 1]], str(int(m) + 1): [[600, 2.0, 1]]} for m in ("12267", "12271")}
+    b = spain.more_bets(d, {"m0": {"bwin.es": book(500, 2.1), "pinnacle": pin}}, tuple(spain.LINES))
+    assert b["odds"].tolist() == [2.1] and b["t"].tolist() == [500]
+
+
+def test_opening_bets_need_an_early_price():
+    d = _matches(2)
+    prices = {"m0": {"bwin.es": _book([[600, 2.0, 1], [597, 1.9, 1], [50, 3.0, 1]], [[600, 1.7, 1]])},
+              "m1": {"bwin.es": _book([[100, 2.0, 1]], [[100, 1.7, 1]])}}                       # sale a menos de 3 horas
+    b = spain.opening_bets(d, prices, pd.Series(0.5, d.index))
+    assert b.index.tolist() == [0] and b["odds"].tolist() == [1.9]
 
 
 def test_threshold_needs_profit_and_a_better_price():

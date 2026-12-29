@@ -1,5 +1,6 @@
 """
-¿Se puede ganar a bwin España? Apuestas simuladas en ganador y primer set (tarea V-05 del README).
+¿Se puede ganar a bwin España? Apuestas simuladas en ganador y primer set (tarea V-05 del README), en los primeros precios y
+en los mercados secundarios (V-06).
 
   python spain.py
 
@@ -8,12 +9,17 @@ Dos señales, escritas en el registro antes de descargar los precios:
   2. Pinnacle, sin modelo: el primer momento, entre 24 horas y 30 minutos antes, en que bwin paga más que la cuota justa de
      Pinnacle y lo sigue haciendo 5 minutos después. Una apuesta por partido y mercado, al precio de esos 5 minutos después.
 
+V-06 añade tres pruebas: la red en el primer precio de ganador (al menos 3 horas antes, pagando el de 5 minutos después), y la
+señal 2 en «gana al menos un set» y en más o menos juegos del primer set.
+
 La red es la entrenada hasta 2023, sin reajustar. Es un ejercicio: no se sabe cuánto dinero admitía cada precio, y si
 OddsPapi tarda en ver un cambio, la señal 2 puede comprar un precio que ya no estaba.
 
 Entrada : odds/oddspapi/ (oddspapi.py), atp_matches_serve.csv, atp_matches_clean.csv y models/neural_trainval.pt
 Salida  : spain_report.txt
 """
+import re
+
 import numpy as np
 import pandas as pd
 
@@ -25,11 +31,20 @@ from oddspapi import FIRST_SET, SIDES, WINNER, link, load_fixtures, load_prices,
 
 HOUSE, SHARP = "bwin.es", "pinnacle"
 MARKETS = {WINNER: "ganador", FIRST_SET: "primer set"}
+A_SET = ("A gana un set", "B gana un set")
+LINES = {f"más de {n + 6.5} juegos en el primer set": str(12263 + 2 * n) for n in range(8)}
+# mercado y resultados (sí, no) de cada casa cuando no se llaman igual: ganar un set es el hándicap de sets +1,5
+BOOKS = {(HOUSE, A_SET[0]): ("12245", ("12245", "12246")), (SHARP, A_SET[0]): ("12241", ("12241", "12242")),
+         (HOUSE, A_SET[1]): ("12247", ("12247", "12248")), (SHARP, A_SET[1]): ("12239", ("12240", "12239"))}
+BOOKS |= {(h, name): (i, (i, str(int(i) + 1))) for h in (HOUSE, SHARP) for name, i in LINES.items()}
+RESULT = {WINNER: "target", FIRST_SET: "set_A"}       # columna con el resultado; en los demás mercados se llama como el mercado
 BEFORE = 30                        # minutos antes de empezar: precio de la señal 1 y última hora para la señal 2
 FIRST = 24 * 60                    # la señal 2 empieza a mirar 24 horas antes
 HOLD = 5                           # minutos que tiene que aguantar el precio en la señal 2
 TESTS = 4                          # dos mercados × dos señales, fijadas en el registro
 Z = 2.4977 / 1.96                  # ensancha el IC 95 % para las cuatro (Bonferroni: 1,25 % cada una)
+EARLY = 180                        # V-06: minutos de antelación que tiene que tener el primer precio
+Z_MORE = 2.3940 / 1.96             # V-06: tres pruebas
 KEY = ["tourney_id", "round", "winner_id", "loser_id"]
 
 
@@ -47,10 +62,16 @@ def price_at(quotes, minute):
     return (last[1], last[0] - minute) if last is not None and last[2] else (np.nan, np.nan)
 
 
+def quotes_of(houses, house, market):
+    """Los precios de los dos lados de un mercado en una casa."""
+    where, sides = BOOKS.get((house, market)) or (market, SIDES[market])
+    book = houses.get(house, {}).get(where, {})
+    return [book.get(s, ()) for s in sides]
+
+
 def pair_at(houses, house, market, minute):
     """Las dos cuotas (A, B) de una casa y la antigüedad del precio más viejo. Sin las dos no hay precio."""
-    book = houses.get(house, {}).get(market, {})
-    (a, age_a), (b, age_b) = (price_at(book.get(s), minute) for s in SIDES[market])
+    (a, age_a), (b, age_b) = (price_at(q, minute) for q in quotes_of(houses, house, market))
     return (np.nan,) * 3 if np.isnan(a) or np.isnan(b) else (a, b, max(age_a, age_b))
 
 
@@ -65,7 +86,7 @@ def fair(a, b):
 
 def moments(houses, market):
     """Minutos en los que cambia algún precio de cualquiera de las dos casas, dentro del plazo de la señal 2."""
-    times = {q[0] for h in (HOUSE, SHARP) for s in SIDES[market] for q in houses.get(h, {}).get(market, {}).get(s, ())}
+    times = {q[0] for h in (HOUSE, SHARP) for side in quotes_of(houses, h, market) for q in side}
     return sorted({t for t in times if BEFORE <= t <= FIRST} | ({FIRST} if any(t > FIRST for t in times) else set()), reverse=True)
 
 
@@ -79,7 +100,7 @@ def snapshot(d, prices, market):
 
 def settle(d, market, side_a, odds, close):
     """Una fila por apuesta. Se devuelve (y no cuenta) si no llegó a acabar el set por el que se apuesta."""
-    result = d["target"] if market == WINNER else d["set_A"]
+    result = d[RESULT.get(market, market)]
     won = np.where(side_a, result, 1 - result)
     b = pd.DataFrame({"tourney": d["tourney_id"], "tour": d["tour"], "date": d["start"], "odds": odds, "profit": won * odds - 1,
                       "edge": odds * np.where(side_a, close, 1 - close) - 1, "retired": d["is_retirement"].astype(bool)})
@@ -122,7 +143,37 @@ def sharp_bets(d, prices, market, close):
     return b.join(extra)
 
 
+def opening_bets(d, prices, close):
+    """V-06: la red en el primer precio de ganador, si sale con EARLY minutos o más, pagando lo que haya HOLD minutos después."""
+    rows = []
+    for i in d["id"]:
+        sides = quotes_of(prices[i], HOUSE, WINNER)
+        t = min(side[0][0] for side in sides) if all(sides) else 0
+        rows.append(pair_at(prices[i], HOUSE, WINNER, t - HOLD) if t >= EARLY else (np.nan,) * 3)
+    return model_bets(d, WINNER, pd.DataFrame(rows, columns=["odds_A", "odds_B", "age"], index=d.index).assign(close=close))
+
+
+def more_bets(d, prices, markets):
+    """V-06: la señal 2 en varios mercados. Sin best_of 5 al apostar a ganar un set, y con las líneas de juegos una apuesta por partido."""
+    out = []
+    for market in markets:
+        g = d[d["best_of"] == 3] if market in A_SET else d
+        out.append(sharp_bets(g, prices, market, snapshot(g, prices, market)["close"]))
+    b = pd.concat(out)
+    if markets[0] in LINES:
+        b = b.sort_values("t", ascending=False, kind="stable")
+        b = b[~b.index.duplicated()]
+    return b
+
+
 # ------------------------------- datos -------------------------------
+def set_results(score, best_of, retired, first_done):
+    """Lo que hace falta para V-06, del ganador y el perdedor: si el perdedor ganó algún set y los juegos del primero."""
+    sets = [(int(a), int(b)) for a, b in re.findall(r"(\d+)-(\d+)", re.sub(r"\(\d+\)|\[[^\]]*\]", "", str(score)))]
+    finished = not retired and sum(a > b for a, b in sets) == best_of // 2 + 1
+    return (float(any(b > a for a, b in sets)) if finished else np.nan), (float(sum(sets[0])) if first_done and sets else np.nan)
+
+
 def orient(d):
     """El jugador A es el primero de OddsPapi: pasa a su punto de vista lo que está escrito como ganador y perdedor."""
     names = zip(d["player_A"].map(tokens), d["winner_name"].map(tokens), d["loser_name"].map(tokens))
@@ -130,7 +181,13 @@ def orient(d):
     set_w = d["set_w"].where(d["set_w"] >= 0).astype(float)               # -1: el primer set no se terminó
     p_set = d["p_w"] * d["set_if_w"] + (1 - d["p_w"]) * (1 - d["set_if_l"])
     view = lambda x: np.where(a_won, x, 1 - x)
-    return d.assign(target=a_won.astype(float), set_A=view(set_w), p_A=view(d["p_w"]), set_p_A=view(p_set))
+    more = np.array([set_results(*x) for x in zip(d["score"], d["best_of"], d["is_retirement"] == 1, d["set_w"] >= 0)])
+    loser_set, games = more[:, 0], more[:, 1]
+    yes = np.where(np.isnan(loser_set), np.nan, 1.0)
+    extra = {A_SET[0]: np.where(a_won, yes, loser_set), A_SET[1]: np.where(a_won, loser_set, yes)}
+    for n, name in enumerate(LINES):
+        extra[name] = np.where(np.isnan(games), np.nan, games > n + 6.5)
+    return d.assign(target=a_won.astype(float), set_A=view(set_w), p_A=view(d["p_w"]), set_p_A=view(p_set), **extra)
 
 
 def load():
@@ -146,7 +203,7 @@ def load():
     rows = rows[close_reserve(k.iloc[rows].assign(at=np.arange(len(rows))), "tourney_date")["at"].to_numpy()]
     net = NeuralModel.load("neural_trainval")
     q = net.first_set_if_won(data, rows)
-    p = k.iloc[rows][[*KEY, "is_retirement", "is_qualifying"]].assign(
+    p = k.iloc[rows][[*KEY, "is_retirement", "is_qualifying", "score", "best_of"]].assign(
         p_w=net.winner_proba(data, rows), set_if_w=q[:, 0], set_if_l=q[:, 1], set_w=data["score"][rows, 0])
     d = d.merge(p[p["is_qualifying"] == 0].drop_duplicates(KEY), on=KEY, how="inner", validate="one_to_one")
     return orient(d), prices
@@ -161,14 +218,14 @@ def cell(values, groups, wide=1.0):
     return f"{100 * mean:+5.1f} % ± {100 * half * wide:.1f}"
 
 
-def passes(b):
-    """Umbral de V-05: ROI con IC corregido por encima de 0, con y sin retiradas, y precio mejor que el cierre de Pinnacle."""
+def passes(b, wide=Z):
+    """Umbral de V-05 y V-06: ROI con IC corregido por encima de 0, con y sin retiradas, y precio mejor que el cierre de Pinnacle."""
     e = b[b["edge"].notna()]
     if e["tourney"].nunique() < 5:
         return False
     for x in (b, b[~b["retired"]]):
         roi, half = paired(x["profit"], x["tourney"])
-        if roi - half * Z <= 0:
+        if roi - half * wide <= 0:
             return False
     edge, half = paired(e["edge"], e["tourney"])
     return bool(edge - half > 0)
@@ -181,12 +238,12 @@ def main():
         print(t, flush=True)
         lines.append(str(t))
 
-    def row(name, b):
+    def row(name, b, wide=Z):
         if b.empty:
             return say(f"   {name:34s} {0:6d}")
         end = b[~b["retired"]]
-        say(f"   {name:34s} {len(b):6,d} {b['odds'].median():7.2f} {cell(b['profit'], b['tourney'], Z):>16s} "
-            f"{cell(end['profit'], end['tourney'], Z):>16s} {cell(b['edge'], b['tourney']):>16s} {b['edge'].notna().mean():8.0%}")
+        say(f"   {name:34s} {len(b):6,d} {b['odds'].median():7.2f} {cell(b['profit'], b['tourney'], wide):>16s} "
+            f"{cell(end['profit'], end['tourney'], wide):>16s} {cell(b['edge'], b['tourney']):>16s} {b['edge'].notna().mean():8.0%}")
 
     d, prices = load()
     say("APUESTAS SIMULADAS EN BWIN ESPAÑA | 1 unidad por apuesta | reserva final cerrada")
@@ -208,6 +265,14 @@ def main():
             for tour in ("ATP", "Challenger"):
                 row(f"    {tour}", b[b["tour"] == tour])
             row("    precio visto hace menos de 1 h", b[b["age"] <= 60])
+    say("\nV-06, CORREGIDO PARA TRES PRUEBAS")
+    close = snapshot(d, prices, WINNER)["close"]
+    for name, b in (("red en el primer precio de ganador", opening_bets(d, prices, close)),
+                    ("Pinnacle: gana al menos un set", more_bets(d, prices, A_SET)),
+                    ("Pinnacle: juegos del primer set", more_bets(d, prices, tuple(LINES)))):
+        row(name, b, Z_MORE)
+        row("    precio visto hace menos de 1 h", b[b["age"] <= 60], Z_MORE)
+        verdict.append(f"   V-06 {name:40s} {'CUMPLE' if passes(b, Z_MORE) else 'no cumple'}")
     say("\nUMBRAL: ROI corregido > 0 con y sin retiradas, y mejor precio que el cierre de Pinnacle (las líneas de detalle no cuentan)")
     for v in verdict:
         say(v)
