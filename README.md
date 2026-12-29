@@ -121,7 +121,8 @@ mejora es pequeña (0,0006 ± 0,0005), pero sale en los ocho años medidos y sí
 
 Lo último ha sido **enseñarle más de cada partido**: mientras entrena predice también quién gana el primer set, los sets, los juegos y la
 diferencia de juegos. Un 7-6 7-6 y un 6-0 6-0 dejan de ser lo mismo. La mejora es pequeña (0,00047 ± 0,00044 en 23.134 partidos de 2024 –
-junio de 2026), pero sale en todos los periodos (M-10). Esas predicciones no se publican: no están bien calibradas (M-08).
+junio de 2026), pero sale en todos los periodos (M-10). Esas predicciones se enseñan como
+orientativas: en M-08 tres mercados de siete se desviaban más de un punto, y M-13 lo mide con la red de hoy.
 
 **Una fuga de datos descartada.** La primera versión parecía aún mejor porque veía qué jugadores no tenían
 altura registrada. Ese dato se rellenó años después y delata a quien tuvo éxito: cuando solo uno de los dos la
@@ -476,13 +477,14 @@ python -m predictor.betting.paper show           # apuestas en papel: ver, añad
 python -m predictor.betting.paper_report         # cierra las apuestas en papel y escribe el informe semanal (≈ 1 min)
 python -m predictor.betting.bookmakers           # apuestas simuladas con el precio de cada casa (archivos a mano)
 python -m predictor.betting.staking              # cuánto apostar: topes y riesgo de ruina (≈ 1 min)
+python -m predictor.model.scores                 # cuánto se desvían los pronósticos de sets y juegos
 python -m predictor.model.evaluate               # métricas del README; con --yearly, también año a año
 python -m pytest -q                              # tests
 python -m ruff check .                           # estilo
 ```
 
 ```bash
-# Un partido (con --logistic, la regresión logística)
+# Un partido: quién gana, primer set, sets, hándicap y total de juegos (con --logistic, solo quién gana, con la regresión logística)
 python -m predictor.model.predict "Jannik Sinner" "Carlos Alcaraz" --surface Clay --best-of 5
 
 # Apuntar una apuesta en papel, sin dinero, por el primer jugador (con los datos al día: python -m predictor.pipeline --live)
@@ -549,6 +551,7 @@ En tu ordenador se crean además `data/` (datos y tablas), `odds/`, `models/`, `
 | | `build_model_dataset.py` | Diferencias entre jugadores y división por fechas, con la reserva final aparte |
 | | `wta.py` | Partidos femeninos, en su propia carpeta (`data/wta/`): solo sirven para entrenar la red |
 | `model/` | `neural.py`, `train_neural.py` | Red con secuencias: definición, entrenamiento, calibración y comparación |
+| | `scores.py` | Primer set, sets, hándicap y total de juegos a partir del marcador que aprende la red, y cuánto se desvían (M-13) |
 | | `train_best.py`, `train_baseline.py` | Regresión logística y árboles, la referencia que hay que superar, y cuánto aporta cada grupo de variables |
 | | `predict.py`, `simulate_tournament.py` | Predecir un partido o un torneo |
 | | `evaluate.py` | Evaluación única: control, frente a la casa, año a año y candidatos. Protege la reserva final |
@@ -600,14 +603,15 @@ python -m predictor.visual --no-image   # solo la página
 
 ### La red en neuralT
 
-![La red del proyecto dentro de neuralT, con Sinner y Alcaraz: diez columnas de neuronas, desde los partidos que lee hasta la probabilidad de cada jugador](docs/neuralt.webp)
+![La red del proyecto dentro de neuralT, con Sinner y Alcaraz: diez columnas de neuronas, desde los partidos que lee hasta la probabilidad de cada jugador, y al lado el pronóstico de sets y juegos](docs/neuralt.webp)
 
 [neuralT](https://github.com/justdieblondie/neuralT) es un programa en C++ que dibuja redes neuronales. Le hemos enseñado a calcular la
 nuestra, así que no es una grabación: tiene los pesos reales y repite las cuentas de PyTorch (`tests/test_neuralt.py` lo comprueba).
 
 - Lee los partidos de los dos jugadores uno a uno y enciende cada neurona según lo que vale. Son 1.649 en diez columnas, contando las de los dos jugadores.
 - Al pulsar una neurona se ve qué la mueve y a quién avisa. También se puede apagar o fijar en otro valor, y el pronóstico cambia.
-- Se dibuja una de las cinco redes; arriba a la derecha está también el resultado de las cinco juntas.
+- A la derecha está el pronóstico completo: quién gana, primer set, sets, hándicap y total de juegos. Una columna es de las cinco redes
+  juntas, como en la web; la otra, de la que se dibuja, y cambia al apagar neuronas.
 
 ```bash
 python -m predictor.visual.neuralt "Sinner" "Alcaraz" --surface Hard   # un partido por jugar

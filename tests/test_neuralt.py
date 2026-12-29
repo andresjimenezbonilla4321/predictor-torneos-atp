@@ -6,7 +6,9 @@ import pytest
 import torch
 import torch.nn.functional as F
 
+from predictor.model import neural
 from predictor.model.neural import N_STATIC, NeuralModel
+from predictor.model.scores import forecast
 from predictor.visual.activations import activations
 from predictor.visual.neuralt.build import PROGRAM
 from predictor.visual.neuralt.export import PAST, document, past_inputs, save
@@ -20,9 +22,28 @@ EMBED, MEMORY, TODAY, ONE, TWO, DUEL, DIRECT = 1, 2, 4, 5, 6, 7, 8              
 @pytest.fixture(scope="module")
 def saved(case, tmp_path_factory):  # noqa: F811
     model, match, _ = case
+    torch.manual_seed(1)
+    for x in (model.nets[0].score[-1].weight, model.nets[0].score[-1].bias, model.nets[0].score_base):
+        torch.nn.init.normal_(x, std=.3)
     # en el procesador: la tarjeta gráfica redondea la memoria cien veces peor que neuralT (1e-4 frente a 1e-6)
     model = NeuralModel([copy.deepcopy(model.nets[0]).cpu()], model.scale, a=1.07)
-    return model, match, save(tmp_path_factory.mktemp("neuralt") / "partido.json", model, [(match, .6, WHO, "Prueba", "")])
+    f = forecast(.6, _scores(model, match), 3)
+    return model, match, save(tmp_path_factory.mktemp("neuralt") / "partido.json", model, [(match, f, WHO, "Prueba", "")]), f
+
+
+def _summaries(net, match):
+    t = lambda x: torch.as_tensor(np.asarray(x))
+    return [net.player(*(t(match[k][[s]]) for k in ("static", "tok", "tday", "tsurf")), *(t(match[k]) for k in ("day", "surf", "ctx")))
+            for s in (0, 1)]
+
+
+@torch.no_grad()
+def _scores(model, match):
+    """El marcador si gana cada uno, con PyTorch."""
+    net, ctx = copy.deepcopy(model.nets[0]).cpu(), torch.as_tensor(match["ctx"])
+    a, b = _summaries(net, match)
+    z = net.versus(a, b, ctx, torch.as_tensor(np.float32(match["diffs"] / model.scale))[None])
+    return torch.cat([neural._score_proba(net.scores(a, b, ctx, z)), neural._score_proba(net.scores(b, a, ctx, -z))]).double().numpy()
 
 
 def _logit(model, match, hooks=(), direct=None):
@@ -47,8 +68,8 @@ def _logit(model, match, hooks=(), direct=None):
 
 
 def test_the_file_has_what_the_network_reads(saved):
-    model, match, _ = saved
-    d = document(model, [(match, .6, WHO, "Prueba", "")])
+    model, match, _, f = saved
+    d = document(model, [(match, f, WHO, "Prueba", "")])
     x = past_inputs(match, 0)
     assert x.shape == (96, len(PAST)) and np.allclose(x[-1, :20], match["tok"][0, 0])      # el último que lee es el más reciente
     assert x[-1, 20] == pytest.approx(7 / 60) and x[-1, 21] == pytest.approx(np.exp(-7 / 30))
@@ -58,7 +79,7 @@ def test_the_file_has_what_the_network_reads(saved):
 
 @compiled
 def test_neuralt_calculates_the_same(saved):
-    model, match, path = saved
+    model, match, path, _ = saved
     found = calculate(path)[0]
     players, duel = activations(model.nets[0], match, model.scale)
     for p, q in zip(players, found["players"]):
@@ -74,8 +95,26 @@ def test_neuralt_calculates_the_same(saved):
 
 
 @compiled
+def test_neuralt_expects_the_same_sets_and_games(saved):
+    model, match, path, f = saved
+    found, scores = calculate(path)[0], _scores(model, match)
+    np.testing.assert_allclose(found["scores"], scores, atol=1e-5)
+    mine = forecast(found["probability"], scores, 3)
+    assert found["first_set"] == pytest.approx(mine.first_set, abs=1e-5)
+    np.testing.assert_allclose(found["sets"], [p for _, p in mine.sets], atol=1e-5)
+    from predictor.model.scores import combine
+    _, _, games, margin = (x[0] for x in combine([found["probability"]], scores[None], 3))
+    reach = len(margin) // 2
+    assert [line for line, _ in found["handicap"]] == [line for line, _ in f.handicap]                  # las líneas del pronóstico final
+    for line, p in found["handicap"]:
+        assert p == pytest.approx(sum(v for i, v in enumerate(margin) if i - reach + line > 0), abs=1e-5)
+    for line, p in found["total"]:
+        assert p == pytest.approx(sum(v for i, v in enumerate(games) if 12 + i > line), abs=1e-5)
+
+
+@compiled
 def test_changing_a_neuron_changes_the_same(saved):
-    model, match, path = saved
+    model, match, path, _ = saved
     net = model.nets[0]
 
     def fix(player, j, value, undo=lambda v: v):

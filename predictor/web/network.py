@@ -24,24 +24,25 @@ def show(pr, date, ids, labels):
 @st.cache_data(show_spinner="Pasando el partido por la red…", max_entries=20)
 def network_page(_pr, date_key, a, b, surface, best_of, is_main):
     """La página animada con lo que calcula la red en ese partido."""
-    p = float(_pr.pairs_proba([(a, b)], surface, best_of, is_main=int(is_main))[0])
+    f = _pr.forecast(a, b, surface, best_of, int(is_main))
 
     def draw():                                # PyTorch se carga aquí, dentro de su único hilo (ver network_thread)
         from predictor.visual.matches import future
         from predictor.visual.page import page, picture
-        return page([picture(_pr.neural.network, *future(_pr, a, b, surface, best_of, is_main, p))])
+        match, _, *texts = future(_pr, a, b, surface, is_main, f)
+        return page([picture(_pr.neural.network, match, f.win, *texts)])
 
     return network_thread().submit(draw).result()
 
 
 def open_neuralt(pr, a, b, surface, best_of, is_main):
     """Abre el mismo partido en neuralT, en este ordenador."""
-    p = float(pr.pairs_proba([(a, b)], surface, best_of, is_main=int(is_main))[0])
+    f = pr.forecast(a, b, surface, best_of, int(is_main))
 
     def start():
         from predictor.visual.matches import future
         from predictor.visual.neuralt.export import save
         from predictor.visual.neuralt.program import show as open_window
-        open_window(save(SOURCE / "partido.json", pr.neural.network, [future(pr, a, b, surface, best_of, is_main, p)]))
+        open_window(save(SOURCE / "partido.json", pr.neural.network, [future(pr, a, b, surface, is_main, f)]))
 
     network_thread().submit(start).result()

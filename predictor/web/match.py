@@ -1,4 +1,4 @@
-"""Pestaña «Partido»: quién gana, la comparación de los dos jugadores y qué inclina la balanza."""
+"""Pestaña «Partido»: quién gana, sets y juegos, la comparación de los dos jugadores y qué inclina la balanza."""
 import altair as alt
 import numpy as np
 import pandas as pd
@@ -17,7 +17,8 @@ def show(pr, ids, labels):
         return
 
     pa_, pb_ = pr.profile(a, surface), pr.profile(b, surface)
-    p = float(pr.pairs_proba([(a, b)], surface, best_of, is_main=int(is_main))[0])
+    expects = pr.forecast(a, b, surface, best_of, int(is_main)) if pr.neural is not None else None
+    p = expects.win if expects else float(pr.pairs_proba([(a, b)], surface, best_of, is_main=int(is_main))[0])
     na, nb = pr.name(a), pr.name(b)
 
     m1, m2, m3 = st.columns([2, 2, 1])
@@ -32,11 +33,56 @@ def show(pr, ids, labels):
             order="orden:Q", tooltip=["Jugador", alt.Tooltip("Probabilidad:Q", format=".1%")],
         ).properties(height=70), width="stretch")
 
+    if expects:
+        sets_and_games(expects, na, nb)
+
     left, right = st.columns([3, 2])
     with left:
         comparison(pr, a, b, surface)
     with right:
         reasons(pr, a, b, surface, best_of, is_main)
+
+
+def sets_and_games(f, na, nb):
+    """Primer set, sets exactos, hándicap y total de juegos, con la cuota justa de cada apuesta."""
+    st.markdown("**Sets y juegos**")
+    left, right = st.columns([3, 2])
+    with left:
+        st.caption("Resultado en sets")
+        half = len(f.sets) // 2
+        sets = pd.DataFrame([(f"{score if i < half else score[::-1]} {na if i < half else nb}", q, na if i < half else nb)
+                             for i, (score, q) in enumerate(f.sets)], columns=["Resultado", "Probabilidad", "Gana"])
+        bars = alt.Chart(sets).encode(
+            y=alt.Y("Resultado:N", sort=None, title=None, axis=alt.Axis(labelLimit=220)),
+            x=alt.X("Probabilidad:Q", axis=None, scale=alt.Scale(domain=[0, sets["Probabilidad"].max() * 1.25])),
+            tooltip=["Resultado", alt.Tooltip("Probabilidad:Q", format=".1%")])
+        st.altair_chart((bars.mark_bar().encode(color=alt.Color("Gana:N", sort=[na, nb], legend=None))
+                         + bars.mark_text(align="left", dx=4, color="gray").encode(text=alt.Text("Probabilidad:Q", format=".0%"))
+                         ).properties(height=36 * len(sets)), width="stretch")
+    with right:
+        st.caption("Quién gana el primer set")
+        odds_table([("Primer set", f.first_set)], na, nb)
+    left, right = st.columns(2)
+    with left:
+        st.caption("Hándicap de juegos: gana quien sume más juegos después de aplicar la línea")
+        odds_table([(f"{signed(line)} / {signed(-line)}", q) for line, q in f.handicap], na, nb)
+    with right:
+        st.caption("Total de juegos del partido")
+        odds_table([(f"{abs(line):.1f}".replace(".", ","), q) for line, q in f.total], "Más de", "Menos de")
+    st.caption("Entre paréntesis, la cuota justa: la que ni gana ni pierde si la red acierta. Son pronósticos orientativos, para partidos "
+               "que se terminan. Una casa que pague más no asegura ganar: en el primer set, la red no ha superado los precios de bwin "
+               "España ni los de Kalshi, y en lo demás no hay ventaja demostrada.")
+
+
+def signed(line):
+    return f"{line:+.1f}".replace(".", ",").replace("-", "−")
+
+
+def odds_table(rows, first, second):
+    """Una fila por línea: probabilidad y cuota justa de cada lado. En Markdown, que se adapta a pantallas estrechas."""
+    side = lambda q: f"{pct(q)} ({1 / max(q, 1e-3):.2f})".replace(".", ",")
+    lines = [("", first, second), ("---", "---:", "---:")] + [(name, side(q), side(1 - q)) for name, q in rows]
+    st.markdown("\n".join("| " + " | ".join(cells) + " |" for cells in lines))
 
 
 def comparison(pr, a, b, surface):

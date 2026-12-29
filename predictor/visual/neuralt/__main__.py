@@ -34,9 +34,9 @@ def main():
         from predictor.model.predict import Predictor
         pr = Predictor(date=args.date)
         a, b = map(pr.find_player, args.players)
-        p = float(pr.pairs_proba([(a, b)], args.surface, args.best_of, is_main=int(not args.challenger))[0])
-        model, matches = pr.neural, [future(pr, a, b, args.surface, args.best_of, not args.challenger, p)]
-        print(f"{pr.name(a)} {p:.1%} - {pr.name(b)} {1 - p:.1%}")
+        f = pr.forecast(a, b, args.surface, args.best_of, int(not args.challenger))
+        model, matches = pr.neural, [future(pr, a, b, args.surface, not args.challenger, f)]
+        print(f"{pr.name(a)} {f.win:.1%} - {pr.name(b)} {1 - f.win:.1%}")
     else:
         model, matches = played()
     show(save(SOURCE / "partido.json", model, matches))

@@ -266,10 +266,10 @@ index 0000000..728c42d
 +};
 diff --git a/tennis/net.cpp b/tennis/net.cpp
 new file mode 100644
-index 0000000..bf43d91
+index 0000000..59082f7
 --- /dev/null
 +++ b/tennis/net.cpp
-@@ -0,0 +1,297 @@
+@@ -0,0 +1,369 @@
 +// Predictor ATP: loads the tennis network and calculates one match.
 +#include "net.h"
 +
@@ -333,7 +333,7 @@ index 0000000..bf43d91
 +    std::ifstream file(path, std::ios::binary);
 +    if(!file) throw std::runtime_error("Cannot open " + path);
 +    const Json d = Json::parse(file);
-+    if(d.value("version", "") != "predictor-atp-1") throw std::runtime_error(path + " is not a Predictor ATP match file");
++    if(d.value("version", "") != "predictor-atp-2") throw std::runtime_error(path + " is not a Predictor ATP match file");
 +
 +    const Json& s = d.at("sizes");
 +    steps = s.at("steps"); inputs = s.at("inputs"); memory = s.at("memory"); state = s.at("state");
@@ -351,6 +351,16 @@ index 0000000..bf43d91
 +    duelW = floats(w, "duel_w", L * (2 * L + context)); duelB = floats(w, "duel_b", L);
 +    outW = floats(w, "out_w", L);              directW = floats(w, "direct_w", differences);
 +
++    blocks.clear();
++    int marks = 0;
++    for(const Json& e : d.at("scores"))
++    {
++        blocks.push_back({e.at("name"), e.at("low"), e.at("count"), marks});
++        marks += blocks.back().count;
++    }
++    scoreW = floats(w, "score_w", L * (2 * L + context + 1)); scoreB = floats(w, "score_b", L);
++    marksW = floats(w, "marks_w", marks * L);  marksB = floats(w, "marks_b", marks);
++
 +    const Json& n = d.at("names");
 +    pastNames = texts(n, "past", inputs); todayNames = texts(n, "today", T); directNames = texts(n, "direct", differences);
 +    named.clear();
@@ -367,6 +377,13 @@ index 0000000..bf43d91
 +        Match m;
 +        m.title = e.at("title"); m.note = e.at("note"); m.everyone = e.at("everyone");
 +        m.direct = floats(e, "direct", differences);
++        m.bestOf = e.at("best_of");
++        if(m.bestOf != 3 && m.bestOf != 5) throw std::runtime_error("Matches are the best of 3 or 5 sets");
++        const Json& f = e.at("forecast");
++        m.forecast.firstSet = f.at("first_set");
++        m.forecast.sets = floats(f, "sets", m.bestOf + 1);
++        for(const auto& [key, lines] : {std::pair{"handicap", &m.forecast.handicap}, std::pair{"total", &m.forecast.total}})
++            for(const Json& line : f.at(key)) lines->push_back({line.at(0), line.at(1)});
 +        for(int side = 0; side < 2; ++side)
 +        {
 +            const Json& p = e.at("players").at(side);
@@ -563,16 +580,71 @@ index 0000000..bf43d91
 +    a.probability = sigmoid(calibration * a.logit);
 +    a.value[Answer][0] = {a.probability};
 +    a.value[Answer][1] = {1.0f - a.probability};
++
++    // How the score would be if each one wins: it does not change who wins.
++    for(int side = 0; side < 2; ++side)
++    {
++        std::vector<float> x = a.value[Two][side];
++        x.insert(x.end(), a.value[Two][1 - side].begin(), a.value[Two][1 - side].end());
++        x.insert(x.end(), ctx.begin(), ctx.end());
++        x.push_back(side == 0 ? a.logit : -a.logit);
++        auto hidden = linear(scoreW.data(), scoreB.data(), x.data(), layer, (int)x.size());
++        for(float& v : hidden) v = gelu(v);
++        auto& marks = a.scores[side] = linear(marksW.data(), marksB.data(), hidden.data(), (int)marksB.size(), layer);
++        for(const Block& b : blocks)                // the values of each block add up to 1
++        {
++            float* v = &marks[b.start];
++            const float top = *std::max_element(v, v + b.count);
++            float total = 0.0f;
++            for(int i = 0; i < b.count; ++i) total += v[i] = std::exp(v[i] - top);
++            for(int i = 0; i < b.count; ++i) v[i] /= total;
++        }
++    }
 +    return a;
++}
++
++const Net::Block& Net::block(const std::string& name) const
++{
++    for(const Block& b : blocks) if(b.name == name) return b;
++    throw std::runtime_error("The network does not predict " + name);
++}
++
++// The same sums as scores.py: each score of a player counts as much as the chances that player has of winning.
++Forecast Net::forecast(const Match& match, const Activity& a) const
++{
++    const std::string sets = std::to_string(match.bestOf);
++    const float win[2] = {a.probability, 1.0f - a.probability};
++    const Block &first = block("set1"), &lost = block("lost" + sets), &games = block("games" + sets), &margin = block("margin" + sets);
++    Forecast f;
++    f.firstSet = win[0] * a.scores[0][first.start + 1] + win[1] * a.scores[1][first.start];
++    for(int k = 0; k < lost.count; ++k) f.sets.push_back(win[0] * a.scores[0][lost.start + k]);
++    for(int k = lost.count - 1; k >= 0; --k) f.sets.push_back(win[1] * a.scores[1][lost.start + k]);
++    for(const auto& [line, everyone] : match.forecast.handicap)
++    {
++        float p = 0.0f;
++        for(int side = 0; side < 2; ++side)
++            for(int k = 0; k < margin.count; ++k)
++                if((side == 0 ? 1 : -1) * (margin.low + k) + line > 0) p += win[side] * a.scores[side][margin.start + k];
++        f.handicap.push_back({line, p});
++    }
++    for(const auto& [line, everyone] : match.forecast.total)
++    {
++        float p = 0.0f;
++        for(int side = 0; side < 2; ++side)
++            for(int k = 0; k < games.count; ++k)
++                if(games.low + k > line) p += win[side] * a.scores[side][games.start + k];
++        f.total.push_back({line, p});
++    }
++    return f;
 +}
 +
 +}
 diff --git a/tennis/net.h b/tennis/net.h
 new file mode 100644
-index 0000000..5647fb5
+index 0000000..06b47ab
 --- /dev/null
 +++ b/tennis/net.h
-@@ -0,0 +1,90 @@
+@@ -0,0 +1,108 @@
 +#pragma once
 +// Predictor ATP: the tennis network. It reads the last matches of each player with a GRU, keeps what matters for
 +// today's match (attention) and faces both players. Same arithmetic as neural.py (PyTorch), one match at a time.
@@ -602,10 +674,21 @@ index 0000000..5647fb5
 +    std::vector<std::string> read;      // each past match, in words
 +};
 +
++// What is expected besides who wins, always seen from the first player. Lines: games added to the first player (handicap)
++// or to be exceeded by both (total).
++struct Forecast
++{
++    float firstSet = 0.5f;
++    std::vector<float> sets;                            // 2-0, 2-1, 1-2, 0-2
++    std::vector<std::pair<float, float>> handicap, total;   // line and probability
++};
++
 +struct Match
 +{
 +    std::string title, note, who[2];
++    int bestOf = 3;
 +    float everyone = 0.5f;              // probability of the first player with all the networks together
++    Forecast forecast;                  // the rest, also with all of them
 +    std::vector<float> direct;          // differences between both players
 +    Player player[2];
 +};
@@ -623,6 +706,7 @@ index 0000000..5647fb5
 +    std::vector<float> value[LayerCount][2];    // Past, Embed and Memory have one row per match read
 +    std::vector<float> attention[2], reset[2];
 +    float logit = 0.0f, probability = 0.5f;     // of the first player
++    std::vector<float> scores[2];               // chances of each score if the first one wins and if the second one does
 +};
 +
 +struct Named
@@ -648,6 +732,8 @@ index 0000000..5647fb5
 +    static std::vector<int> previous(int layer);
 +
 +    Activity run(const Match& match, const std::vector<Change>& changes = {}) const;
++    // First set, sets and games, with the same lines that the match brings.
++    Forecast forecast(const Match& match, const Activity& activity) const;
 +
 +    float value(const Activity& activity, Neuron neuron, int step) const;
 +    float weight(Neuron from, Neuron to) const; // 0 when they are not connected
@@ -657,18 +743,22 @@ index 0000000..5647fb5
 +private:
 +    int inputs = 0, memory = 0, state = 0, context = 0, layer = 0, differences = 0;
 +    float calibration = 1.0f;
++    struct Block { std::string name; int low = 0, count = 0, start = 0; };   // one output of the score: its lowest value
++    std::vector<Block> blocks;
++    std::vector<float> scoreW, scoreB, marksW, marksB;
 +    std::vector<float> inpW, inpB, gruWi, gruWh, gruBi, gruBh, queryW, queryB, oneW, oneB, twoW, twoB, duelW, duelB, outW, directW;
 +
++    const Block& block(const std::string& name) const;
 +    void runPlayer(const Match& match, int side, const std::vector<float>& ctx, const std::vector<Change>& changes, Activity& a) const;
 +};
 +
 +}
 diff --git a/tennis/view.cpp b/tennis/view.cpp
 new file mode 100644
-index 0000000..d951eef
+index 0000000..5796f80
 --- /dev/null
 +++ b/tennis/view.cpp
-@@ -0,0 +1,782 @@
+@@ -0,0 +1,851 @@
 +// Predictor ATP: draws the tennis network. The player on top is the first one; the network is the same for both.
 +#include "view.h"
 +
@@ -724,7 +814,8 @@ index 0000000..d951eef
 +static float gColumnX[LayerCount][2];
 +static Neuron gSelected, gHovered;
 +static float gPosition = 0.0f, gSpeed = 1.0f, gPanel = 0.0f;
-+static bool gPlaying = true;
++static bool gPlaying = true, gShowForecast = true;
++static Forecast gExpected;                              // what the drawn network expects, with the changes made by hand
 +
 +static const Match& match() { return gNet.matches[gMatch]; }
 +static int stepNow() { return std::clamp((int)gPosition, 0, gNet.steps - 1); }
@@ -742,6 +833,12 @@ index 0000000..d951eef
 +    return s;
 +}
 +static std::string percent(float p) { return number(100.0f * p, 1) + " %"; }
++static std::string surname(int side)
++{
++    const std::string& who = match().who[side];
++    const size_t cut = who.rfind(' ');
++    return cut == std::string::npos ? who : who.substr(cut + 1);
++}
 +
 +static const Named* named(Neuron n)
 +{
@@ -878,7 +975,11 @@ index 0000000..d951eef
 +    for(Wire& w : all) { w.strong = strong; gWires.push_back(w); }
 +}
 +
-+static void recalculate() { gNow = gChanges.empty() ? gUsual : gNet.run(match(), gChanges); }
++static void recalculate()
++{
++    gNow = gChanges.empty() ? gUsual : gNet.run(match(), gChanges);
++    gExpected = gNet.forecast(match(), gNow);
++}
 +
 +static void chooseMatch(int index)
 +{
@@ -1092,9 +1193,7 @@ index 0000000..d951eef
 +            text(dl, {p.x + 1.2f * u, p.y - 0.5f * size + 1.2f * u}, IM_COL32(0, 0, 0, 200), percent(value), size, 0.5f);
 +            text(dl, {p.x, p.y - 0.5f * size}, IM_COL32_WHITE, percent(value), size, 0.5f);
 +        }
-+        const std::string& who = match().who[side];
-+        const size_t cut = who.rfind(' ');
-+        text(dl, {p.x, p.y + r + 9 * u}, ImGui::GetColorU32(ImVec4(1, 1, 0.9f, 1)), cut == std::string::npos ? who : who.substr(cut + 1), 16 * u, 0.5f);
++        text(dl, {p.x, p.y + r + 9 * u}, ImGui::GetColorU32(ImVec4(1, 1, 0.9f, 1)), surname(side), 16 * u, 0.5f);
 +    }
 +}
 +
@@ -1154,6 +1253,8 @@ index 0000000..d951eef
 +    ImGui::SameLine();
 +    if(ImGui::Button("Desde el principio")) { gPosition = 0; gPlaying = true; }
 +    ImGui::SameLine();
++    if(ImGui::Button("Pronóstico")) { gShowForecast = gSelected.valid() || !gShowForecast; gSelected = {}; }
++    ImGui::SameLine();
 +    ImGui::SetNextItemWidth(220 * u);
 +    float shownPosition = std::min(gPosition, gNet.steps + 5.0f);
 +    if(ImGui::SliderFloat("##position", &shownPosition, 0, gNet.steps + 5.0f, "")) { gPosition = shownPosition; gPlaying = false; }
@@ -1165,7 +1266,7 @@ index 0000000..d951eef
 +    ImGui::TextDisabled("(?)");
 +    if(ImGui::IsItemHovered())
 +        ImGui::SetTooltip("Pulsa una neurona para ver qué vale, qué la mueve y a quién avisa, y para apagarla.\n"
-+                          "Espacio: pausa. Flechas: partido a partido. M: otro enfrentamiento.\n"
++                          "Espacio: pausa. Flechas: partido a partido. M: otro enfrentamiento. P: pronóstico.\n"
 +                          "C: colores. R: turbina y viento. Esc: salir.");
 +    ImGui::TextUnformatted(phaseText());
 +
@@ -1321,6 +1422,59 @@ index 0000000..d951eef
 +    if(!open) gSelected = {};
 +}
 +
++// Everything the match is expected to be: all the networks together and, next to them, the one drawn.
++static void forecastPanel(const Frame& f, ImVec2 p0, ImVec2 size, float u)
++{
++    ImGui::SetNextWindowPos(p0);
++    ImGui::SetNextWindowSize(size);
++    ImGui::SetNextWindowBgAlpha(0.86f);
++    ImGui::Begin("Pronóstico", &gShowForecast, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
++    const Forecast& all = match().forecast;
++    const float wide = ImGui::GetContentRegionAvail().x, one = 0.60f * wide, two = 0.82f * wide;
++    const ImU32 drawn = gChanges.empty() ? IM_COL32(215, 220, 235, 230) : IM_COL32(255, 220, 90, 255);
++    ImDrawList* dl = ImGui::GetWindowDrawList();
++    // side: whose colour the bar has, or -1 if it is nobody's
++    const auto row = [&](const std::string& name, float everyone, float this_one, int side)
++    {
++        const ImVec2 p = ImGui::GetCursorScreenPos();
++        const float high = ImGui::GetTextLineHeight() + 3 * u;
++        dl->AddRectFilled(p, {p.x + std::max(2.0f, wide * everyone), p.y + high}, colour(side < 0 ? Vec3{0.62f, 0.64f, 0.72f} : playerColour(f, side), 0.26f), 3 * u);
++        dl->AddText({p.x + 5 * u, p.y + 1 * u}, IM_COL32(240, 242, 250, 255), name.c_str());
++        text(dl, {p.x + two - 8 * u, p.y + 1 * u}, IM_COL32_WHITE, percent(everyone), ImGui::GetFontSize(), 1.0f);
++        text(dl, {p.x + wide - 4 * u, p.y + 1 * u}, drawn, percent(this_one), ImGui::GetFontSize(), 1.0f);
++        ImGui::Dummy({wide, high});
++    };
++    const ImVec2 head = ImGui::GetCursorScreenPos();
++    text(dl, {head.x + two - 8 * u, head.y}, IM_COL32(255, 255, 217, 255), "Las cinco", 13 * u, 1.0f);
++    text(dl, {head.x + wide - 4 * u, head.y}, drawn, gChanges.empty() ? "Esta" : "Con cambios", 13 * u, 1.0f, wide - two - 2 * u);
++    dl->AddText(ImGui::GetFont(), 13 * u, head, IM_COL32(215, 220, 235, 230), "Probabilidad según las redes", nullptr, one);
++    ImGui::Dummy({wide, 14 * u});
++
++    ImGui::SeparatorText("Quién gana");
++    row(match().who[0], match().everyone, gNow.probability, 0);
++    row(match().who[1], 1 - match().everyone, 1 - gNow.probability, 1);
++    ImGui::SeparatorText("Primer set");
++    row(match().who[0], all.firstSet, gExpected.firstSet, 0);
++    row(match().who[1], 1 - all.firstSet, 1 - gExpected.firstSet, 1);
++    ImGui::SeparatorText("Resultado en sets");
++    const int each = (int)all.sets.size() / 2;
++    for(int i = 0; i < 2 * each; ++i)
++    {
++        const int side = i >= each, lost = side ? 2 * each - 1 - i : i;
++        row(std::to_string(each) + "\xE2\x80\x93" + std::to_string(lost) + " " + surname(side), all.sets[i], gExpected.sets[i], side);
++    }
++    ImGui::SeparatorText("Hándicap de juegos");
++    for(size_t i = 0; i < all.handicap.size(); ++i)
++        row(surname(0) + " " + number(all.handicap[i].first, 1, true), all.handicap[i].second, gExpected.handicap[i].second, 0);
++    ImGui::SeparatorText("Total de juegos");
++    for(size_t i = 0; i < all.total.size(); ++i)
++        row("Más de " + number(all.total[i].first, 1), all.total[i].second, gExpected.total[i].second, -1);
++    ImGui::Spacing();
++    ImGui::TextWrapped("Las cinco redes juntas son el pronóstico final, el de la web. La otra columna es la red dibujada: cambia si apagas neuronas.");
++    ImGui::TextWrapped("Sets y juegos son orientativos y cuentan con que el partido se termina.");
++    ImGui::End();
++}
++
 +static Neuron neuronAt(ImVec2 mouse, float u)
 +{
 +    Neuron best;
@@ -1378,6 +1532,7 @@ index 0000000..d951eef
 +        case GLFW_KEY_M:
 +            if(gNet.matches.size() > 1) { gChanges.clear(); chooseMatch((gMatch + 1) % (int)gNet.matches.size()); gPosition = 0; gPlaying = true; }
 +            return true;
++        case GLFW_KEY_P: if(action == GLFW_PRESS) { gShowForecast = gSelected.valid() || !gShowForecast; gSelected = {}; } return true;
 +        case GLFW_KEY_C: case GLFW_KEY_R: case GLFW_KEY_V: return false;    // NeuralT's own: colours, turbine and vsync
 +        default: return true;                                               // the editing keys would change another network
 +    }
@@ -1392,7 +1547,7 @@ index 0000000..d951eef
 +        gPosition += f.dt * gSpeed * (gPosition < gNet.steps ? kReadPerSecond : kPhasePerSecond);
 +        if(gPosition > gNet.steps + 5.0f + kHold) gPosition = 0.0f;
 +    }
-+    gPanel += ((gSelected.valid() ? 1.0f : 0.0f) - gPanel) * std::min(1.0f, 9.0f * f.dt);
++    gPanel += ((gSelected.valid() || gShowForecast ? 1.0f : 0.0f) - gPanel) * std::min(1.0f, 9.0f * f.dt);
 +    const float panelW = 400 * u, right = screen.x - 10 * u - gPanel * (panelW + 6 * u);
 +
 +    ImGui::SetNextWindowPos({0, 0});
@@ -1422,7 +1577,9 @@ index 0000000..d951eef
 +        if(ImGui::IsMouseClicked(ImGuiMouseButton_Left)) gSelected = gHovered;
 +    }
 +    ImGui::End();
-+    if(gSelected.valid()) panel(f, {screen.x - panelW - 10 * u, top}, {panelW, screen.y - top - 10 * u}, u);
++    const ImVec2 beside(screen.x - panelW - 10 * u, top), room(panelW, screen.y - top - 10 * u);
++    if(gSelected.valid()) panel(f, beside, room, u);
++    else if(gShowForecast) forecastPanel(f, beside, room, u);
 +}
 +
 +int check(const std::string& path, const std::string& changes)
@@ -1440,7 +1597,9 @@ index 0000000..d951eef
 +    for(const Match& m : gNet.matches)
 +    {
 +        const Activity a = gNet.run(m, gChanges);
-+        nlohmann::json e{{"probability", a.probability}, {"logit", a.logit}};
++        const Forecast expected = gNet.forecast(m, a);
++        nlohmann::json e{{"probability", a.probability}, {"logit", a.logit}, {"first_set", expected.firstSet}, {"sets", expected.sets},
++                         {"handicap", expected.handicap}, {"total", expected.total}, {"scores", {a.scores[0], a.scores[1]}}};
 +        for(int side = 0; side < 2; ++side)
 +            e["players"].push_back({{"attention", a.attention[side]}, {"summary", a.value[Summary][side]}, {"one", a.value[One][side]},
 +                                    {"two", a.value[Two][side]}, {"duel", a.value[Duel][side]}});

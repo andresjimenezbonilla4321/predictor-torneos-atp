@@ -18,7 +18,7 @@ def main():
     model, matches = played()
     if not named(model.nets[0]):
         print("La red ha cambiado: se dibuja sin nombres, porque sus neuronas ya no son las que se estudiaron.")
-    html = page([picture(model, *match) for match in matches])
+    html = page([picture(model, match, f.win, *rest) for match, f, *rest in matches])
     PAGE.parent.mkdir(exist_ok=True)
     PAGE.write_text(html, encoding="utf-8")
     print(f"Guardado: {PAGE} ({PAGE.stat().st_size / 1e6:.1f} MB) | red entrenada hasta {model.trained_until}")

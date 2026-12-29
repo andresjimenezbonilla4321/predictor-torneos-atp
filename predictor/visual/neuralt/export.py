@@ -4,11 +4,11 @@ import json
 import numpy as np
 
 from predictor.common import FEATURE_NAMES, FEATURES
-from predictor.model.neural import H, H_SEQ, N_CTX, N_STATIC, N_TOKEN, PAD_SURF, SEQ_LEN
+from predictor.model.neural import H, H_SEQ, N_CTX, N_STATIC, N_TOKEN, PAD_SURF, SCORES, SEQ_LEN
 from predictor.visual.explain import CONTEXT, STATE, matches_read, named
 
 # ------------------------- CONFIGURACIÓN -------------------------
-VERSION = "predictor-atp-1"
+VERSION = "predictor-atp-2"
 # Lo que se sabe de cada partido pasado, en el orden de neural.match_tokens y SeqNet.player
 PAST = ["Su Elo", "Elo del rival", "Su Elo en la superficie", "Elo del rival en ella", "Ganó o perdió", "Diferencia de juegos",
         "Juegos jugados", "Pista dura", "Tierra", "Hierba", "Circuito principal", "Al mejor de 5", "Hubo retirada", "Fase previa",
@@ -34,6 +34,8 @@ def weights(net):
         "two_w": flat(w["unit.3.weight"]), "two_b": flat(w["unit.3.bias"]),
         "duel_w": flat(w["duel.0.weight"]), "duel_b": flat(w["duel.0.bias"]),
         "out_w": flat(w["duel.3.weight"]), "direct_w": flat(w["linear.weight"]),
+        "score_w": flat(w["score.0.weight"]), "score_b": flat(w["score.0.bias"]),
+        "marks_w": flat(w["score.3.weight"]), "marks_b": flat(w["score.3.bias"] + w["score_base"]),
     }
 
 
@@ -45,8 +47,8 @@ def past_inputs(match, s):
     return (x * (tsurf != PAD_SURF)[:, None])[::-1]
 
 
-def one_match(match, scale, p, who, title, note):
-    """match: activations.past_match o future_match; p: probabilidad de que gane el primero, con las cinco redes."""
+def one_match(match, scale, f, who, title, note):
+    """match: activations.past_match o future_match; f: lo que esperan las cinco redes juntas (scores.Forecast)."""
     players = [{
         "name": who[s],
         "past": flat(past_inputs(match, s)),
@@ -54,13 +56,15 @@ def one_match(match, scale, p, who, title, note):
         "padding": int((match["tsurf"][s] == PAD_SURF).sum()),
         "read": matches_read(match, s),
     } for s in (0, 1)]
-    return {"title": title, "note": note, "everyone": float(p), "direct": flat(match["diffs"] / scale), "players": players}
+    return {"title": title, "note": note, "best_of": f.best_of, "everyone": f.win, "direct": flat(match["diffs"] / scale),
+            "forecast": {"first_set": f.first_set, "sets": [q for _, q in f.sets], "handicap": f.handicap, "total": f.total},
+            "players": players}
 
 
 def document(model, matches):
     """
-    Todo lo que necesita neuralT. model: neural.NeuralModel; matches: lista de (partido, p, nombres, título, nota). Se dibuja
-    la primera de las cinco redes, como en la web.
+    Todo lo que necesita neuralT. model: neural.NeuralModel; matches: lista de (partido, scores.Forecast, nombres, título, nota).
+    Se dibuja la primera de las cinco redes, como en la web.
     """
     net = model.nets[0]
     return {
@@ -68,6 +72,7 @@ def document(model, matches):
         "sizes": {"steps": SEQ_LEN, "inputs": N_TOKEN + 3, "memory": H_SEQ, "state": N_STATIC, "context": N_CTX, "layer": H,
                   "differences": len(FEATURES)},
         "calibration": model.a,
+        "scores": [{"name": name, "low": low, "count": count} for name, (low, count) in SCORES.items()],
         "weights": weights(net),
         "names": {"past": PAST, "today": STATE + CONTEXT, "direct": [FEATURE_NAMES[f] for f in FEATURES],
                   "one": [{"index": j, "name": name, "high": high} for j, (name, high) in named(net).items()]},

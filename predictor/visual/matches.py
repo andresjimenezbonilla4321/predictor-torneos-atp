@@ -4,6 +4,7 @@ import pandas as pd
 
 from predictor.common import TABLES
 from predictor.model.neural import NeuralModel, prepare
+from predictor.model.scores import forecast
 from predictor.visual.activations import future_match, past_match
 
 # ------------------------- CONFIGURACIÓN -------------------------
@@ -15,7 +16,7 @@ SURFACE = {"Hard": "pista dura", "Clay": "tierra batida", "Grass": "hierba", "Ca
 
 
 def played():
-    """La red y los tres partidos: (partido, probabilidad del ganador, [ganador, perdedor], título, nota)."""
+    """La red y los tres partidos: (partido, scores.Forecast desde el ganador, [ganador, perdedor], título, nota)."""
     data, k, _ = prepare(pd.read_csv(TABLES / "atp_matches_serve.csv", low_memory=False, parse_dates=["tourney_date"]))
     model, out = NeuralModel.load(MODEL), []
     for tourney, year, rnd in PLAYED:
@@ -24,14 +25,15 @@ def played():
         winner, loser = k.iloc[row][["winner_name", "loser_name"]]
         p = float(model.winner_proba(data, np.array([row]))[0])
         print(f"{tourney} {year}: {winner} {p:.1%} - {loser} {1 - p:.1%} (ganó {winner})")
-        out.append((past_match(data, row), p, [winner, loser], f"{ROUNDS[rnd]} de {tourney} {year}",
+        f = forecast(p, model.past_scores(data, np.array([row]))[0], int(k.iloc[row]["best_of"]))
+        out.append((past_match(data, row), f, [winner, loser], f"{ROUNDS[rnd]} de {tourney} {year}",
                     f"Ganó {winner}. La red solo conocía partidos anteriores."))
     return model, out
 
 
-def future(pr, a, b, surface, best_of, is_main, p):
-    """Lo mismo para un partido por jugar. pr: predict.Predictor; a, b: ids; p: probabilidad de que gane a."""
+def future(pr, a, b, surface, is_main, f):
+    """Lo mismo para un partido por jugar. pr: predict.Predictor; a, b: ids; f: lo que da pr.forecast desde el lado de a."""
     who = [pr.name(a), pr.name(b)]
-    title = f"{who[0]} – {who[1]}, {SURFACE[surface]}, al mejor de {best_of}"
-    return (future_match(pr, a, b, surface, best_of, int(is_main)), p, who, title,
-            f"Para la red, el favorito es {who[0] if p >= .5 else who[1]}.")
+    title = f"{who[0]} – {who[1]}, {SURFACE[surface]}, al mejor de {f.best_of}"
+    return (future_match(pr, a, b, surface, f.best_of, int(is_main)), f, who, title,
+            f"Para la red, el favorito es {who[0] if f.win >= .5 else who[1]}.")
