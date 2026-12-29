@@ -1,6 +1,7 @@
 """
 Añade características de HISTORIAL a cada partido: forma reciente, descanso,
-inactividad, cansancio y cara a cara (head-to-head).
+inactividad, cansancio y cara a cara (head-to-head). También cómo ve la casa a
+cada jugador, según las cuotas de sus partidos anteriores (market_level.py).
 
 Entrada : atp_matches_elo.csv
 Salida  : atp_matches_features.csv
@@ -21,6 +22,7 @@ import pandas as pd
 
 from predictor.common import (FORM_WINDOW, LAYOFF_CAP, TABLES, history_state, round_blocks, save_state, to_day,
                               total_games, without_same_day)
+from predictor.data import market_level
 
 # ------------------------- CONFIGURACIÓN -------------------------
 INPUT = "atp_matches_elo.csv"
@@ -89,6 +91,7 @@ def main():
     for c, v in out.items():
         m[c] = v
 
+    m = market_level.add(m)
     m.to_csv(TABLES / OUTPUT, index=False)
     save_state("history", final)
     print(f"Partidos procesados: {len(m):,}")

@@ -3,7 +3,7 @@ import json
 
 import numpy as np
 
-from predictor.common import FEATURE_NAMES, FEATURES
+from predictor.common import FEATURE_NAMES, NET_FEATURES
 from predictor.model.neural import H, H_SEQ, N_CTX, N_STATIC, N_TOKEN, PAD_SURF, SCORES, SEQ_LEN
 from predictor.visual.explain import CONTEXT, STATE, matches_read, named
 
@@ -70,11 +70,11 @@ def document(model, matches):
     return {
         "version": VERSION,
         "sizes": {"steps": SEQ_LEN, "inputs": N_TOKEN + 3, "memory": H_SEQ, "state": N_STATIC, "context": N_CTX, "layer": H,
-                  "differences": len(FEATURES)},
+                  "differences": len(NET_FEATURES)},
         "calibration": model.a,
         "scores": [{"name": name, "low": low, "count": count} for name, (low, count) in SCORES.items()],
         "weights": weights(net),
-        "names": {"past": PAST, "today": STATE + CONTEXT, "direct": [FEATURE_NAMES[f] for f in FEATURES],
+        "names": {"past": PAST, "today": STATE + CONTEXT, "direct": [FEATURE_NAMES[f] for f in NET_FEATURES],
                   "one": [{"index": j, "name": name, "high": high} for j, (name, high) in named(net).items()]},
         "matches": [one_match(match, model.scale, *rest) for match, *rest in matches],
     }

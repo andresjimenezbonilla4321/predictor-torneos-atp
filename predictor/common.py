@@ -54,8 +54,9 @@ FEATURE_NAMES = {
     "lefty_diff": "Zurdo", "exp_diff": "Experiencia", "form_diff": "Forma reciente", "rest_diff": "Descanso",
     "layoff_diff": "Días sin jugar", "games14_diff": "Juegos en 14 días (cansancio)", "h2h_diff": "Cara a cara",
     "spw_diff": "Puntos ganados al saque", "rpw_diff": "Puntos ganados al resto", "ace_diff": "Aces",
-    "df_diff": "Dobles faltas", "fin_diff": "Primeros saques dentro",
+    "df_diff": "Dobles faltas", "fin_diff": "Primeros saques dentro", "market_diff": "Cómo los ven las casas",
 }
+NET_FEATURES = [*FEATURES, "market_diff"]        # la red recibe además cómo ha visto la casa a cada uno (market_level.py)
 # -----------------------------------------------------------------------
 
 DAY0 = np.datetime64("2000-01-01")
@@ -232,6 +233,12 @@ def make_features(A, B, best_of, is_main=1):
     return out
 
 
+def net_features(A, B, best_of, is_main=1):
+    """Las diferencias de make_features y las que solo usa la red, en el orden de NET_FEATURES. A y B llevan además market."""
+    market = (np.asarray(A["market"], dtype=float) - np.asarray(B["market"], dtype=float)) / 100
+    return make_features(A, B, best_of, is_main) | {"market_diff": market}
+
+
 def close_reserve(df, date_col, open_reserve=False):
     """Quita los partidos de la reserva final. Solo se conservan si se pide de forma explícita."""
     if open_reserve is True:
@@ -280,7 +287,8 @@ def save_state(name, obj):
 
 def newest():
     """La carpeta con los datos hasta hoy, si live.py la ha preparado; si no, None: los de medir el modelo, hasta junio de 2026."""
-    return LIVE_DIR if (LIVE_DIR / "state" / "sequences.pkl").exists() else None
+    ready = all((LIVE_DIR / "state" / f"{name}.pkl").exists() for name in ("market", "sequences"))
+    return LIVE_DIR if ready else None
 
 
 def load_state(name, folder=None):

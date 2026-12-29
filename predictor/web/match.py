@@ -94,6 +94,7 @@ def comparison(pr, a, b, surface):
             ("Puntos ATP", "points", 0), ("Edad", "age", 1),
             ("Forma (últimos 10, suavizada)", "form", 2), ("Días sin jugar", "layoff", 0),
             ("% puntos ganados al saque", "spw", "%"), ("% puntos ganados al resto", "rpw", "%"),
+            ("Cómo lo ven las casas (puntos sobre su Elo)", "market", "+"),
             ("Partidos en los datos", "n", 0)]
 
     def show_value(x, how):

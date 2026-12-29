@@ -27,8 +27,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from predictor.common import (FEATURES, FIRST_YEAR, MODELS_DIR, UNRANKED_VALUE, WTA_SERVE, CalibratedModel,
-                              games_split, make_features, round_blocks, second_that_day, to_day, to_predict)
+from predictor.common import (FIRST_YEAR, MODELS_DIR, NET_FEATURES, UNRANKED_VALUE, WTA_SERVE, CalibratedModel,
+                              games_split, net_features, round_blocks, second_that_day, to_day, to_predict)
 
 # ------------------------- CONFIGURACIÓN -------------------------
 SEQ_LEN = 96          # partidos anteriores que se leen de cada jugador (con 144 o 192 no mejora)
@@ -39,7 +39,8 @@ EPOCHS, BATCH, LR, WEIGHT_DECAY = 6, 1024, 2e-3, 0.05    # elegidos con 2019-202
 TUNE_EPOCHS, TUNE_LR = 2, LR / 5                         # afinado final con el circuito que se predice
 SURF_CODE = {"Hard": 0, "Clay": 1, "Grass": 2, "Carpet": 3}
 NO_SURF, PAD_SURF = -1, -9
-N_TOKEN, N_STATIC, N_CTX = 20, 16, 6
+N_TOKEN, N_STATIC, N_CTX = 20, 18, 6
+N_MARKET = 2                                             # de N_STATIC, las últimas: cómo ve la casa al jugador (R-07)
 SCORE_WEIGHT = 0.3                                       # peso del marcador al entrenar, elegido con 2019-2021 (M-08)
 # salidas de marcador, sabiendo quién gana: (valor más bajo, cuántos valores). El 3 y el 5 son al mejor de cuántos sets
 SCORES = {"set1": (0, 2), "lost3": (0, 2), "lost5": (0, 3), "games3": (12, 28), "games5": (18, 48), "margin3": (-7, 20),
@@ -145,7 +146,7 @@ def pad_history(history):
 
 
 def static_features(p):
-    """Estado de cada jugador antes del partido. p: dict de arrays con las claves de common.make_features."""
+    """Estado de cada jugador antes del partido. p: dict de arrays con las claves de common.net_features y market_n."""
     f = lambda k: np.asarray(p[k], dtype=float)
     elo = f("elo")
     return np.column_stack([
@@ -154,7 +155,7 @@ def static_features(p):
         _z(np.log1p(np.nan_to_num(f("points"))), 5.5, 1.5), _z(f("age"), 26, 4.5), _z(np.log1p(f("n")), 4, 1.3),
         _z(f("form"), .5, .15), _z(f("rest"), 15, 10), _z(np.log1p(f("layoff")), 2.5, 1), _z(f("g14"), 0, 40),
         _z(f("spw"), .62, .04), _z(f("rpw"), .38, .03), _z(f("ace"), .07, .04), _z(f("df"), .035, .012),
-        _z(f("fin"), .6, .05)]).astype(np.float32)
+        _z(f("fin"), .6, .05), _z(f("market"), 0, 100), _z(np.log1p(f("market_n")), 0, 3)]).astype(np.float32)
 
 
 def context_features(surface, is_main, best_of, wta=False):
@@ -199,7 +200,7 @@ def prepare(m, wta=False):
     k = m[keep]
     w, l = ({name: k[cols[s]].to_numpy() for name, cols in PLAYER_COLS.items()} for s in (0, 1))
     main = (k["level_source"] == "main").to_numpy(float)
-    diffs = np.column_stack(list(make_features(w, l, k["best_of"].to_numpy(), main).values())).astype(np.float32)
+    diffs = np.column_stack(list(net_features(w, l, k["best_of"].to_numpy(), main).values())).astype(np.float32)
     data = {"tok": tok, "tday": tday, "tsurf": tsurf, "seq": seq[keep], "w": static_features(w), "l": static_features(l),
             "ctx": context_features(k["surface"].to_numpy(), main, k["best_of"].to_numpy(), wta), "diffs": diffs,
             "day": to_day(k["tourney_date"].to_numpy()), "surf": surface_code(k["surface"].to_numpy()), "score": score_labels(k)}
@@ -239,9 +240,10 @@ class SeqNet(nn.Module):
         self.unit = nn.Sequential(nn.Linear(N_STATIC + N_CTX + 2 * h_seq, h), nn.GELU(), nn.Dropout(0.3),
                                   nn.Linear(h, h), nn.GELU())
         self.duel = nn.Sequential(nn.Linear(2 * h + N_CTX, h), nn.GELU(), nn.Dropout(0.3), nn.Linear(h, 1))
-        self.linear = nn.Linear(len(FEATURES), 1, bias=False)     # equivale a la regresión logística
+        self.linear = nn.Linear(len(NET_FEATURES), 1, bias=False)  # equivale a la regresión logística
         nn.init.zeros_(self.linear.weight)
         nn.init.zeros_(self.duel[-1].weight)                       # al empezar, la red no corrige nada
+        nn.init.zeros_(self.unit[0].weight[:, N_STATIC - N_MARKET:N_STATIC])
         self.score = nn.Sequential(nn.Linear(2 * h + N_CTX + 1, h), nn.GELU(), nn.Dropout(0.3), nn.Linear(h, N_SCORES))
         nn.init.zeros_(self.score[-1].weight)
         nn.init.zeros_(self.score[-1].bias)
@@ -341,7 +343,7 @@ class NeuralModel:
     def pairs_proba(self, static, history, ia, ib, diffs, surface, is_main, best_of, day, calibrated=True):
         """
         Probabilidad de que ia[k] gane a ib[k] en un mismo torneo. static: (jugadores, N_STATIC);
-        history: lista de (tokens, días, superficies) de cada jugador; diffs: make_features de cada pareja.
+        history: lista de (tokens, días, superficies) de cada jugador; diffs: net_features de cada pareja.
         """
         pairs = [x.split(65536) for x in (_tensor(ia), _tensor(ib), _tensor(np.asarray(diffs, dtype=np.float32) / self.scale))]
         zs = [torch.cat([net.versus(u[a], u[b], ctx[a], d) for a, b, d in zip(*pairs)])
@@ -367,12 +369,12 @@ class NeuralModel:
         MODELS_DIR.mkdir(exist_ok=True)
         torch.save({"nets": [{k: v.cpu() for k, v in n.state_dict().items()} for n in self.nets],
                     "scale": torch.as_tensor(self.scale), "a": self.a, "trained_until": self.trained_until,
-                    "features": FEATURES}, MODELS_DIR / f"{name}.pt")
+                    "features": NET_FEATURES}, MODELS_DIR / f"{name}.pt")
 
     @classmethod
     def load(cls, name):
         b = torch.load(MODELS_DIR / f"{name}.pt", map_location=DEVICE, weights_only=True)
-        if b["features"] != FEATURES or "score_base" not in b["nets"][0]:
+        if b["features"] != NET_FEATURES or "score_base" not in b["nets"][0]:
             raise ValueError(f"{name}.pt se entrenó con otra versión de la red: ejecuta python -m predictor.model.train_neural")
         nets = []
         for sd in b["nets"]:

@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 
 from predictor.common import (LAYOFF_CAP, MODELS_DIR, REPORTS, REST_CAP, START_RATING, TABLES, TRAIN_END_YEAR,
-                              VAL_END_YEAR, CalibratedModel, close_reserve, expected, load_state, make_features,
+                              VAL_END_YEAR, CalibratedModel, close_reserve, expected, load_state, net_features,
                               to_day, to_predict)
 from predictor.data.build_model_dataset import PLAYER_COLS
 from predictor.model.simulate_tournament import BYE, round_names, simulate
@@ -40,7 +40,7 @@ SEED = 0
 ROUND_SEQ = ["R128", "R64", "R32", "R16", "QF", "SF", "F"]
 LEVELS = {"G": "Grand Slam", "M": "Masters 1000", "A": "ATP 250/500", "C": "Challenger"}
 PROFILE_KEYS = ["elo", "elo_surf", "trend", "rank", "points", "age", "ht", "hand", "n", "form", "rest",
-                "layoff", "g14", "spw", "rpw", "ace", "df", "fin"]
+                "layoff", "g14", "spw", "rpw", "ace", "df", "fin", "market", "market_n"]
 # -----------------------------------------------------------------
 
 
@@ -243,7 +243,7 @@ def run_backtest(split, a_values, sims=SIMS, show=None, year=None, use_neural=Tr
                 profiles[p] = {"elo": START_RATING, "elo_surf": START_RATING, "trend": 0.0,
                                "rank": r0[f"{pre}_rank"], "points": r0[f"{pre}_rank_points"],
                                "age": r0[f"{pre}_age"], "ht": r0[f"{pre}_ht"], "hand": r0[f"{pre}_hand"],
-                               "n": 0, "form": 0.5, "rest": REST_CAP, "layoff": LAYOFF_CAP, "g14": 0,
+                               "n": 0, "form": 0.5, "rest": REST_CAP, "layoff": LAYOFF_CAP, "g14": 0, "market": 0.0, "market_n": 0,
                                **{k: prior[k] for k in ("spw", "rpw", "ace", "df", "fin")}}
 
         # ---------- probabilidades de todos los cruces ----------
@@ -257,9 +257,9 @@ def run_backtest(split, a_values, sims=SIMS, show=None, year=None, use_neural=Tr
         A["h2h"] = np.array([hs.get((a, b), 0) for a, b in pairs], dtype=float)
         B["h2h"] = np.array([hs.get((b, a), 0) for a, b in pairs], dtype=float)
         is_main = 0 if info["tourney_level"] == "C" else 1
-        X = pd.DataFrame(make_features(A, B, np.full(len(pairs), best_of), np.full(len(pairs), is_main)))[features]
+        X = pd.DataFrame(net_features(A, B, np.full(len(pairs), best_of), np.full(len(pairs), is_main)))
         if neural is None:
-            p_raw = base.predict(X)
+            p_raw = base.predict(X[features])
         else:
             # quien solo jugó walkovers no tiene secuencia propia en este torneo: se usa solo su estado
             p_raw = neural.pairs_proba(

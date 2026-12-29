@@ -55,7 +55,8 @@ def _season():
                 r |= {f"{short}_{c}": float(v + rng.integers(-3, 4)) if r["has_stats"] else np.nan
                       for c, v in zip(STATS, (80, 50, 36, 15, 6, 4))}
             rows.append(r)
-    return sort_matches(pd.DataFrame(rows))
+    m = sort_matches(pd.DataFrame(rows))
+    return m.assign(close=np.where(rng.random(len(m)) < .8, rng.uniform(.2, .9, len(m)), np.nan))
 
 
 def _flip(m, k):
@@ -67,6 +68,7 @@ def _flip(m, k):
         m[a], m[b] = m[a].astype(object), m[b].astype(object)
         m.at[k, a], m.at[k, b] = vb, va
     m = m.infer_objects()
+    m.loc[k, "close"] = .97
     m.loc[k, ["score", "is_retirement", "has_stats"]] = ["6-0 6-0", 1 - m.at[k, "is_retirement"], 1]
     for short in "wl":
         m.loc[k, [f"{short}_{c}" for c in STATS]] = [90., 40., 20., 9., 1., 9.]
@@ -76,7 +78,8 @@ def _flip(m, k):
 def _known_before(m, mods):
     """Todo lo que ven los modelos antes de cada partido. Primero el jugador de menor id, para que no dependa de quién gana."""
     m = m.copy()
-    for run in (mods["compute_elo"].run_elo, mods["add_features"].run_history, lambda x: mods["add_serve_stats"].run_serve(x, PRIOR)):
+    for run in (mods["compute_elo"].run_elo, mods["add_features"].run_history, mods["market_level"].run_market,
+                lambda x: mods["add_serve_stats"].run_serve(x, PRIOR)):
         out, _ = common.without_same_day(m, run)
         for c, v in out.items():
             m[c] = v
@@ -109,7 +112,7 @@ def _check(mods):
 
 
 MODULES = {name: find_spec(f"predictor.{folder}.{name}").origin for folder, name in
-           (("data", "compute_elo"), ("data", "add_features"), ("data", "add_serve_stats"), ("model", "neural"))}
+           (("data", "compute_elo"), ("data", "add_features"), ("data", "market_level"), ("data", "add_serve_stats"), ("model", "neural"))}
 
 
 def _module(name, old=None, new=None):
@@ -141,6 +144,9 @@ LEAKS = {
     "cara a cara con el propio partido": ("add_features", "            h2h[(w, l)] += 1\n",
         "            h2h[(w, l)] += 1\n            out['h2h_w'][i] = h2h[(w, l)]\n"),
     "historial: otro partido del grupo": ("add_features", "    for block in round_blocks(m):\n", ONE_BY_ONE),
+    "mercado con la cuota del propio partido": ("market_level", "MEMORY * weight + 1, seen + 1)\n",
+        "MEMORY * weight + 1, seen + 1)\n                out['market_w'][i] = level(state, W[i])[0]\n"),
+    "mercado: otro partido del grupo": ("market_level", "    for block in round_blocks(m):\n", ONE_BY_ONE),
     "saque del propio partido": ("add_serve_stats", "                hist[L[i]].append(",
         "                out['spw_w'][i] = serve_state(hist[W[i]], prior)[0]\n                hist[L[i]].append("),
     "saque: otro partido del grupo": ("add_serve_stats", "    for block in round_blocks(m):\n", ONE_BY_ONE),

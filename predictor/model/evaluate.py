@@ -139,10 +139,10 @@ def logistic_winner_proba(diffs, dates, train, test):
     """Regresión logística de train_best.py con filas (ganador, perdedor)."""
     from predictor.model.train_best import LOGREG_TAU
     sign = np.where(np.random.default_rng(42).random(len(train)) < 0.5, -1.0, 1.0)     # hacen falta las dos clases
-    df = pd.DataFrame(diffs[train] * sign[:, None], columns=FEATURES)
+    df = pd.DataFrame(diffs[train, :len(FEATURES)] * sign[:, None], columns=FEATURES)
     df["match_date"], df["target"] = dates.iloc[train].to_numpy(), (sign > 0).astype(int)
     model = SymmetricModel("LogReg", "logreg", tau=LOGREG_TAU).fit(df)
-    return model.predict(pd.DataFrame(diffs[test], columns=FEATURES))
+    return model.predict(pd.DataFrame(diffs[test, :len(FEATURES)], columns=FEATURES))
 
 
 _CACHE = {}

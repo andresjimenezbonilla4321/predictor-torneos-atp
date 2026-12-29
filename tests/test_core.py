@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from predictor.common import (FEATURES, START_RATING, CalibratedModel, SymmetricModel, accuracy, calibration_table,
+from predictor.common import (FEATURES, NET_FEATURES, START_RATING, CalibratedModel, SymmetricModel, accuracy, calibration_table,
                               expected, games_split, history_state, inactivity_shrink, logloss, make_features,
                               serve_state, total_games)
 from predictor.data.build_model_dataset import assign_split, main_draw_only
@@ -264,7 +264,7 @@ def _toy_matches(n=60, players=8, seed=0):
             m[f"{o}_{c}"] = rng.uniform(lo, hi, n)
     ranges = {"elo": (1500, 2100), "elo_surf": (1500, 2000), "trend": (-50, 50), "n": (0, 300), "form": (.2, .8),
               "rest": (1, 30), "layoff": (1, 90), "games14": (0, 60), "h2h": (0, 5), "spw": (.5, .7), "rpw": (.3, .45),
-              "ace": (.02, .15), "df": (.02, .06), "fin": (.5, .7)}
+              "ace": (.02, .15), "df": (.02, .06), "fin": (.5, .7), "market": (-150, 150), "market_n": (0, 90)}
     for s in "wl":
         for c, (lo, hi) in ranges.items():
             m[f"{c}_{s}"] = rng.uniform(lo, hi, n)
@@ -284,7 +284,7 @@ def _untrained_model(seeds=2):
         for w in (net.linear.weight, net.duel[-1].weight):
             torch.nn.init.normal_(w, std=0.3)
         nets.append(net.eval())
-    return NeuralModel(nets, np.ones(len(FEATURES)), a=0.9)
+    return NeuralModel(nets, np.ones(len(NET_FEATURES)), a=0.9)
 
 
 def test_sequences_only_use_the_past():

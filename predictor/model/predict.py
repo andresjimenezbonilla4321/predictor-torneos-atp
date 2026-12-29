@@ -30,7 +30,8 @@ import numpy as np
 import pandas as pd
 
 from predictor.common import (LAYOFF_CAP, MODELS_DIR, START_RATING, TABLES, expected, history_state, inactivity_shrink,
-                              load_state, make_features, newest, serve_state, to_day)
+                              load_state, net_features, newest, serve_state, to_day)
+from predictor.data import market_level
 from predictor.data.compute_elo import elo_trend
 
 SURFACES = ("Hard", "Clay", "Grass", "Carpet")
@@ -46,7 +47,7 @@ def normalize(text):
 class Predictor:
     def __init__(self, date=None, model_path=MODELS_DIR / "best_model.joblib", use_neural=True, folder=None):
         """folder: common.newest() para usar los datos hasta hoy; sin ella, los de medir el modelo, hasta junio de 2026."""
-        self.elo, self.hist, self.serve = (load_state(name, folder) for name in ("elo", "history", "serve"))
+        self.elo, self.hist, self.serve, self.market = (load_state(name, folder) for name in ("elo", "history", "serve", "market"))
         bundle = joblib.load(model_path)
         self.model, self.features, self.model_name = bundle["model"], bundle["features"], bundle["name"]
         self.neural = None
@@ -137,6 +138,8 @@ class Predictor:
 
         spw, rpw, ace, df, fin, ns = serve_state(self.serve["hist"].get(pid, []), self.serve["prior"])
 
+        market, market_n = market_level.level(self.market, pid)
+
         info = self.players.loc[pid] if pid in self.players.index else None
         dob = pd.to_datetime(str(int(info["dob"])), format="%Y%m%d", errors="coerce") \
             if info is not None and pd.notna(info["dob"]) else pd.NaT
@@ -150,7 +153,8 @@ class Predictor:
                 "rank": self.rank.get(pid, np.nan), "points": self.points.get(pid, np.nan),
                 "age": age, "ht": ht if 160 <= ht <= 215 else np.nan, "hand": hand,
                 "n": e["gen_n"].get(pid, 0), "form": form, "rest": rest, "layoff": layoff, "g14": g14,
-                "spw": spw, "rpw": rpw, "ace": ace, "df": df, "fin": fin, "n_serve": ns}
+                "spw": spw, "rpw": rpw, "ace": ace, "df": df, "fin": fin, "n_serve": ns,
+                "market": market, "market_n": market_n}
 
     # ------------------------- probabilidades -------------------------
     def pair_features(self, pairs, surface, best_of, profiles=None, is_main=1):
@@ -160,13 +164,13 @@ class Predictor:
             if pid not in profiles:
                 profiles[pid] = self.profile(pid, surface)
         keys = ["elo", "elo_surf", "trend", "rank", "points", "age", "ht", "hand", "n", "form", "rest",
-                "layoff", "g14", "spw", "rpw", "ace", "df", "fin"]
+                "layoff", "g14", "spw", "rpw", "ace", "df", "fin", "market", "market_n"]
         A = {k: np.array([profiles[a][k] for a, _ in pairs], dtype=object if k == "hand" else float) for k in keys}
         B = {k: np.array([profiles[b][k] for _, b in pairs], dtype=object if k == "hand" else float) for k in keys}
         h2h = self.hist["h2h"]
         A["h2h"] = np.array([h2h.get((a, b), 0) for a, b in pairs], dtype=float)
         B["h2h"] = np.array([h2h.get((b, a), 0) for a, b in pairs], dtype=float)
-        X = pd.DataFrame(make_features(A, B, np.full(len(pairs), best_of), np.full(len(pairs), is_main)))
+        X = pd.DataFrame(net_features(A, B, np.full(len(pairs), best_of), np.full(len(pairs), is_main)))
         ids = list(dict.fromkeys(x for pair in pairs for x in pair))
         return X, ids, {k: [profiles[p][k] for p in ids] for k in keys if k != "hand"}
 

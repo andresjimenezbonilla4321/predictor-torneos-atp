@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 import torch
 
-from predictor.common import FEATURES
+from predictor.common import NET_FEATURES
 from predictor.model.neural import (DEVICE, N_STATIC, N_TOKEN, NeuralModel, SeqNet, context_features, pad_history,
                                     surface_code)
 from predictor.visual.activations import activations
@@ -25,8 +25,8 @@ def case():
     tok, tday, tsurf = pad_history(past)
     match = {"static": rng.normal(size=(2, N_STATIC)).astype(np.float32), "tok": tok, "tday": tday, "tsurf": tsurf,
              "ctx": context_features(["Clay"], [1], [3]), "day": np.array([9007]), "surf": surface_code("Clay"),
-             "diffs": rng.normal(size=len(FEATURES)).astype(np.float32)}
-    return NeuralModel([net], np.ones(len(FEATURES))), match, past
+             "diffs": rng.normal(size=len(NET_FEATURES)).astype(np.float32)}
+    return NeuralModel([net], np.ones(len(NET_FEATURES))), match, past
 
 
 def test_the_picture_adds_up_to_the_prediction(case):
@@ -41,7 +41,7 @@ def test_every_neuron_has_its_panel(case):
     model, match, _ = case
     s = picture(model, match, .6, WHO, "Prueba", "")
     n, info = len(s["nodes"]), s["info"]
-    assert len(info) == n == 2 * (96 + 96 + 22 + 128 + 128) + 128 + len(FEATURES) + 2
+    assert len(info) == n == 2 * (96 + 96 + 24 + 128 + 128) + 128 + len(NET_FEATURES) + 2
     layer = [v[5] for v in s["nodes"]]
     assert sum("Hueco vacío" in name for name, _ in info) == 93
     assert info[95][0].endswith("hace 7 días")                                      # el último que lee es el más reciente

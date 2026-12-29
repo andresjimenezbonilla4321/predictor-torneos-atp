@@ -53,6 +53,8 @@ PLAYER_COLS = {
     "ace": ("ace_w", "ace_l"),
     "df": ("df_w", "df_l"),
     "fin": ("fin_w", "fin_l"),
+    "market": ("market_w", "market_l"),           # estas dos, solo para la red
+    "market_n": ("market_n_w", "market_n_l"),
 }
 
 

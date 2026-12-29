@@ -3,14 +3,15 @@ import hashlib
 
 import numpy as np
 
-from predictor.common import FEATURE_NAMES, FEATURES
+from predictor.common import FEATURE_NAMES, NET_FEATURES
 from predictor.model.neural import N_STATIC, PAD_SURF
 
 # ------------------------- CONFIGURACIÓN -------------------------
 # Entradas de la red, en el orden de neural.static_features y neural.context_features
 STATE = ["Elo general", "Elo en la superficie", "Tendencia del Elo", "Ranking ATP", "Puntos ATP", "Edad", "Experiencia",
          "Forma reciente", "Descanso", "Días sin jugar", "Juegos en 14 días", "Puntos ganados al saque",
-         "Puntos ganados al resto", "Aces", "Dobles faltas", "Primeros saques dentro"]
+         "Puntos ganados al resto", "Aces", "Dobles faltas", "Primeros saques dentro", "Cómo lo ven las casas",
+         "Partidos con cuota"]
 CONTEXT = ["Pista dura", "Tierra", "Hierba", "Circuito principal", "Al mejor de 5", "Circuito femenino"]
 GROUND = {0: "en pista dura", 1: "en tierra", 2: "en hierba", 3: "en moqueta"}
 
@@ -78,7 +79,7 @@ def explain_player(p, match, s, names):
 
 def explain_duel(duel, who, p_a):
     """Lo mismo para el duelo, las diferencias y la respuesta."""
-    titles = [f"Duelo, neurona {j + 1}" for j in range(len(duel["out"]))] + [f"Diferencia: {FEATURE_NAMES[f]}" for f in FEATURES]
+    titles = [f"Duelo, neurona {j + 1}" for j in range(len(duel["out"]))] + [f"Diferencia: {FEATURE_NAMES[f]}" for f in NET_FEATURES]
     push = np.r_[duel["out"], duel["linear"]]
     return [
         *([title, f"Empuja hacia {who[int(v < 0)]} con fuerza {size(v)}"] for title, v in zip(titles, push)),
