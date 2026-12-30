@@ -248,6 +248,21 @@ La simulación usa partidos ya jugados, así que no hay que esperar. La **confir
 4–7 meses: es lo que cuesta reunir 1.000 apuestas entrando en uno de cada cinco a diez partidos de los unos 17.000
 al año (ATP y Challenger) que cubre Kalshi. Hace falta porque el histórico no demuestra que se pudiera apostar a ese precio.
 
+### Fase 7: datos nuevos para la red
+
+En S-27 funcionó juntar mejoras pequeñas. Aquí se busca información que la red aún no ve, no una red más grande. Cada idea se prueba sobre lo que ya
+se ha quedado; si no ayuda, se vuelve atrás.
+
+| ID | Tarea | Criterio de aceptación | Horas | Estado |
+|---|---|---|---:|---|
+| T-01 | **Abandonos antes de jugar.** Quien no se presentó a un partido suele estar tocado, y hoy esos partidos se borran | Mejora en 2019–2021 a la red acumulada, de media y en 4 de 5 semillas | 0,6 | `en curso` |
+| T-02 | **Cómo se movió la cuota** en los partidos anteriores de cada jugador, de la apertura al cierre | El de T-01 | 0,6 | `pendiente` |
+| T-03 | **Hándicap y total de juegos** de los partidos anteriores: si la casa esperaba uno igualado o una paliza | El de T-01 | 0,6 | `pendiente` |
+| T-04 | **Practicar adivinando cuotas,** en el ejercicio previo de S-12 | El de T-01 | 0,6 | `pendiente` |
+| T-05 | **Cuotas pasadas en la red femenina,** que hoy no recibe ninguna | Regla de modelo, en partidos femeninos | 1 | `pendiente` |
+| T-06 | **Juntar las que ayuden** y compararlas con la red en uso | Regla de modelo | 1 | `pendiente` |
+| T-07 | **Comprobar que no memoriza** y buscar fugas | No crece la distancia entre partidos vistos y no vistos sin mejorar en los no vistos | 0,6 | `pendiente` |
+
 ---
 
 ## Cómo se itera
