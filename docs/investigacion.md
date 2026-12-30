@@ -1,13 +1,13 @@
 # Investigación: qué funciona en otros sitios y qué se puede probar aquí
 
-Primera ronda, 30-12-2026 (tarea S-18). Se buscó lo que aún no se había probado en este proyecto. La columna «Leído» dice cuánto se
+Dos rondas, el 30-12-2026 (tarea S-18). Se buscó lo que aún no se había probado en este proyecto. La columna «Leído» dice cuánto se
 leyó de cada fuente: de varias, solo el resumen o las primeras páginas. Las cifras son las que dan sus autores y no se han
 comprobado. Las de la revisión anterior están en el [README](../README.md#fase-6-seguir-mejorando) y en [tareas.md](tareas.md).
 
-## En cinco líneas
+## En siete líneas
 
 1. **Lo que más ayuda es copiar lo que sabe la casa sobre cada jugador**, no una red más complicada. Aquí pasó lo mismo: la mayor
-   mejora reciente es el nivel sacado de cuotas pasadas (R-07). Se puede hacer bastante mejor (S-22).
+   mejora reciente es el nivel sacado de cuotas pasadas (R-07). Calcularlo mejor ya no añadió nada (S-22).
 2. **Casi nadie demuestra que gana a las casas.** Un trabajo que lo decía se repitió, y casi toda la ganancia venía de una sola cuota
    equivocada; otro ya no habla de ganancias en el resumen de su última versión.
 3. **Que el modelo no esté de acuerdo con el precio no prueba nada**: un modelo mal ajustado tampoco lo está. Hay que medir si añade
@@ -15,6 +15,10 @@ comprobado. Las de la revisión anterior están en el [README](../README.md#fase
 4. **Practicar antes con el historial** ayuda en varios campos, pero las mejoras son pequeñas y dependen de los datos (S-12).
 5. **Nuestras pruebas tienen mucho ruido**: una mejora pequeña no se distingue del azar. Se probó a quitar la suerte
    con la cuota de cierre (S-20), pero esa medida se queda corta.
+6. **Los ajustes de una red se eligen mirando lo que se usa:** la media de las copias, ya calibrada. Mirando otra cosa se elige mal (S-31). Aquí
+   pasó con S-21.
+7. **Ganar al precio de cierre suele ser ganar dinero, pero menos de lo que parece.** En fútbol se esperaba un 4,3 % y se ganó un 3,5 %. Falta
+   comprobarlo en el tenis (S-28).
 
 ## Fuentes
 
@@ -58,6 +62,27 @@ comprobado. Las de la revisión anterior están en el [README](../README.md#fase
 | [TabR, 2023](https://arxiv.org/abs/2307.14338) | Mirar los casos más parecidos de otras veces ayuda, pero cuesta mucho y no siempre | Parte | De momento no: TabICL, que hace algo parecido, no mejoró en R-03 |
 | [Cai y Ye, 2025](https://arxiv.org/abs/2502.20260) | Con datos que cambian con los años, entrenar hasta lo más reciente mejora un 2 %, y añadir la fecha, un 0,5 % | Casi entero | En S-08 |
 
+### Segunda ronda: precios
+
+| Fuente | Qué demuestra | Leído | ¿Se puede probar aquí? |
+|---|---|---|---|
+| [Pinho, 2025](https://networked.substack.com/p/a-view-from-the-pinnacle) (un blog) | En fútbol, apostar donde una casa paga más de lo justo según el cierre de Pinnacle: 23.418 apuestas, se esperaba un 4,3 % y se ganó un 3,5 %. Desde 2023, 6.806 apuestas, un 4,2 % y un 1,9 % | Entero | Sí: S-28 |
+| [Data Golf, 2020](https://datagolf.com/analyzing-betting-odds) (un blog) | En golf, con unos 106.000 emparejamientos, el cierre de Pinnacle es el que mejor predice. Donde otra casa paga más de un 2 % de más, se esperaba un 4,5 % y se ganó un 3,7 % | Entero | Sí: S-28 |
+| [Cuánto tardan las casas, OddsPapi](https://oddspapi.io/blog/soft-book-lag-pinnacle/) (de quien vende los datos) | En la Premier, bet365 tarda 67 minutos de mediana en seguir un cambio de Pinnacle; 1xBet, 6 | Resumen de un buscador | Sí: S-13 |
+| [Brown y Minor, 2011](https://www.nber.org/system/files/working_papers/w17639/w17639.pdf) | En el tenis, el rival que espera en la ronda siguiente cambia cuánto se esfuerza el favorito, y las cuotas ya lo tienen en cuenta | Resumen de un buscador | No: ya está en el precio |
+
+### Segunda ronda: redes
+
+| Fuente | Qué demuestra | Leído | ¿Se puede probar aquí? |
+|---|---|---|---|
+| [Elegir demasiado pronto, 2024](https://arxiv.org/abs/2404.07815) | Con datos con mucho azar, el número de vueltas que parece mejor en una red suelta no lo es en la media de varias ya calibrada: suele convenir entrenar más | Casi entero | Sí: S-31 |
+| [Ajustar el equipo entero, 2025](https://arxiv.org/abs/2511.04160) | Elegir cuándo parar mirando la media de las copias iguala o mejora a elegirlo copia a copia. Con otros ajustes gana poco | Parte | Sí: S-31 |
+| [Media móvil de los pesos, 2024](https://arxiv.org/abs/2411.18704) | Con respuestas equivocadas a propósito, la media móvil acierta un 65 % y la red normal un 56 %, y queda mejor calibrada. Es con fotos | Casi entero | S-09. Aquí, una versión solo del repaso final no ayudó (M-15) |
+| [Vectores de quién gana a quién, 2024](https://arxiv.org/abs/2409.19325) | Describe a cada jugador con varios números, para casos en que A gana a B, B a C y C a A. Sin datos de tenis en el resumen | Resumen | Parecido a lo ya probado en M-12 y K-12 |
+| [Calidad del saque, 2026](https://arxiv.org/abs/2602.08083) | Mide el saque punto a punto en Wimbledon y el US Open. No dice que mejore quién gana | Resumen | No |
+| [Partido en marcha, 2026](https://arxiv.org/abs/2609.07617) | Con 8.222 partidos de Grand Slam, acierta el 76 % cuando se ha jugado un cuarto del partido | Resumen | No: predice durante el partido |
+| [Por qué se hinchan los resultados, 2026](https://arxiv.org/abs/2611.27978) | En bolsa, tres trampas frecuentes; una es repetir muchas veces y contar solo la mejor | Resumen | Ya se evita: todas las copias cuentan |
+
 ### Proyectos de GitHub
 
 | Proyecto | Qué hace | ¿Sirve aquí? |
@@ -67,7 +92,7 @@ comprobado. Las de la revisión anterior están en el [README](../README.md#fase
 | [atpPredictor](https://github.com/nathanij/atpPredictor) | Dice que sería rentable, sin ninguna cifra | No se puede comprobar |
 
 No se pudieron leer: el estudio de Tennis Abstract sobre el Elo tras un parón, uno sobre lesiones en el tenis y un trabajo de la
-Universidad de Valladolid. Sus páginas no dejan pasar a programas.
+Universidad de Valladolid. En la segunda ronda, uno sobre señales débiles y dos sobre las cuotas del tenis. Sus páginas no dejan pasar a programas.
 
 ## Ideas sin tarea
 
@@ -78,4 +103,4 @@ Universidad de Valladolid. Sus páginas no dejan pasar a programas.
 
 ## Tareas que salen de aquí
 
-De S-20 a S-27, en el [README](../README.md#fase-6-seguir-mejorando).
+De S-20 a S-27 en la primera ronda y de S-28 a S-32 en la segunda, en el [README](../README.md#fase-6-seguir-mejorando).

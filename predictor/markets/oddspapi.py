@@ -1,9 +1,10 @@
 """
 Cuotas con hora de Pinnacle, de cinco casas con licencia en España y de la bet365 internacional, de OddsPapi (tareas V-02, V-05,
-V-07 y R-12 de docs/registro.md).
+V-07, R-12 y S-29 de docs/registro.md).
 
   python -m predictor.markets.oddspapi            # descarga lo que falte (se puede cortar y seguir después)
   python -m predictor.markets.oddspapi --check    # cuánto hay descargado y cuántas consultas quedan este mes
+  python -m predictor.markets.oddspapi --wta      # lo mismo con el tenis femenino, sin la bet365 internacional (S-29)
 
 Hace falta una clave gratuita, en un archivo .env que no se sube a GitHub:  ODDSPAPI_KEY=...
 El plan gratuito da 250 consultas al mes. Pedir la lista de partidos gasta una por cada 9 días; el histórico de precios no
@@ -14,7 +15,7 @@ Tres cosas que hay que saber:
   - La hora de cada precio es la de OddsPapi: puede tardar en ver un cambio de la casa.
   - Sus condiciones prohíben redistribuir los datos: se quedan en odds/, que no se sube.
 
-Salida en odds/oddspapi/: fixtures_<día>.json y prices.jsonl.gz
+Salida en odds/oddspapi/: fixtures_<día>.json, prices.jsonl.gz y prices_wta.jsonl.gz
 """
 import argparse
 import gzip
@@ -27,12 +28,13 @@ import urllib.request
 
 import pandas as pd
 
-from predictor.common import RESERVE_START, ROOT, TABLES
+from predictor.common import RESERVE_START, ROOT, TABLES, WTA_SERVE
 from predictor.markets.kalshi import match_events
 
 API = "https://api.oddspapi.io/v4/"
 DIR = ROOT / "odds" / "oddspapi"
-PRICES = DIR / "prices.jsonl.gz"
+PRICES, PRICES_WTA = DIR / "prices.jsonl.gz", DIR / "prices_wta.jsonl.gz"
+TOURS = {False: (("ATP", "Challenger"), "Men Singles"), True: (("WTA", "WTA 125K"), "Women Singles")}      # ¿femenino?
 TENNIS = 12
 FIRST_DATE = "2026-01-03"          # no hay histórico anterior a 2026
 DAYS = 9                           # días por consulta de partidos (la web admite menos de 10)
@@ -98,17 +100,18 @@ def flip(name):
     return " ".join(reversed(str(name).split(", ", 1)))
 
 
-def tidy_fixtures(raw):
-    """Individuales masculinos ya terminados, ATP y Challenger, anteriores a la reserva final."""
+def tidy_fixtures(raw, wta=False):
+    """Individuales ya terminados de ATP y Challenger, o de WTA y WTA 125, anteriores a la reserva final."""
+    tours, kind = TOURS[wta]
     rows = [{"id": x["fixtureId"], "tour": x["categoryName"], "tournament": x["tournamentName"], "player_A": flip(x["participant1Name"]),
              "player_B": flip(x["participant2Name"]), "start": pd.Timestamp(x.get("trueStartTime") or x["startTime"]).tz_localize(None),
              "real_start": bool(x.get("trueStartTime")), "round": "", "qualifying": False}
-            for x in raw if x["categoryName"] in ("ATP", "Challenger") and "Men Singles" in x["tournamentName"] and x["statusId"] == 2]
+            for x in raw if x["categoryName"] in tours and kind in x["tournamentName"] and x["statusId"] == 2]
     d = pd.DataFrame(rows).drop_duplicates("id")
     return d[d["start"] < pd.Timestamp(RESERVE_START)].sort_values(["start", "id"]).reset_index(drop=True)
 
 
-def load_fixtures(client=None):
+def load_fixtures(client=None, wta=False):
     """Partidos de todos los tramos. Con `client`, pide los que falten (una consulta del cupo cada uno)."""
     raw = []
     for a, b in windows():
@@ -120,7 +123,7 @@ def load_fixtures(client=None):
             DIR.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(got or [], ensure_ascii=False), encoding="utf-8")
         raw += json.loads(path.read_text(encoding="utf-8"))
-    return tidy_fixtures(raw)
+    return tidy_fixtures(raw, wta)
 
 
 def link(fixtures, matches):
@@ -175,8 +178,8 @@ def pending(ids, lines, wanted=HOUSES):
     return [(i, houses) for _, i, houses in sorted(out, key=lambda q: q[0])]
 
 
-def our_matches():
-    m = pd.read_csv(TABLES / "atp_matches_clean.csv", low_memory=False)
+def our_matches(wta=False):
+    m = pd.read_csv((WTA_SERVE.parent if wta else TABLES) / "atp_matches_clean.csv", low_memory=False)
     m = m[(m["tourney_date"] >= "2025-12-20") & (m["tourney_date"] < RESERVE_START) & (m["level_source"] != "futures")]
     return m.reset_index(drop=True)
 
@@ -185,19 +188,22 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="solo cuenta lo que hay")
     ap.add_argument("--limit", type=int, help="consultas que se hacen como mucho")
+    ap.add_argument("--wta", action="store_true", help="el tenis femenino")
     args = ap.parse_args()
-    client = Client(read_key())
-    fixtures = link(load_fixtures(None if args.check else client), our_matches())
+    client, path = Client(read_key()), PRICES_WTA if args.wta else PRICES
+    fixtures = link(load_fixtures(None if args.check else client, args.wta), our_matches(args.wta))
     start = fixtures.set_index("id")["start"]
-    lines = read_lines()
-    todo = pending(start.index, lines) + pending(start.index[start >= ABROAD_FROM], lines, (ABROAD,))
+    lines = read_lines(path)
+    todo = pending(start.index, lines)
+    if not args.wta:
+        todo += pending(start.index[start >= ABROAD_FROM], lines, (ABROAD,))
     main_left = sum(HOUSES[0] in houses for _, houses in todo)
     quota = client.get("account")["subscriptions"][0]
     print(f"{len(start):,} partidos del cuadro principal. Faltan {len(todo):,} consultas; "
           f"las {main_left:,} primeras son las de {HOUSES[0]}. "
           f"Cupo del mes: {quota['request_count']} de {quota['request_limit']}", flush=True)
     if args.check:
-        done = load_prices()
+        done = load_prices(path)
         for house in (*HOUSES, ABROAD):
             print(f"   {house:10s} {sum(house in v for v in done.values()):,}")
         return
@@ -213,7 +219,7 @@ def main():
             continue
         failed = 0
         line = json.dumps({"id": i, "asked": houses, "houses": compact(got, start[i])}, separators=(",", ":")) + "\n"
-        with open(PRICES, "ab") as f:              # cada consulta va entera en un solo bloque: un corte no estropea el archivo
+        with open(path, "ab") as f:              # cada consulta va entera en un solo bloque: un corte no estropea el archivo
             f.write(gzip.compress(line.encode("utf-8")))
         if n % 100 == 0 or n in (main_left, len(todo)):
             pace = (time.monotonic() - began) / n
