@@ -6,7 +6,7 @@ from predictor.betting.paper import DB, Ledger
 from predictor.betting.paper_report import settle
 from predictor.common import newest
 from predictor.data.live import last_warnings, update
-from predictor.web import bookmakers, match, network, odds, player, ranking, reliability, style, tournament
+from predictor.web import bookmakers, comparator, match, network, odds, player, ranking, reliability, style, tournament
 from predictor.web.shared import get_predictor, player_options
 
 
@@ -49,6 +49,7 @@ def pages(pr, date, ids, labels):
 
     return {
         "Pronósticos": [page("Partido", "sports_tennis", None, match.show, pr, ids, labels, default=True),
+                        page("Comparador", "compare_arrows", "comparador", comparator.show),
                         page("Cuotas", "sell", "cuotas", odds.show, pr),
                         page("Torneo", "emoji_events", "torneo", tournament.show, pr, ids, labels)],
         "Jugadores": [page("Ranking Elo", "leaderboard", "ranking", ranking.show, pr, ids),

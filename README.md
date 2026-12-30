@@ -26,7 +26,7 @@ demostraría unas 6 de cada 10 veces.
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures, aprende también de partidos WTA y de cómo queda el marcador, y sabe cómo han visto las casas a cada jugador en sus partidos anteriores (`neural.py`) |
 | Fase actual | **Fase 7: datos nuevos para la red,** terminada: mejora la red femenina y la masculina se queda igual. Ahora, buscar dónde se podría usar legalmente en España. La puerta 2 no se supera y la 3 está pendiente de confirmar: no hay ventaja demostrada en un sitio donde se pueda usar |
-| Siguiente tarea | P-01 y P-02: el comparador de cuotas, lo primero de la [fase 8](#fase-8-un-producto-para-clientes). Después, V-01, en enero de 2027: medir cuánto dinero hay en el tenis de Betfair España durante el Open de Australia. Las fases [6](#fase-6-seguir-mejorando) y [7](#fase-7-datos-nuevos-para-la-red) están terminadas |
+| Siguiente tarea | P-03 y P-04: historial de pronósticos y permiso de los datos, en la [fase 8](#fase-8-un-producto-para-clientes). Después, V-01, en enero de 2027: medir cuánto dinero hay en el tenis de Betfair España durante el Open de Australia. Las fases [6](#fase-6-seguir-mejorando) y [7](#fase-7-datos-nuevos-para-la-red) están terminadas |
 | Trabajo pendiente | Cuatro tareas de la fase 4: V-01, V-03, V-04 y V-08. La reserva final sigue cerrada; las pruebas en papel con partidos nuevos duran unos 8 meses en Betway (V-04) y unos 10 en Kalshi (V-08) |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
@@ -148,7 +148,7 @@ Cada fase termina en una puerta. **Si no se supera, no se pasa a la siguiente.**
 | **4. Confirmación y decisión** | Prueba en vivo (4–7 meses), búsqueda de un operador con licencia en España (margen, límites a quien gana y precios) e informe final con riesgos | La toma el responsable del proyecto. Ningún script apuesta dinero | | |
 | **8. Producto** | Una web para clientes: comparador de cuotas, pronósticos por suscripción y, solo si se demuestra, avisos de valor. [Detalle](#fase-8-un-producto-para-clientes) | Permiso para usar los datos cobrando, historial público y revisión de un abogado, antes del primer cliente | 5 | En curso |
 
-**Orden de lo que queda:** P-01 a P-04, y cuando toquen por fecha, V-01, V-03, V-04 y V-08.
+**Orden de lo que queda:** P-03 y P-04, y cuando toquen por fecha, V-01, V-03, V-04 y V-08.
 Las tareas marcadas como bloqueadas por una puerta también se hacen en este orden, porque son solo simulación.
 
 **Cuándo parar.** Si diez experimentos seguidos de la fase 2 no mejoran a la cuota, se da por descartada la ventaja
@@ -160,7 +160,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: unas 6 horas** (1 de V-01 y V-03 y 5 de la fase 8, sin contar P-07), más la espera de la confirmación en vivo.
+iteración anota el tiempo real para corregirlas. **Total pendiente: unas 5 horas** (1 de V-01 y V-03 y 4 de la fase 8, sin contar P-07), más la espera de la confirmación en vivo.
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -285,14 +285,14 @@ dinero apostando con ella no está demostrado, así que **las dos primeras vías
 
 | Vía | Qué paga el cliente | Cómo está |
 |---|---|---|
-| **1. Comparador de cuotas** (se empieza por aquí) | Saber qué casa legal paga más en cada partido: con la misma apuesta, cobra más si acierta | En curso (P-01 y P-02). Para cobrar faltan cuotas que se puedan usar en un producto de pago |
+| **1. Comparador de cuotas** (se empieza por aquí) | Saber qué casa legal paga más en cada partido: con la misma apuesta, cobra más si acierta | Hecho en local: la mejor casa paga un 3,7 % más que la media (P-01). Para cobrar faltan cuotas que se puedan usar en un producto de pago |
 | **2. Suscripción a pronósticos** | Probabilidades, análisis de cada partido y simulador de torneos | La web ya lo hace; faltan los permisos de los datos |
 | **3. Avisos de valor** | Avisos cuando una casa paga de más | Solo si sale bien la prueba en papel de Betway (V-04), hacia agosto de 2027 |
 
 | ID | Tarea | Criterio de aceptación | Horas | Estado |
 |---|---|---|---:|---|
-| P-01 | **Medir cuánto se gana comparando.** Con precios con hora de cinco casas españolas, cuánto más paga la mejor que la media | El escrito en el registro | 0,3 | `en curso` |
-| P-02 | **El comparador en la web.** Se elige un partido, se ven o se escriben las cuotas de cada casa y dice dónde se cobra más y cuánto más | Funciona con cuotas descargadas y también escritas a mano, sin gastar consultas; con tests y visto en pantalla | 0,7 | `pendiente` |
+| P-01 | **Medir cuánto se gana comparando.** Con precios con hora de cinco casas españolas, cuánto más paga la mejor que la media | El escrito en el registro | 0,3 | **cumple** (real: 0,2 h): la mejor casa paga un 3,7 % ± 0,2 más que la media en hombres y un 3,6 % ± 0,3 en mujeres. De cada 100 € apostados a ciegas se pierden unos 5 € en vez de 7 a 10. Ayuda a perder menos, no a ganar. `reports/comparator_report.txt` |
+| P-02 | **El comparador en la web.** Se elige un partido, se ven o se escriben las cuotas de cada casa y dice dónde se cobra más y cuánto más | Funciona con cuotas descargadas y también escritas a mano, sin gastar consultas; con tests y visto en pantalla | 0,7 | **hecho** (real: 0,3 h): pantalla «Comparador» de la web, solo en local |
 | P-03 | **Historial público.** Cada pronóstico guardado antes del partido y comprobado después, con aciertos y fallos | Ninguna fila se puede cambiar sin que se note, y salen todos, no solo los acertados | 1 | `pendiente`. Ya se guardan pronósticos (S-03); falta la pantalla |
 | P-04 | **Permiso de los datos.** Las dos fuentes principales de partidos no dejan cobrar y OddsPapi no deja redistribuir. Pedir permiso por escrito o elegir otra con licencia y su precio | Una fuente de partidos y otra de cuotas que permitan un producto de pago, por escrito | 0,5 | `pendiente`. Los correos los envía el responsable |
 | P-05 | **La web para clientes:** usuarios, pagos, condiciones y avisos de juego responsable | Revisada por un abogado antes del primer cliente | 2 | `bloqueada` por P-03 y P-04; necesita cuentas y pagos del responsable |
@@ -480,6 +480,7 @@ En tu ordenador se crean además `data/` (datos y tablas), `odds/`, `models/`, `
 | `betting/` | `bookmakers.py` | Con el precio de bet365, la mejor cuota y Betfair Exchange |
 | | `spain.py` | En bwin España: ganador y primer set (V-05), primeros precios y mercados secundarios (V-06) |
 | | `best_price.py` | Al mejor precio de cinco casas españolas (V-07) |
+| | `comparator.py` | En qué casa se cobra más con la misma apuesta, y cuánto se gana comparando (P-01). Lo usa la pantalla «Comparador» |
 | | `correction.py` | Árboles que corrigen la cuota de apertura según el partido (R-03) |
 | | `early.py` | Red + cuota cuando la casa abre (R-02, R-04 y R-05) |
 | | `first_hours.py` | Si el precio de las primeras horas aguanta en cinco casas españolas (R-09) |
