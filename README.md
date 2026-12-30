@@ -8,7 +8,8 @@ hay ventaja real.
 **Hoy todavía no la hay en un sitio donde se pueda usar.** La red ya acierta casi igual que la casa (0,0019 ± 0,0032 de distancia) y le
 añade algo a la cuota (R-02). Sobre el papel, con los precios de salida de bet365, habría ganado un **+19,4 % ± 6,4** sin contar
 los precios que parecen un error (S-01), y la misma regla repite en el tenis femenino, que nunca se había mirado: **+20,8 % ± 6,6** (S-02).
-Pero nadie ha comprobado que esos precios se pudieran coger, y en cinco casas españolas la ganancia **no se demuestra**: +3,5 % ± 15,3 (R-09).
+Esos precios suelen durar lo bastante para cogerlos, pero con precios con hora la ganancia **no se demuestra**: +6,4 % ± 15,7 en la bet365
+internacional (R-12) y +3,5 % ± 15,3 en cinco casas españolas (R-09).
 
 **La otra pista:** en Kalshi, poner una orden algo más barata y esperar, en vez de aceptar el precio que haya (K-09).
 Con precios de 2026, 932 compras simuladas dan un **+7,2 % ± 5,9**, y compran un 1,3 % ± 1,3 más barato que el cierre. Sin la red, la
@@ -124,8 +125,9 @@ se encontraron y lo bien que cuadran los pronósticos de sets y juegos: [docs/mo
 | Apertura de bet365, 2024 – junio de 2026, sin precios raros (S-01) | 1.843 | +19,4 % ± 6,4 |
 | Lo mismo en el tenis femenino (S-02) | 1.879 | +20,8 % ± 6,6 |
 | Cinco casas españolas con precios con hora, enero – junio de 2026 (R-09) | 431 | +3,5 % ± 15,3: no se demuestra |
+| bet365 internacional con precios con hora, marzo – junio de 2026 (R-12) | 326 | +6,4 % ± 15,7: no se demuestra |
 
-El archivo de aperturas no dice a qué hora se publicó cada precio ni si se podía apostar. Con todos los números: [docs/diagnostico.md](docs/diagnostico.md).
+El archivo de aperturas no dice a qué hora se publicó cada precio. En R-12, cuando se vio ese precio, duró más de 15 minutos 9 de cada 10 veces. Con todos los números: [docs/diagnostico.md](docs/diagnostico.md).
 
 ---
 
@@ -141,7 +143,7 @@ Cada fase termina en una puerta. **Si no se supera, no se pasa a la siguiente.**
 | **3. Simulación** | Apuestas en papel, CLV y tamaño de apuesta | 1.000 apuestas simuladas con precios históricos de Kalshi anteriores al partido, restando comisión y diferencial: CLV medio positivo con IC 95 % que excluya el 0 y ROI no negativo | 1,5 | **Pendiente de confirmar** (K-09): 1.098 compras, CLV +1,5 % ± 1,1, ROI +6,3 % ± 5,5, pero sobre precios ya usados. Aceptando el precio que haya, no se supera (B-04) |
 | **4. Confirmación y decisión** | Prueba en vivo (4–7 meses), búsqueda de un operador con licencia en España (margen, límites a quien gana y precios) e informe final con riesgos | La toma el responsable del proyecto. Ningún script apuesta dinero | | |
 
-**Orden de lo que queda:** R-12, S-21, S-22, S-23, S-24, S-08, S-09, S-10, S-11, S-12, S-25, S-26, S-13, S-14, S-15, S-16, S-27, V-01, V-03, V-04.
+**Orden de lo que queda:** S-22, S-23, S-24, S-08, S-09, S-10, S-11, S-12, S-25, S-26, S-13, S-14, S-15, S-16, S-27, V-01, V-03, V-04.
 Las tareas marcadas como bloqueadas por una puerta también se hacen en este orden, porque son solo simulación.
 
 **Cuándo parar.** Si diez experimentos seguidos de la fase 2 no mejoran a la cuota, se da por descartada la ventaja
@@ -175,7 +177,7 @@ después empezar a guardar pruebas reales y después mejorar la red.
 | ID | Tarea | Criterio de aceptación | Horas | Estado |
 |---|---|---|---:|---|
 | S-01 | **Auditar las cuotas de apertura.** ¿La ganancia de R-08 sale de precios de verdad o de errores del archivo: jugadores cambiados de lado, cifras mal copiadas, cuotas imposibles? Se compara la apertura de bet365 con las otras tres casas y con su propio cierre | Se escribe antes qué es sospechoso. Sin esas apuestas, el ROI de R-08 sigue por encima de 0 con IC 95 % en 2022–2023 y en 2024–2026 | 0,5 | **aceptada** (real: 0,2 h): la ganancia aguanta sin los precios raros, +19,4 % ± 6,4: `reports/audit_report.txt` |
-| R-12 | **¿Dura el precio de salida de bet365?** La regla de R-08 con precios con hora de la bet365 internacional | El escrito en el registro | 0,25 | `en curso`: regla escrita; descargando los precios |
+| R-12 | **¿Dura el precio de salida de bet365?** La regla de R-08 con precios con hora de la bet365 internacional | El escrito en el registro | 0,25 | **no cumple** (real: 0,3 h, sin contar la descarga): el precio se podía coger y es un 6,4 % ± 2,3 mejor que el cierre de Pinnacle, pero el ROI no se distingue de 0: +6,4 % ± 15,7. `reports/bet365_report.txt` |
 | S-02 | **La misma regla en el tenis femenino.** El archivo trae unos 66.000 partidos femeninos de 2014 a 2026 con la apertura de bet365, que nunca se han mirado. Es la prueba más limpia que queda de R-08, y además otro mercado | R-08 sin cambiar nada, con una red que no haya visto ese año: ROI, con y sin retiradas, por encima de 0 con IC 95 % en 2022–2023 y en 2024–2026 | 1 | **aceptada** (real: 0,4 h): +25,9 % ± 11,8 y +20,8 % ± 6,6 sin precios raros, en partidos nunca mirados: `reports/women_report.txt`. Ya está en la web (S-19) |
 | S-19 | **Llevar S-02 a la web.** Los avisos de «Cuotas» también para partidos femeninos. Los datos femeninos acaban en junio de 2026: hace falta una fuente gratis que llegue hasta hoy, con licencia que lo permita, y una red femenina lista para predecir | Los datos llegan hasta la última semana jugada y coinciden con los de siempre en los partidos que tienen los dos. La pantalla enseña partidos femeninos con su aviso, y dice hasta qué fecha llegan los datos | 1 | **hecho** (real: 0,3 h): datos femeninos hasta esta semana, red propia y pantalla probada con cuotas reales de la United Cup |
 | S-03 | **Apuntar solos los avisos.** Cada aviso de la pantalla «Cuotas» entra en el registro de papel (B-01), y su cierre y resultado se buscan después. Hoy hay 0 predicciones guardadas antes de un partido | Un aviso de prueba recorre todo el camino, no se apunta dos veces y no se puede cambiar sin que se note | 0,75 | **hecho** (real: 0,2 h): 14 pronósticos reales guardados el 30-12-2026, y los avisos se apuntan y se cierran solos |
@@ -311,6 +313,7 @@ python -m predictor.betting.early                # ¿se equivoca la casa cuando 
 python -m predictor.betting.correction           # árboles que corrigen la cuota de apertura (R-03; ≈ 5 min)
 python -m predictor.betting.first_hours          # ¿aguanta el precio 15 minutos en cinco casas españolas? (R-09)
 python -m predictor.betting.strategy             # la estrategia completa, sobre el papel (R-08; ≈ 5 min)
+python -m predictor.betting.bet365               # ¿dura el precio de salida de la bet365 internacional? (R-12)
 python -m predictor.betting.overpay              # cuotas de los próximos partidos, avisos y apuntarlos en papel (gasta unas 5 consultas)
 python -m predictor.betting.women                # la misma estrategia en el tenis femenino (S-02; la primera vez, 10 min con GPU)
 python -m predictor.betting.audit                # ¿son de verdad los precios de esa estrategia? (S-01)
@@ -411,6 +414,7 @@ En tu ordenador se crean además `data/` (datos y tablas), `odds/`, `models/`, `
 | | `early.py` | Red + cuota cuando la casa abre (R-02, R-04 y R-05) |
 | | `first_hours.py` | Si el precio de las primeras horas aguanta en cinco casas españolas (R-09) |
 | | `strategy.py` | La estrategia completa: señal, valor mínimo y cantidad (R-08) |
+| | `bet365.py` | Si dura el precio de salida de la bet365 internacional (R-12) |
 | | `women.py` | La misma estrategia, sin cambios, en el tenis femenino (S-02) |
 | | `audit.py` | Busca errores en las cuotas de apertura y repite la estrategia sin ellos (S-01) |
 | | `overpay.py` | Qué casa paga de más en los próximos partidos (regla de R-05). Avisa y lo apunta en papel (S-03) |
