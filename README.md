@@ -25,8 +25,8 @@ demostraría unas 6 de cada 10 veces.
 | Estado | 30-12-2026 |
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures, aprende también de partidos WTA y de cómo queda el marcador, y sabe cómo han visto las casas a cada jugador en sus partidos anteriores (`neural.py`) |
-| Fase actual | **Fase 6: seguir mejorando** y buscar dónde se podría usar legalmente en España. La puerta 2 no se supera y la 3 está pendiente de confirmar: no hay ventaja demostrada en un sitio donde se pueda usar |
-| Siguiente tarea | V-01, en enero de 2027: medir cuánto dinero hay en el tenis de Betfair España durante el Open de Australia. La [fase 6](#fase-6-seguir-mejorando) está terminada |
+| Fase actual | **Fase 7: datos nuevos para la red,** terminada: mejora la red femenina y la masculina se queda igual. Ahora, buscar dónde se podría usar legalmente en España. La puerta 2 no se supera y la 3 está pendiente de confirmar: no hay ventaja demostrada en un sitio donde se pueda usar |
+| Siguiente tarea | V-01, en enero de 2027: medir cuánto dinero hay en el tenis de Betfair España durante el Open de Australia. Las fases [6](#fase-6-seguir-mejorando) y [7](#fase-7-datos-nuevos-para-la-red) están terminadas |
 | Trabajo pendiente | Tres tareas de la fase 4: V-01, V-03 y V-04. La reserva final sigue cerrada; la prueba en papel con partidos nuevos (V-04) dura unos 8 meses |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
@@ -125,10 +125,11 @@ se encontraron y lo bien que cuadran los pronósticos de sets y juegos: [docs/mo
 |---|---:|---:|
 | Apertura de bet365, 2024 – junio de 2026, sin precios raros (S-01) | 2.116 | +21,9 % ± 6,3 |
 | Lo mismo en el tenis femenino (S-02) | 2.128 | +17,8 % ± 6,2 |
+| Con la red femenina de T-05, en esos mismos partidos ya vistos (T-16) | 1.939 | +20,5 % ± 6,4 |
 | Cinco casas españolas con precios con hora, enero – junio de 2026 (R-09) | 431 | +3,5 % ± 15,3: no se demuestra |
 | bet365 internacional con precios con hora, marzo – junio de 2026 (R-12) | 326 | +6,4 % ± 15,7: no se demuestra |
 
-Las dos primeras filas son con la red de hoy. Cuando se probó la regla, con la anterior, salieron +19,4 % ± 6,4 y +20,8 % ± 6,6.
+La primera fila es con la red de hoy, y la segunda, con la de S-27. Cuando se probó la regla, con la anterior, salieron +19,4 % ± 6,4 y +20,8 % ± 6,6.
 
 El archivo de aperturas no dice a qué hora se publicó cada precio. En R-12, cuando se vio ese precio, duró más de 15 minutos 9 de cada 10 veces. Con todos los números: [docs/diagnostico.md](docs/diagnostico.md).
 
@@ -253,6 +254,9 @@ al año (ATP y Challenger) que cubre Kalshi. Hace falta porque el histórico no 
 En S-27 funcionó juntar mejoras pequeñas. Aquí se busca información que la red aún no ve, no una red más grande. Cada idea se prueba sobre lo que ya
 se ha quedado; si no ayuda, se vuelve atrás.
 
+**Resultado:** de once ideas, una se queda: las cuotas pasadas de las jugadoras mejoran la red femenina en los tres periodos (T-05). Ninguna mejora la
+masculina en partidos no vistos. Que tantas ideas buenas en otros sitios no sumen nada hace pensar que, con estos datos, esa red está cerca de su tope.
+
 | ID | Tarea | Criterio de aceptación | Horas | Estado |
 |---|---|---|---:|---|
 | T-01 | **Abandonos antes de jugar.** Quien no se presentó a un partido suele estar tocado, y hoy esos partidos se borran | Mejora en 2019–2021 a la red acumulada, de media y en 4 de 5 semillas | 0,6 | **descartada** (real: 0,5 h, con la preparación): −0,1 ± 2,1 diezmilésimas la mejor de las dos formas |
@@ -260,16 +264,17 @@ se ha quedado; si no ayuda, se vuelve atrás.
 | T-03 | **Hándicap y total de juegos** de los partidos anteriores: si la casa esperaba uno igualado o una paliza | El de T-01 | 0,6 | **descartada** (real: 0,2 h): el total no ayuda (−0,8 ± 2,7 diezmilésimas) y con el hándicap empeora (−4,6 ± 3,7) |
 | T-04 | **Practicar adivinando cuotas,** en el ejercicio previo de S-12 | El de T-01 | 0,6 | **descartada** (real: 0,2 h): +1,4 ± 3,4 diezmilésimas, a favor en 3 de 5 semillas; hacían falta 4 |
 | T-05 | **Cuotas pasadas en la red femenina,** que hoy no recibe ninguna | Regla de modelo, en partidos femeninos | 1 | **hecha: mejora la red femenina** (real: 1,2 h) en los tres periodos: +9,9 ± 6,9, +9,2 ± 7,6 y +8,0 ± 6,8 diezmilésimas de log-loss. A la masculina no le ayuda, y sigue sin ellas |
-| T-06 | **Juntar las que ayuden** y compararlas con la red en uso | Regla de modelo | 1 | `pendiente` |
-| T-07 | **Comprobar que no memoriza** y buscar fugas | No crece la distancia entre partidos vistos y no vistos sin mejorar en los no vistos | 0,6 | `pendiente` |
+| T-06 | **Juntar las que ayuden** y compararlas con la red en uso | Regla de modelo | 1 | **no cumple** (real: 0,4 h): la única que quedaba, T-09, da −1,9 ± 3,4 en 2022–2023. La red masculina se queda como estaba |
+| T-07 | **Comprobar que no memoriza** y buscar fugas | No crece la distancia entre partidos vistos y no vistos sin mejorar en los no vistos | 0,6 | **hecha** (real: 0,2 h), para la red femenina de T-05: mejora en los no vistos en los tres periodos y no hay fugas |
 | T-08 | **Investigación a fondo,** salga bien o mal lo anterior: repositorios de redes neuronales con muchas estrellas y papers, buscando detalles concretos que sirvan a esta red | Código o paper leído de verdad, no solo el resumen; qué demuestra y si ya se probó aquí. Al menos cinco ideas nuevas, con umbral y horas, en `docs/investigacion.md` | 1 | **hecha** (real: 0,4 h): 8 repositorios y 16 papers nuevos, con el código mirado; salen seis ideas, de T-09 a T-14, en [docs/investigacion.md](docs/investigacion.md#tercera-ronda-redes-con-muchas-estrellas) |
-| T-09 | **Aprender de los puntos,** no solo de quién gana: qué parte de los puntos al saque ganó cada uno, que tiene mucho menos azar | El de T-01 | 0,5 | **se queda «saque»** en el grupo (real: 0,4 h): +1,8 ± 3,1 diezmilésimas, 4 de 5 semillas. Decide T-06 |
+| T-09 | **Aprender de los puntos,** no solo de quién gana: qué parte de los puntos al saque ganó cada uno, que tiene mucho menos azar | El de T-01 | 0,5 | **descartada en T-06** (real: 0,4 h): +1,8 ± 3,1 diezmilésimas en 2019–2021, pero −1,9 ± 3,4 en 2022–2023 |
 | T-10 | **Aprender de sus propias predicciones:** mezcla del resultado con lo que decía otra copia que no había visto el partido | El de T-01 | 0,6 | **descartada** (real: 0,6 h): −1,7 ± 2,1 y −3,6 ± 4,1 |
 | T-11 | **Muon,** otra forma de ajustar los pesos de la red | El de T-01 | 0,4 | **descartada** (real: 0,2 h): −6,2 ± 6,2 y −21,4 ± 8,5. Empeora |
 | T-12 | **Cómo era cada rival pasado:** sacador, buen restador, joven, en forma. Hoy la red solo sabe su Elo | El de T-01 | 0,5 | **descartada** (real: 0,3 h): −6,1 ± 4,2 y −4,8 ± 4,9. Empeora |
 | T-13 | **Quitar partidos al azar del historial al entrenar,** para que no pueda aprendérselos de memoria | El de T-01 | 0,4 | **descartada** (real: 0,2 h): −1,7 ± 2,7 y −3,2 ± 4,5 |
 | T-14 | **Fijarse mejor en lo reciente** y en la misma superficie al leer el historial | El de T-01 | 0,4 | **descartada** (real: 0,3 h): −1,0 ± 1,6 y −1,3 ± 1,6 |
 | T-15 | **Segunda vuelta** de las que se queden cerca, sobre lo que ya se haya quedado | El de T-01 | 0,4 | **descartada** (real: 0,1 h): solo quedaba repetir T-04, +1,0 ± 3,2 y 2 de 5 semillas |
+| T-16 | **¿Se nota en las apuestas la red femenina nueva?** Repetir S-02 y S-29 sin cambiar nada | Solo informa: son partidos ya vistos | 0,4 | **hecha** (real: 0,5 h): apuesta menos y a mejor precio (en España, de +4,0 a +5,5 % sobre el cierre), pero la ganancia ahí sigue sin demostrarse: +6,8 % ± 10,6 |
 
 ---
 
@@ -330,7 +335,7 @@ python -m predictor.data.live                    # pone los datos al día, sin e
 python -m predictor.pipeline --live              # lo mismo y, después, cierra las apuestas en papel
 python -m predictor.pipeline --skip-download     # usa los datos ya descargados
 python -m predictor.data.wta                     # solo los partidos femeninos con los que aprenden las redes (≈ 1,5 min)
-python -m predictor.model.train_neural --wta     # solo la red de los partidos femeninos (≈ 4 min con GPU)
+python -m predictor.model.train_neural --wta     # solo la red de los partidos femeninos (≈ 9 min con GPU)
 python -m predictor.pipeline --no-neural         # sin red neuronal: predice la regresión logística
 python -m streamlit run app.py                   # interfaz web en http://localhost:8501
 python -m predictor.markets.market_analysis      # diagnóstico frente al mercado; con --candidate, cuánto añade otro modelo
@@ -340,7 +345,7 @@ python -m predictor.betting.simulator            # simulación realista en Kalsh
 python -m predictor.betting.resting_orders       # lo mismo, poniendo órdenes y esperando (K-09)
 python -m predictor.betting.paper show           # apuestas en papel: ver, añadir (add) y comprobar (verify)
 python -m predictor.betting.paper_report         # cierra las apuestas en papel y escribe el informe semanal (≈ 1 min)
-python -m predictor.markets.opening              # cuotas de apertura y cierre, 2014-2026, unidas a nuestros partidos
+python -m predictor.markets.opening              # cuotas de apertura y cierre, 2014-2026, unidas a nuestros partidos; después, repite add_features, add_serve_stats y wta
 python -m predictor.betting.early                # ¿se equivoca la casa cuando abre?
 python -m predictor.betting.correction           # árboles que corrigen la cuota de apertura (R-03; ≈ 5 min)
 python -m predictor.betting.first_hours          # ¿aguanta el precio 15 minutos en cinco casas españolas? (R-09)
@@ -466,7 +471,8 @@ Nada de este proyecto puede apostar dinero: `betting/` solo simula y apunta en p
 estado actual y se compara con el del rival. Es la media de cinco redes, y P(A gana) = 1 − P(B gana) por construcción.
 Aprende de partidos masculinos y femeninos a la vez, con una señal que dice de qué circuito es cada uno, y termina con dos
 pasadas solo por los masculinos (`neural_final`, la que usa la web). `neural_wta` es igual, pero esas dos pasadas son solo por
-los femeninos: por ahora únicamente se usa en la pantalla «Cuotas».
+los femeninos, y conoce además las cuotas pasadas de cada jugadora (T-05), que a la masculina no le ayudan. Por ahora únicamente se usa
+en la pantalla «Cuotas».
 
 **Cómo se dibuja.** `predictor/visual/` pinta lo que la red calcula de verdad en una imagen, en una página que se puede girar
 ([docs/red_neuronal.html](docs/red_neuronal.html), descárgala y ábrela en el navegador), en la pantalla «La red en vivo» y dentro de

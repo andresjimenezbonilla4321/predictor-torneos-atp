@@ -14,7 +14,8 @@ usar desde aquí. Las mujeres se añadieron con S-29, también antes de abrir na
   leerla unas 20 horas antes del partido y no se sabe si sus precios seguían ahí.
 - **Cuándo:** con la cuota de una casa y la red se estima el cierre. Se entra en el primer momento, con 3 horas o más de antelación, en
   que ese cierre da valor y 15 minutos después lo sigue dando en la misma casa. Se paga ese segundo precio, 1 unidad por partido.
-- **Con qué:** los pesos de cuota y red sacados de datos hasta 2025, y la red en uso. Desde el 30-12-2026 es la de S-27; las cifras de abajo son con la anterior.
+- **Con qué:** los pesos de cuota y red sacados de datos hasta 2025, y la red en uso. Desde el 30-12-2026 es la de S-27 y, en mujeres, la de T-05; las cifras de abajo son con las anteriores.
+  La femenina nueva apuesta un 17 % menos en España y un 9 % menos en bet365 (T-16), así que habrá algo menos de apuestas de las esperadas.
 - **Se miran dos cosas,** cada una con su respuesta: si el precio pagado es mejor que el cierre de Pinnacle sin margen, y si se gana
   dinero, con y sin retiradas. **Solo la segunda sería una ventaja demostrada;** la primera sola es una buena señal.
 
