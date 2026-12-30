@@ -26,10 +26,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import numpy as np
 import pandas as pd
 
 from predictor.common import RESERVE_START, ROOT, TABLES, WTA_SERVE
-from predictor.markets.kalshi import match_events
+from predictor.markets.kalshi import match_events, place, tokens
 
 API = "https://api.oddspapi.io/v4/"
 DIR = ROOT / "odds" / "oddspapi"
@@ -127,9 +128,18 @@ def load_fixtures(client=None, wta=False):
 
 
 def link(fixtures, matches):
-    """Añade `row`, la posición de cada partido en `matches`, y deja solo los del cuadro principal que se han encontrado."""
+    """
+    Añade `row`, la posición de cada partido en `matches`, y deja solo los del cuadro principal que se han encontrado. Si dos jugadores
+    se cruzan dos semanas seguidas, el nombre del torneo evita confundir la previa de una con el cuadro de la otra.
+    """
     d = fixtures.assign(row=match_events(fixtures, matches).to_numpy())
     d = d[d["row"] >= 0]
+    words = {t: set(tokens(t)) for t in matches["tourney_name"].unique()}
+    day = pd.to_datetime(matches.groupby("tourney_name")["tourney_date"].max())
+    linked = matches["tourney_name"].to_numpy()[d["row"]]
+    wrong = [not (p := place(t)) & words[got] and any(p & w and abs((s - day[n]).days) <= 16 for n, w in words.items())
+             for t, s, got in zip(d["tournament"], d["start"], linked)]
+    d = d[~np.array(wrong, dtype=bool)]
     d = d[matches["is_qualifying"].to_numpy()[d["row"]] == 0]
     return d.drop_duplicates("row", keep="last").reset_index(drop=True)
 

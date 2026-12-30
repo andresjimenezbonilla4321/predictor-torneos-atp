@@ -32,7 +32,6 @@ from predictor.markets.oddspapi import SIDES, WINNER, Client, compact, read_key
 
 MAX_DELAY = pd.Timedelta(days=3)          # un partido puede retrasarse por lluvia
 MAX_EARLY = pd.Timedelta(hours=12)
-OTHER_NAME = {"French Open": "Roland Garros"}     # torneos que en nuestros datos se llaman de otra forma
 MIN_GROUPS = 10                           # torneos necesarios para dar un intervalo de confianza
 
 
@@ -122,25 +121,35 @@ def pinnacle_close(client, bet):
     return p if bet["first"] else 1 - p
 
 
+def find_ours(games, folder):
+    """
+    {índice: quién ganó (`first`: el jugador A, el B o None si no se jugó) y cómo} de los partidos que ya están en nuestros datos al día.
+    games: columnas A, B, start (UTC) y tournament. El torneo tiene que coincidir, para no coger otro partido reciente de los mismos.
+    """
+    if folder is None:
+        return {}
+    out, start = {}, games["start"].map(lambda t: naive(t) if pd.Timestamp(t).tzinfo else pd.Timestamp(t))
+    m = pd.read_csv(folder / "atp_matches_clean.csv", low_memory=False, parse_dates=["tourney_date"])
+    m = m[m["tourney_date"] >= start.min() - pd.Timedelta(days=21)].reset_index(drop=True)
+    words = [set(kalshi.tokens(t)) for t in m["tourney_name"]]
+    for i, r in games.iterrows():
+        here = m[[bool(kalshi.place(r["tournament"]) & w) for w in words]].reset_index(drop=True)
+        e = pd.DataFrame([{"player_A": r["A"], "player_B": r["B"], "start": start[i], "round": "", "qualifying": False}])
+        k = kalshi.match_events(e, here).iloc[0] if len(here) else -1
+        if k >= 0:
+            like = [kalshi.same_player(kalshi.tokens(r[p]), kalshi.tokens(here.at[k, "winner_name"])) for p in "AB"]
+            void = "W/O" in str(here.at[k, "score"])
+            out[i] = {"first": None if void else like[0] > like[1],
+                      "how": "no se jugó" if void else "retirada" if here.at[k, "is_retirement"] else "jugado"}
+    return out
+
+
 def our_results(bets):
     """{fila de la apuesta: lo que paga por unidad} de los partidos que ya están en nuestros datos al día."""
     out = {}
     for wta, g in bets.groupby("wta"):
-        folder = newest(wta=bool(wta))
-        if folder is None:
-            continue
-        m = pd.read_csv(folder / "atp_matches_clean.csv", low_memory=False, parse_dates=["tourney_date"])
-        m = m[m["tourney_date"] >= g["start"].map(naive).min() - pd.Timedelta(days=21)].reset_index(drop=True)
-        for bet in g.to_dict("records"):
-            place = OTHER_NAME.get(bet["tournament"], bet["tournament"]).split(",")[0]
-            words = set(kalshi.tokens(place)) - {"atp", "wta", "challenger"}
-            here = m[[bool(words & set(kalshi.tokens(t))) for t in m["tourney_name"]]].reset_index(drop=True)
-            e = pd.DataFrame([{"player_A": bet["pick"], "player_B": bet["rival"], "start": naive(bet["start"]), "round": "",
-                               "qualifying": False}])
-            i = kalshi.match_events(e, here).iloc[0] if len(here) else -1
-            if i >= 0:
-                like = [kalshi.same_player(kalshi.tokens(bet[k]), kalshi.tokens(here.at[i, "winner_name"])) for k in ("pick", "rival")]
-                out[bet["row"]] = 1.0 if "W/O" in str(here.at[i, "score"]) else bet["odds"] * (like[0] > like[1])
+        found = find_ours(g.rename(columns={"pick": "A", "rival": "B"}), newest(wta=bool(wta)))
+        out |= {g.at[i, "row"]: 1.0 if r["first"] is None else g.at[i, "odds"] * r["first"] for i, r in found.items()}
     return out
 
 

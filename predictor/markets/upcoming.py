@@ -90,6 +90,13 @@ def quota(client):
     return q["request_count"], q["request_limit"]
 
 
+def next_games(client, tours=TOURS, now=None):
+    """Los individuales de los próximos DAYS días que ya tienen cuotas. Gasta una consulta."""
+    now = now or pd.Timestamp.now(tz="UTC").tz_localize(None)
+    return tidy(client.get("fixtures", sportId=TENNIS, statusId=0, **{
+        "from": f"{now:%Y-%m-%dT%H:%M:%SZ}", "to": f"{now + pd.Timedelta(days=DAYS):%Y-%m-%dT%H:%M:%SZ}"}), tours, now)
+
+
 def download(client, houses, tours=TOURS, now=None, say=lambda text: None):
     """Pide los partidos y las cuotas de cada casa, y lo guarda. RuntimeError si no queda cupo o la web no responde."""
     now = now or pd.Timestamp.now(tz="UTC").tz_localize(None)
@@ -97,8 +104,7 @@ def download(client, houses, tours=TOURS, now=None, say=lambda text: None):
     if limit - used < 1:
         raise RuntimeError(f"No quedan consultas este mes ({used} de {limit}). El cupo vuelve el día 1")
     say("Buscando los próximos partidos…")
-    games = tidy(client.get("fixtures", sportId=TENNIS, statusId=0, **{
-        "from": f"{now:%Y-%m-%dT%H:%M:%SZ}", "to": f"{now + pd.Timedelta(days=DAYS):%Y-%m-%dT%H:%M:%SZ}"}), tours, now)
+    games = next_games(client, tours, now)
     parts, houses = groups(games), [*houses, REFERENCE]
     if limit - used < cost(len(houses), len(parts)):
         raise RuntimeError(f"Hacen falta {cost(len(houses), len(parts))} consultas y quedan {limit - used}. Elige menos casas o circuitos")

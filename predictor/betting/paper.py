@@ -105,6 +105,8 @@ class Ledger:
             rows = self._rows(con)
             if kind == "settle":
                 check_settle(data, rows, now)
+            if kind == "results":
+                check_results(data, rows, now)
             problems = self._problems(rows)
             if problems:
                 raise ValueError("El registro está alterado y no se escribe en él: " + "; ".join(problems))
@@ -158,6 +160,22 @@ def check_settle(data, rows, now):
         raise ValueError(f"La apuesta de la fila {data['bet']} ya está cerrada")
     if datetime.fromisoformat(data["start"]) > now:
         raise ValueError("El partido todavía no ha empezado")
+
+
+def check_results(data, rows, now):
+    """El resultado de un pronóstico se apunta una sola vez y con el partido ya empezado."""
+    games = lambda want: (g for _, _, kind, d, _ in rows if kind == want for g in json.loads(d)["games"])
+    start, done = {}, {g["fixture"] for g in games("results")}
+    for g in games("forecasts"):
+        start.setdefault(g["fixture"], g["start"])
+    for g in data["games"]:
+        if g["fixture"] not in start:
+            raise ValueError(f"No hay ningún pronóstico del partido {g['fixture']}")
+        if g["fixture"] in done:
+            raise ValueError(f"El partido {g['fixture']} ya tiene resultado")
+        if datetime.fromisoformat(start[g["fixture"]]) > now:
+            raise ValueError(f"El partido {g['fixture']} todavía no ha empezado")
+        done.add(g["fixture"])
 
 
 def same_bet(a, b):

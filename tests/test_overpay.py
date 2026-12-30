@@ -223,7 +223,8 @@ def test_an_alert_goes_all_the_way_in_the_paper_ledger(tmp_path, monkeypatch):
                                         for h, p in ((1, 9.), (5, q))]}}
     history = {"bookmakers": {"pinnacle": {"markets": {"121": {"outcomes": {"121": side(1.5), "122": side(3.0)}}}}}}
     monkeypatch.setattr(paper_report, "Client", lambda key: SimpleNamespace(get=lambda path, **q: history))
-    old = {"tourney_date": "2026-12-28", "round": "F", "is_qualifying": 0, "score": "6-1 6-1", "winner_name": "Iga Swiatek",
+    old = {"tourney_date": "2026-12-28", "round": "F", "is_qualifying": 0, "is_retirement": 0, "score": "6-1 6-1",
+           "winner_name": "Iga Swiatek",
            "loser_name": "Coco Gauff", "tourney_name": "United Cup"}
     later = at + timedelta(days=3)
     pd.DataFrame([old]).to_csv(tmp_path / "atp_matches_clean.csv", index=False)

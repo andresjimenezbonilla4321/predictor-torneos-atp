@@ -259,6 +259,10 @@ def load_events(tours=("atp", "challenger"), open_reserve=False, unplayed=False)
     return close_reserve(d[cols].sort_values(["start", "event_ticker"]), "start", open_reserve).reset_index(drop=True)
 
 
+OTHER_NAME = {"French Open": "Roland Garros"}     # torneos que en nuestros datos se llaman de otra forma
+COMMON = {"atp", "wta", "challenger", "open", "cup", "international"}       # no distinguen un torneo de otro
+
+
 def tokens(name):
     text = unicodedata.normalize("NFKD", str(name)).encode("ascii", "ignore").decode().lower().replace("'", "")
     return [t for t in "".join(c if c.isalpha() else " " for c in text).split() if len(t) > 1]
@@ -271,6 +275,13 @@ def same_player(a, b):
     if not common or not (a[-1] in common or b[-1] in common) or (a[-1] != b[-1] and share <= 0.5):
         return 0.0
     return share
+
+
+def place(tournament):
+    """Las palabras que distinguen a un torneo: {"brisbane"} en «ATP Brisbane, Australia Men Singles»."""
+    name = tournament.split(",")[0].removesuffix(" Men Singles").removesuffix(" Women Singles")
+    words = {w for w in tokens(name) if not any(c.isdigit() for c in w)}
+    return next((set(tokens(new)) for old, new in OTHER_NAME.items() if set(tokens(old)) <= words), words - COMMON or words)
 
 
 def match_events(events, matches):

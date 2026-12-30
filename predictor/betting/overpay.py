@@ -67,16 +67,14 @@ def surface_of(tournament, tour, matches):
     return None
 
 
-def board(snapshot, pr, surfaces, rule="A", now=None, women=None):
+def predictions(games, pr, surfaces, now, women=None):
     """
-    Una fila por partido con cuotas: lo que dice la red, las cuotas de cada casa y la apuesta que más paga de más. `surfaces` da
-    la superficie de cada torneo, y `women` es el predictor de los partidos femeninos; sin él, no salen. Devuelve también los
-    partidos en los que no se reconoce a algún jugador.
+    Lo que dice la red de los partidos que no han empezado, una fila por partido. `surfaces` da la superficie de cada torneo, y `women`
+    es el predictor de los partidos femeninos; sin él, no salen. Devuelve también los partidos en los que no se reconoce a algún jugador.
     """
-    now = now or pd.Timestamp.now(tz="UTC").tz_localize(None)
     people, unknown, rows = {False: People(pr)} | ({True: People(women)} if women else {}), [], []
-    for g in snapshot["games"]:
-        if g["id"] in snapshot["prices"] and pd.Timestamp(g["start"]) > now:
+    for g in games:
+        if pd.Timestamp(g["start"]) > now:
             mixed = g["tournament"] == MIXED
             for wta in (False, True) if mixed else (g["tour"] in WOMEN,):
                 a, b = (people[wta].find(g[f"player_{s}"]) if wta in people else None for s in "AB")
@@ -96,6 +94,15 @@ def board(snapshot, pr, surfaces, rule="A", now=None, women=None):
     for (surface, best_of, tour, wta), g in d.groupby(["surface", "best_of", "tour", "wta"]):
         d.loc[g.index, "net"] = (women if wta else pr).pairs_proba(list(zip(g["a"], g["b"])), surface, best_of,
                                                                    is_main=int(tour in ("ATP", "WTA")))
+    return d, unknown
+
+
+def board(snapshot, pr, surfaces, rule="A", now=None, women=None):
+    """`predictions` de los partidos con cuotas, con las de cada casa y la apuesta que más paga de más."""
+    now = now or pd.Timestamp.now(tz="UTC").tz_localize(None)
+    d, unknown = predictions([g for g in snapshot["games"] if g["id"] in snapshot["prices"]], pr, surfaces, now, women)
+    if d.empty:
+        return d, unknown
     can_bet = [h for h in snapshot["houses"] if h != REFERENCE]
     nothing = [np.nan, np.nan]
     x = np.array([[snapshot["prices"][i].get(h, nothing)[:2] for h in (*can_bet, REFERENCE)] for i in d["id"]], dtype=float)
@@ -112,6 +119,28 @@ def board(snapshot, pr, surfaces, rule="A", now=None, women=None):
     return d, unknown
 
 
+def save(ledger, d, seen, models, prices=None):
+    """
+    Guarda en el registro el pronóstico de los partidos de `d` que no lo tenían, y devuelve cuántos. La primera cuota que se ve de cada
+    uno va en otra fila: no se puede redistribuir, y así las de los pronósticos se podrán publicar enteras y comprobar.
+    """
+    rows = {kind: ledger.read(kind) for kind in ("forecasts", "prices")}
+    games = [g for x in rows.values() if len(x) for games in x["games"] for g in games]
+    known, priced = {g["fixture"] for g in games if "net" in g}, {g["fixture"] for g in games if "prices" in g}
+    new = d[~d["id"].isin(known)]
+    if len(new):
+        ledger.append("forecasts", {
+            "seen": seen, "models": {str(bool(w)): model_version(models[w]) for w in new["wta"].unique()},
+            "games": [{"fixture": r.id, "A": r.player_A, "B": r.player_B, "start": r.start.tz_localize("UTC").isoformat(timespec="minutes"),
+                       "net": round(r.net, 4), "wta": bool(r.wta), "tournament": r.tournament, "surface": r.surface,
+                       "best_of": int(r.best_of)} for r in new.itertuples()]})
+    found = [{"fixture": i, "prices": {h: p[:2] for h, p in prices[i].items()}} for i in d["id"] if i not in priced and prices.get(i)
+             ] if prices else []
+    if found:
+        ledger.append("prices", {"seen": seen, "games": found})
+    return len(new)
+
+
 def record(ledger, d, snapshot, models):
     """
     Apunta en papel los avisos de `d` y el pronóstico de los partidos que no tenían, y devuelve cuántos avisos. `models` es
@@ -119,15 +148,11 @@ def record(ledger, d, snapshot, models):
     """
     if d.empty:
         return 0
-    bets, before = ledger.read("bet"), ledger.read("forecasts")
+    bets = ledger.read("bet")
     known = set(bets["fixture"].dropna()) if "fixture" in bets else set()
-    seen = {g["fixture"] for games in before["games"] for g in games} if len(before) else set()
     start = {r.id: r.start.tz_localize("UTC").isoformat(timespec="minutes") for r in d.itertuples()}
     versions = {bool(wta): model_version(models[wta]) for wta in d["wta"].unique()}
-    new = [{"fixture": r.id, "A": r.player_A, "B": r.player_B, "start": start[r.id], "net": round(r.net, 4), "wta": bool(r.wta),
-            "prices": {h: p[:2] for h, p in snapshot["prices"][r.id].items()}} for r in d.itertuples() if r.id not in seen]
-    if new:
-        ledger.append("forecasts", {"seen": snapshot["time"], "games": new, "models": {str(k): v for k, v in versions.items()}})
+    save(ledger, d, snapshot["time"], models, snapshot["prices"])
     n = 0
     for r in d[d["alert"] & ~d["id"].isin(known)].sort_values("start").itertuples():
         stake = next_stake(ledger, 1 / r.fair, r.odds, r.start.tz_localize("UTC"))

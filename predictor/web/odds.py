@@ -68,13 +68,16 @@ def ask(last, women):
                  f"referencia. {dates}")
 
 
+def known_surfaces(games):
+    """{torneo: superficie de su última edición, o None}."""
+    return {name: surface_of(name, tour, load_matches(wta=tour in upcoming.WOMEN))
+            for name, tour in dict.fromkeys((g["tournament"], g["tour"]) for g in games)}
+
+
 def choose_surfaces(last):
     """{torneo: superficie}. Sale de la última edición; si el torneo es nuevo, se puede elegir."""
-    found, new = {}, []
-    for name, tour in dict.fromkeys((g["tournament"], g["tour"]) for g in last["games"]):
-        found[name] = surface_of(name, tour, load_matches(wta=tour in upcoming.WOMEN))
-        if found[name] not in SURFACES.values():
-            new.append(name)
+    found = known_surfaces(last["games"])
+    new = [name for name, surface in found.items() if surface not in SURFACES.values()]
     if new:
         with st.expander(f"Torneos sin superficie conocida: {len(new)}. Se cuentan como pista dura si no la cambias"):
             for name in new:

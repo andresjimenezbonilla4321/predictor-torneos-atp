@@ -28,3 +28,6 @@ __pycache__/
 
 # neuralT y lo que necesita para compilarse (predictor/visual/neuralt/build.py)
 /external/
+
+# Borradores de correos y otros papeles del responsable
+/privado/
