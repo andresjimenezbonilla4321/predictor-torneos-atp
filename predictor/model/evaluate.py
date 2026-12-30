@@ -7,7 +7,7 @@ Evaluación única del proyecto: todas las decisiones se toman con las cifras de
 
 Reglas que aplica siempre:
   - Los modelos se comparan en los mismos partidos, por pares y con IC 95 %.
-  - Las retiradas se quitan al entrenar y se mantienen al evaluar, en todos los años.
+  - Las retiradas cuentan al evaluar. La red también aprende de ellas (S-21); la regresión logística, no.
   - La reserva final (desde RESERVE_START) queda fuera salvo con --open-reserve. Solo sirve una vez por puerta.
 
 Entrada : predictions_neural.csv, model_dataset.csv, cuotas (compare_odds.py), atp_matches_serve.csv y data/wta/ (--yearly)
@@ -128,9 +128,9 @@ def candidate_report(say, path):
 
 # ------------------------------- año a año -------------------------------
 def yearly_rows(k, year):
-    """Partidos para entrenar (años anteriores, sin retiradas) y para evaluar (el año, con retiradas)."""
+    """Partidos para entrenar (los años anteriores) y para evaluar (el año, sin la reserva final)."""
     y = k["tourney_date"].dt.year
-    train = (y < year) & (k["is_retirement"] == 0)
+    train = y < year
     test = (y == year) & (k["tourney_date"] < pd.Timestamp(RESERVE_START))
     return np.where(train)[0], np.where(test)[0]
 
@@ -167,7 +167,8 @@ def _run_year(year):
                         "is_retirement"]].copy()
     out.insert(0, "year", year)
     out["elo"] = 1 / (1 + 10 ** (-(k["elo_w"] - k["elo_l"]).to_numpy()[test] / 400))
-    out["logistic"] = logistic_winner_proba(data["diffs"], dates, tune, test)
+    ended = tune[(k["is_retirement"] == 0).to_numpy()[tune]]      # la logística no aprende de las retiradas
+    out["logistic"] = logistic_winner_proba(data["diffs"], dates, ended, test)
     out["neural"] = NeuralModel.fit(data, train, when, tune).winner_proba(data, test, calibrated=False)
     return out
 
