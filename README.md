@@ -24,8 +24,8 @@ demostraría unas 6 de cada 10 veces.
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures, aprende también de partidos WTA y de cómo queda el marcador, y sabe cómo han visto las casas a cada jugador en sus partidos anteriores (`neural.py`) |
 | Fase actual | **Fase 6: seguir mejorando** y buscar dónde se podría usar legalmente en España. La puerta 2 no se supera y la 3 está pendiente de confirmar: no hay ventaja demostrada en un sitio donde se pueda usar |
-| Siguiente tarea | S-07, de la [fase 6](#fase-6-seguir-mejorando): cuánto duda la red |
-| Trabajo pendiente | La fase 6 (6,9 horas) y tres tareas de la 4: V-01, en enero de 2027, V-03 y V-04. La reserva final sigue cerrada; la confirmación en vivo cuesta 4–7 meses |
+| Siguiente tarea | S-18, de la [fase 6](#fase-6-seguir-mejorando): investigar a fondo, porque han fallado cuatro seguidas |
+| Trabajo pendiente | La fase 6 (6,4 horas) y tres tareas de la 4: V-01, en enero de 2027, V-03 y V-04. La reserva final sigue cerrada; la confirmación en vivo cuesta 4–7 meses |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo un partido entre Alcaraz y Sinner con los datos hasta diciembre de 2026: lee los últimos partidos de cada jugador y la señal avanza de neurona en neurona hasta la probabilidad final](docs/red_neuronal.webp)
@@ -141,7 +141,7 @@ Cada fase termina en una puerta. **Si no se supera, no se pasa a la siguiente.**
 | **3. Simulación** | Apuestas en papel, CLV y tamaño de apuesta | 1.000 apuestas simuladas con precios históricos de Kalshi anteriores al partido, restando comisión y diferencial: CLV medio positivo con IC 95 % que excluya el 0 y ROI no negativo | 1,5 | **Pendiente de confirmar** (K-09): 1.098 compras, CLV +1,5 % ± 1,1, ROI +6,3 % ± 5,5, pero sobre precios ya usados. Aceptando el precio que haya, no se supera (B-04) |
 | **4. Confirmación y decisión** | Prueba en vivo (4–7 meses), búsqueda de un operador con licencia en España (margen, límites a quien gana y precios) e informe final con riesgos | La toma el responsable del proyecto. Ningún script apuesta dinero | | |
 
-**Orden de lo que queda:** R-12, S-07, S-08, S-09, S-10, S-11, S-12, S-13, S-14, S-15, S-16, S-18, V-01, V-03, V-04.
+**Orden de lo que queda:** R-12, S-18, S-08, S-09, S-10, S-11, S-12, S-13, S-14, S-15, S-16, V-01, V-03, V-04.
 Las tareas marcadas como bloqueadas por una puerta también se hacen en este orden, porque son solo simulación.
 
 **Cuándo parar.** Si diez experimentos seguidos de la fase 2 no mejoran a la cuota, se da por descartada la ventaja
@@ -153,7 +153,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: 7,9 horas** (6,9 de la fase 6 y 1 de V-01 y V-03), más la espera de la confirmación en vivo.
+iteración anota el tiempo real para corregirlas. **Total pendiente: 7,4 horas** (6,4 de la fase 6 y 1 de V-01 y V-03), más la espera de la confirmación en vivo.
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -169,7 +169,7 @@ Las tareas de las fases 0 a 5, ya hechas, están en [docs/tareas.md](docs/tareas
 
 ### Fase 6: seguir mejorando
 
-Quedan **6,9 horas** estimadas de trabajo autónomo. Van en orden de lo que más puede cambiar las cosas: primero saber si la ganancia de R-08 es de verdad,
+Quedan **6,4 horas** estimadas de trabajo autónomo. Van en orden de lo que más puede cambiar las cosas: primero saber si la ganancia de R-08 es de verdad,
 después empezar a guardar pruebas reales y después mejorar la red.
 
 | ID | Tarea | Criterio de aceptación | Horas | Estado |
@@ -182,7 +182,7 @@ después empezar a guardar pruebas reales y después mejorar la red.
 | S-04 | **Cuándo gastar las 250 consultas del mes.** Con los precios con hora de 2026, a qué horas conviene mirar para ver más avisos a tiempo | Un horario que vea más avisos que mirar siempre a la misma hora, con IC 95 % que excluya el 0 | 0,5 | **descartada** (real: 0,1 h): un horario especial no ve más que mirar cada mañana, que ya ve la mitad de los avisos |
 | S-05 | **Aprender también de la cuota de cierre.** Hoy la red aprende de quién ganó: un 1 o un 0 con mucho azar. El cierre dice cuánto favorito era cada uno. Se entrena con una mezcla de los dos, solo en partidos pasados | Regla de modelo | 1,25 | **descartada** (real: 0,3 h): +1,9 ± 2,5 diezmilésimas en 2022–2023, no se distingue de cero |
 | S-06 | **La red entera, mirando el precio.** Parte de la cuota de apertura y aprende solo cuánto se equivoca, leyendo los 96 partidos. En R-03 solo veía datos resumidos | Mejora a la mezcla de R-02 en log-loss, con la regla de modelo | 1,25 | **descartada** (real: 0,2 h): en 2019–2021 ninguna de las tres formas mejora a la mezcla de cuota y red |
-| S-07 | **Cuánto duda la red.** Si sus cinco copias no se ponen de acuerdo, ¿se equivoca más? Si es así, se acerca a la cuota o se apuesta menos | Mejor log-loss de cuota + red, o más ROI con el mismo dinero, con la regla de modelo | 0,5 | `pendiente` |
+| S-07 | **Cuánto duda la red.** Si sus cinco copias no se ponen de acuerdo, ¿se equivoca más? Si es así, se acerca a la cuota o se apuesta menos | Mejor log-loss de cuota + red, o más ROI con el mismo dinero, con la regla de modelo | 0,5 | **descartada** (real: 0,1 h): la duda entre copias no dice dónde se equivoca la red, ni sirve para apostar mejor |
 | S-08 | **Dar más peso a los partidos recientes** al entrenar, y probar cada cuánto conviene entrenarla otra vez | Regla de modelo | 0,5 | `pendiente` |
 | S-09 | **Media de pesos** (EMA y SWA) durante el entrenamiento: una red más estable por el mismo precio | Regla de modelo | 0,5 | `pendiente` |
 | S-10 | **Cómo entró cada jugador en el torneo:** previa, invitación, repescado o ranking protegido, que delata a quien vuelve de una lesión. El dato ya está en las tablas; antes se comprueba que no se rellenó después | Regla de modelo | 0,5 | `pendiente` |
