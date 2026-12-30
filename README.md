@@ -262,6 +262,7 @@ se ha quedado; si no ayuda, se vuelve atrás.
 | T-05 | **Cuotas pasadas en la red femenina,** que hoy no recibe ninguna | Regla de modelo, en partidos femeninos | 1 | `pendiente` |
 | T-06 | **Juntar las que ayuden** y compararlas con la red en uso | Regla de modelo | 1 | `pendiente` |
 | T-07 | **Comprobar que no memoriza** y buscar fugas | No crece la distancia entre partidos vistos y no vistos sin mejorar en los no vistos | 0,6 | `pendiente` |
+| T-08 | **Investigación a fondo,** salga bien o mal lo anterior: repositorios de redes neuronales con muchas estrellas y papers, buscando detalles concretos que sirvan a esta red | Código o paper leído de verdad, no solo el resumen; qué demuestra y si ya se probó aquí. Al menos cinco ideas nuevas, con umbral y horas, en `docs/investigacion.md` | 1 | `pendiente` |
 
 ---
 
