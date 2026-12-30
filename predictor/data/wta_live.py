@@ -1,5 +1,5 @@
 """
-Continúa los partidos femeninos (parados en junio de 2026) hasta hoy, para poder predecir los que vienen (tarea S-19 del README).
+Continúa los partidos femeninos (parados en junio de 2026) hasta hoy, para poder predecir los que vienen (tarea S-19 de docs/registro.md).
 
   - Circuito WTA: TennisMyLife, como en el masculino (tennismylife.py). Usa los mismos identificadores de jugadora que Sackmann.
   - WTA 125, ITF y previas de la WTA: Valuebetennis (CC BY 4.0), tomado del proyecto Tennis History Data. Solo trae el día, la

@@ -13,7 +13,7 @@ Propiedades:
     en la fuente y delatan quién acabó teniendo éxito (fuga de datos). Solo entran como diferencias A - B,
     que valen 0 cuando falta el dato de uno de los dos.
   - Aprende con partidos masculinos y femeninos a la vez y al final se afina solo con los masculinos (tarea K-06 del
-    README). Los femeninos no se predicen.
+    README). Para predecir los femeninos hay otra copia, neural_wta, afinada con ellos.
   - Mientras entrena aprende también cómo queda el marcador (primer set, sets, juegos y diferencia de juegos), porque
     así acierta mejor quién gana (tarea M-10). Esas salidas solo sirven para entrenar: no están bien calibradas (M-08).
 

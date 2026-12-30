@@ -77,7 +77,7 @@ def remove_margin(odd_a, odd_b, method="shin"):
       proportional: reparte el margen en proporción a la probabilidad.
       power:        p = (1/cuota)^k, con k tal que sumen 1. Carga más margen a los no favoritos.
       shin:         supone que una parte de quien apuesta tiene información privilegiada (Shin, 1993). También carga más
-                    margen a los no favoritos. Es el que mejor predice y el que se usa (tarea K-02 del README).
+                    margen a los no favoritos. Es el que mejor predice y el que se usa (tarea K-02 de docs/registro.md).
     """
     a, b = 1 / np.asarray(odd_a, dtype=float), 1 / np.asarray(odd_b, dtype=float)
     if method == "proportional":

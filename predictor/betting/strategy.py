@@ -1,5 +1,5 @@
 """
-La estrategia completa, sobre el papel: qué se apuesta, dónde, cuándo y cuánto (tarea R-08 del README).
+La estrategia completa, sobre el papel: qué se apuesta, dónde, cuándo y cuánto (tarea R-08 de docs/registro.md).
 
   python -m predictor.betting.strategy          # ≈ 5 minutos, sin GPU; antes: python -m predictor.markets.opening
 
@@ -57,7 +57,7 @@ def roi(b, wide=1.0):
 
 
 def passes(b, wide=1.0):
-    """El umbral del README: ROI por encima de 0, con y sin retiradas."""
+    """El umbral del registro: ROI por encima de 0, con y sin retiradas."""
     return all(m - h > 0 for m, h in (roi(b, wide), roi(b[~b["retired"]], wide)))
 
 

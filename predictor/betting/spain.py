@@ -1,5 +1,5 @@
 """
-¿Se puede ganar a bwin España? Apuestas simuladas en ganador y primer set (tarea V-05 del README), en los primeros precios y
+¿Se puede ganar a bwin España? Apuestas simuladas en ganador y primer set (tarea V-05 de docs/registro.md), en los primeros precios y
 en los mercados secundarios (V-06).
 
   python -m predictor.betting.spain

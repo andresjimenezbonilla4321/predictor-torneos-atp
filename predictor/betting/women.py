@@ -1,5 +1,5 @@
 """
-La estrategia de apertura, sin cambiar nada, en el tenis femenino (tarea S-02 del README).
+La estrategia de apertura, sin cambiar nada, en el tenis femenino (tarea S-02 de docs/registro.md).
 
   python -m predictor.betting.women          # la primera vez, ≈ 10 minutos con GPU; después, segundos
 

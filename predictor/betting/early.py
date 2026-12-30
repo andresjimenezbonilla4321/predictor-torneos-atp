@@ -1,5 +1,6 @@
 """
-¿Se equivoca la casa cuando abre? Red + cuota de apertura, 2015 - 7 jun. 2026, ATP y Challenger (tareas R-02, R-04, R-05 y R-10 del README).
+¿Se equivoca la casa cuando abre? Red + cuota de apertura, 2015 - 7 jun. 2026, ATP y Challenger
+(tareas R-02, R-04, R-05 y R-10 de docs/registro.md).
 
   python -m predictor.betting.early             # ≈ 1 minuto; antes: python -m predictor.markets.opening
 

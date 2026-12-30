@@ -1,5 +1,5 @@
 """
-Cuotas de apertura y de cierre de cuatro casas, 2014-2026, ATP y Challenger, unidas a nuestros partidos (tarea R-01 del README).
+Cuotas de apertura y de cierre de cuatro casas, 2014-2026, ATP y Challenger, unidas a nuestros partidos (tarea R-01 de docs/registro.md).
 
   python -m predictor.markets.opening             # descarga lo que falte (55 MB), une los partidos y lo comprueba (≈ 2 min)
 

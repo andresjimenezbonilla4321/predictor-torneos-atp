@@ -4,10 +4,10 @@ Descarga partidos, jugadores y rankings ATP.
 Fuentes:
   - Hasta junio de 2026, datos de Jeff Sackmann (licencia CC BY-NC-SA 4.0) desde el espejo
     'Aneeshers/tennis-sackmann-archive', que ya no cambia: se guarda en data/raw/sackmann/ y no se vuelve a bajar.
-    Incluye los Futures (M15 y M25), que solo sirven de historial: no se predicen ni se evalúan (tarea M-06 del README).
+    Incluye los Futures (M15 y M25), que solo sirven de historial: no se predicen ni se evalúan (tarea M-06 de docs/registro.md).
   - Con --live, además, TennisMyLife (tennismylife.py) desde esa fecha, para predecir partidos actuales, y Kalshi
     (kalshi.py) para saber quién ganó las previas de Challenger y los Futures, que TennisMyLife no trae. No es la opción
-    por defecto: de esos partidos falta el marcador y eso empeora algo las predicciones (tarea D-01 del README).
+    por defecto: de esos partidos falta el marcador y eso empeora algo las predicciones (tarea D-01 de docs/registro.md).
 
 Salida: atp_matches.csv, atp_players.csv, atp_rankings.csv
 

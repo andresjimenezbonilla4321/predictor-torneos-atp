@@ -1,5 +1,5 @@
 """
-¿Dónde se equivoca la cuota de apertura? Árboles que corrigen la mezcla de cuota y red según el partido (tarea R-03 del README).
+¿Dónde se equivoca la cuota de apertura? Árboles que corrigen la mezcla de cuota y red según el partido (tarea R-03 de docs/registro.md).
 
   python -m predictor.betting.correction        # ≈ 5 minutos, sin GPU; antes: python -m predictor.markets.opening
 

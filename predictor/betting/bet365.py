@@ -1,5 +1,5 @@
 """
-¿Dura el precio de salida de bet365 lo bastante para cogerlo? La regla de R-08 con precios con hora (tarea R-12 del README).
+¿Dura el precio de salida de bet365 lo bastante para cogerlo? La regla de R-08 con precios con hora (tarea R-12 de docs/registro.md).
 
   python -m predictor.betting.bet365        # antes: python -m predictor.markets.oddspapi
 

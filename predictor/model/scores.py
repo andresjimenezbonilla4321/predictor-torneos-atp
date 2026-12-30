@@ -1,5 +1,5 @@
 """
-Primer set, sets, hándicap y total de juegos, a partir del marcador que aprende la red (tarea M-13 del README).
+Primer set, sets, hándicap y total de juegos, a partir del marcador que aprende la red (tarea M-13 de docs/registro.md).
 
 La red dice cómo quedaría el marcador si gana cada uno (neural.SCORES). Aquí se juntan los dos casos según la probabilidad de
 que gane cada jugador, así que todo cuadra con quién gana. Vale para partidos que se terminan: con retirada, las casas suelen

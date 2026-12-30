@@ -1,5 +1,5 @@
 """
-Prepara los partidos femeninos (WTA e ITF), con los que la red aprende además de los masculinos (tarea K-06 del README).
+Prepara los partidos femeninos (WTA e ITF), con los que la red aprende además de los masculinos (tarea K-06 de docs/registro.md).
 
   python -m predictor.data.wta             # ≈ 1,5 min; la primera vez descarga los datos
   python -m predictor.data.wta --refresh   # vuelve a descargarlos

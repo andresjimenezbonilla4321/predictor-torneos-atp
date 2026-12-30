@@ -1,7 +1,7 @@
 """
 Diagnóstico frente al mercado: qué sabe la cuota, qué añade el modelo y qué cuesta apostar.
 
-  python -m predictor.markets.market_analysis                        # reproduce el diagnóstico del README
+  python -m predictor.markets.market_analysis                        # reproduce docs/diagnostico.md
   python -m predictor.markets.market_analysis --candidate otro.csv   # cuánto añade otro modelo (formato de predictions_neural.csv)
 
 Usa los partidos del circuito principal con cuota. Todo lo que se ajusta se ajusta con 2022-2023 y se examina en

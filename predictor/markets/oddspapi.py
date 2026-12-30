@@ -1,6 +1,6 @@
 """
 Cuotas con hora de Pinnacle, de cinco casas con licencia en España y de la bet365 internacional, de OddsPapi (tareas V-02, V-05,
-V-07 y R-12 del README).
+V-07 y R-12 de docs/registro.md).
 
   python -m predictor.markets.oddspapi            # descarga lo que falte (se puede cortar y seguir después)
   python -m predictor.markets.oddspapi --check    # cuánto hay descargado y cuántas consultas quedan este mes

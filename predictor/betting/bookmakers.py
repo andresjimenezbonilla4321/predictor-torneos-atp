@@ -1,5 +1,5 @@
 """
-¿Gana la red si se apuesta a mejor precio? Repite las apuestas simuladas con el precio de cada casa (tarea K-07 del README).
+¿Gana la red si se apuesta a mejor precio? Repite las apuestas simuladas con el precio de cada casa (tarea K-07 de docs/registro.md).
 
   python -m predictor.betting.bookmakers
 

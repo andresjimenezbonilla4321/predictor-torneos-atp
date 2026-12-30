@@ -1,5 +1,5 @@
 """
-¿La ganancia de la estrategia sale de precios de verdad o de errores del archivo de cuotas? (tarea S-01 del README)
+¿La ganancia de la estrategia sale de precios de verdad o de errores del archivo de cuotas? (tarea S-01 de docs/registro.md)
 
   python -m predictor.betting.audit          # ≈ 1 minuto, sin GPU; antes: python -m predictor.markets.opening
 
