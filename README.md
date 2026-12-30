@@ -26,7 +26,7 @@ demostraría unas 6 de cada 10 veces.
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures, aprende también de partidos WTA y de cómo queda el marcador, y sabe cómo han visto las casas a cada jugador en sus partidos anteriores (`neural.py`) |
 | Fase actual | **Fase 7: datos nuevos para la red,** terminada: mejora la red femenina y la masculina se queda igual. Ahora, buscar dónde se podría usar legalmente en España. La puerta 2 no se supera y la 3 está pendiente de confirmar: no hay ventaja demostrada en un sitio donde se pueda usar |
-| Siguiente tarea | V-01, en enero de 2027: medir cuánto dinero hay en el tenis de Betfair España durante el Open de Australia. Las fases [6](#fase-6-seguir-mejorando) y [7](#fase-7-datos-nuevos-para-la-red) están terminadas |
+| Siguiente tarea | P-01 y P-02: el comparador de cuotas, lo primero de la [fase 8](#fase-8-un-producto-para-clientes). Después, V-01, en enero de 2027: medir cuánto dinero hay en el tenis de Betfair España durante el Open de Australia. Las fases [6](#fase-6-seguir-mejorando) y [7](#fase-7-datos-nuevos-para-la-red) están terminadas |
 | Trabajo pendiente | Cuatro tareas de la fase 4: V-01, V-03, V-04 y V-08. La reserva final sigue cerrada; las pruebas en papel con partidos nuevos duran unos 8 meses en Betway (V-04) y unos 10 en Kalshi (V-08) |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
@@ -146,8 +146,9 @@ Cada fase termina en una puerta. **Si no se supera, no se pasa a la siguiente.**
 | **2. Mercado** | Precios con hora y combinación en dos etapas | Cuota + modelo supera a la cuota sola, con IC 95 % que excluya el 0 | 6 | **No superada** en el circuito principal (K-03), ni por segmentos (K-04), ni en WTA (K-06), ni con mejores precios (K-07, K-11), ni en el primer set (K-08). Con el precio de apertura de Kalshi sí mejora (K-05) |
 | **3. Simulación** | Apuestas en papel, CLV y tamaño de apuesta | 1.000 apuestas simuladas con precios históricos de Kalshi anteriores al partido, restando comisión y diferencial: CLV medio positivo con IC 95 % que excluya el 0 y ROI no negativo | 1,5 | **Pendiente de confirmar** (K-09): 1.091 compras, CLV +1,6 % ± 1,1, ROI +8,9 % ± 5,6, pero sobre precios ya usados. Aceptando el precio que haya, no se supera (B-04) |
 | **4. Confirmación y decisión** | Prueba en vivo (4–7 meses), búsqueda de un operador con licencia en España (margen, límites a quien gana y precios) e informe final con riesgos | La toma el responsable del proyecto. Ningún script apuesta dinero | | |
+| **8. Producto** | Una web para clientes: comparador de cuotas, pronósticos por suscripción y, solo si se demuestra, avisos de valor. [Detalle](#fase-8-un-producto-para-clientes) | Permiso para usar los datos cobrando, historial público y revisión de un abogado, antes del primer cliente | 5 | En curso |
 
-**Orden de lo que queda:** V-01, V-03, V-04 y V-08.
+**Orden de lo que queda:** P-01 a P-04, y cuando toquen por fecha, V-01, V-03, V-04 y V-08.
 Las tareas marcadas como bloqueadas por una puerta también se hacen en este orden, porque son solo simulación.
 
 **Cuándo parar.** Si diez experimentos seguidos de la fase 2 no mejoran a la cuota, se da por descartada la ventaja
@@ -159,7 +160,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: 1 hora** (V-01 y V-03), más la espera de la confirmación en vivo.
+iteración anota el tiempo real para corregirlas. **Total pendiente: unas 6 horas** (1 de V-01 y V-03 y 5 de la fase 8, sin contar P-07), más la espera de la confirmación en vivo.
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -276,6 +277,35 @@ masculina en partidos no vistos. Que tantas ideas buenas en otros sitios no sume
 | T-14 | **Fijarse mejor en lo reciente** y en la misma superficie al leer el historial | El de T-01 | 0,4 | **descartada** (real: 0,3 h): −1,0 ± 1,6 y −1,3 ± 1,6 |
 | T-15 | **Segunda vuelta** de las que se queden cerca, sobre lo que ya se haya quedado | El de T-01 | 0,4 | **descartada** (real: 0,1 h): solo quedaba repetir T-04, +1,0 ± 3,2 y 2 de 5 semillas |
 | T-16 | **¿Se nota en las apuestas la red femenina nueva?** Repetir S-02 y S-29 sin cambiar nada | Solo informa: son partidos ya vistos | 0,4 | **hecha** (real: 0,5 h): apuesta menos y a mejor precio (en España, de +4,0 a +5,5 % sobre el cierre), pero la ganancia ahí sigue sin demostrarse: +6,8 % ± 10,6 |
+
+### Fase 8: un producto para clientes
+
+El objetivo es un proyecto profesional con varias formas de ganar dinero, para que no dependa de una sola. Lo que ya funciona es la predicción; que se gane
+dinero apostando con ella no está demostrado, así que **las dos primeras vías sirven al cliente aunque la tercera falle.**
+
+| Vía | Qué paga el cliente | Cómo está |
+|---|---|---|
+| **1. Comparador de cuotas** (se empieza por aquí) | Saber qué casa legal paga más en cada partido: con la misma apuesta, cobra más si acierta | En curso (P-01 y P-02). Para cobrar faltan cuotas que se puedan usar en un producto de pago |
+| **2. Suscripción a pronósticos** | Probabilidades, análisis de cada partido y simulador de torneos | La web ya lo hace; faltan los permisos de los datos |
+| **3. Avisos de valor** | Avisos cuando una casa paga de más | Solo si sale bien la prueba en papel de Betway (V-04), hacia agosto de 2027 |
+
+| ID | Tarea | Criterio de aceptación | Horas | Estado |
+|---|---|---|---:|---|
+| P-01 | **Medir cuánto se gana comparando.** Con precios con hora de cinco casas españolas, cuánto más paga la mejor que la media | El escrito en el registro | 0,3 | `en curso` |
+| P-02 | **El comparador en la web.** Se elige un partido, se ven o se escriben las cuotas de cada casa y dice dónde se cobra más y cuánto más | Funciona con cuotas descargadas y también escritas a mano, sin gastar consultas; con tests y visto en pantalla | 0,7 | `pendiente` |
+| P-03 | **Historial público.** Cada pronóstico guardado antes del partido y comprobado después, con aciertos y fallos | Ninguna fila se puede cambiar sin que se note, y salen todos, no solo los acertados | 1 | `pendiente`. Ya se guardan pronósticos (S-03); falta la pantalla |
+| P-04 | **Permiso de los datos.** Las dos fuentes principales de partidos no dejan cobrar y OddsPapi no deja redistribuir. Pedir permiso por escrito o elegir otra con licencia y su precio | Una fuente de partidos y otra de cuotas que permitan un producto de pago, por escrito | 0,5 | `pendiente`. Los correos los envía el responsable |
+| P-05 | **La web para clientes:** usuarios, pagos, condiciones y avisos de juego responsable | Revisada por un abogado antes del primer cliente | 2 | `bloqueada` por P-03 y P-04; necesita cuentas y pagos del responsable |
+| P-06 | **Avisos de valor** para clientes | V-04 cumple precio y ganancia | 0,5 | `bloqueada` por V-04 |
+| P-07 | **Mejorar el modelo a la vez,** con datos nuevos y otros deportes: retocar la red ya casi no la mejora | Regla de modelo, o la que se escriba para cada deporte | | `pendiente`. Primero, buscar datos de fútbol con cuotas que se puedan usar |
+
+**Reglas con los clientes**
+
+- **No se promete que ganen.** Lo mejor que hay en casas españolas es el tenis femenino: la cuota sale un 5,5 % ± 2,0 mejor que el cierre de Pinnacle, pero la
+  ganancia es +6,8 % ± 10,6, que aún podría ser cero (T-16).
+- **Sin comisión de las casas** por llevarles jugadores: a menudo pagan más cuanto más pierde el cliente.
+- **Una ventaja se gasta si la usan muchos:** la cuota baja y las casas limitan a quien gana. Antes de vender avisos hay que medir a cuántos sirven.
+- **Solo casas con licencia en España,** y solo para mayores de edad.
 
 ---
 
