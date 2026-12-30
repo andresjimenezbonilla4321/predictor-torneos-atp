@@ -1,11 +1,12 @@
 """
-Cuotas de apertura y de cierre de cuatro casas, 2014-2026, ATP y Challenger, unidas a nuestros partidos (tarea R-01 de docs/registro.md).
+Cuotas de apertura y de cierre de cuatro casas, 2014-2026, unidas a nuestros partidos: ATP y Challenger (tarea R-01 de docs/registro.md) y,
+si están preparados (wta.py), los femeninos (S-02 y T-05).
 
-  python -m predictor.markets.opening             # descarga lo que falte (55 MB), une los partidos y lo comprueba (≈ 2 min)
+  python -m predictor.markets.opening             # descarga lo que falte (55 MB), une los partidos y lo comprueba (≈ 1 min)
 
 Fuente : Kaggle, «Tennis Results and Betting Odds», sacado de TennisExplorer. Sin licencia clara: solo para investigar, sin
          redistribuirlo. Los partidos de la reserva final se quitan al leer.
-Salida : odds/opening/matched.csv.gz, una fila por partido, con la cuota del ganador (w) y del perdedor (l)
+Salida : odds/opening/matched.csv.gz y matched_wta.csv.gz, una fila por partido, con la cuota del ganador (w) y del perdedor (l)
 
 Cuidado: no dice a qué hora se publicó cada cuota de apertura, y cada casa abre a una distinta. En hándicap y total, la línea
 es la del cierre, también para la cuota de apertura. La apertura de Betfair no sirve: es de cuando aún no había nadie.
@@ -15,12 +16,12 @@ import zipfile
 
 import pandas as pd
 
-from predictor.common import ROOT, TABLES, close_reserve
+from predictor.common import ROOT, TABLES, WTA_SERVE, close_reserve
 from predictor.markets.kalshi import ROUNDS, match_events
 
 URL = "https://www.kaggle.com/api/v1/datasets/download/alimoh89/tennis-results-and-betting-odds-20142025"
 DIR = ROOT / "odds" / "opening"
-ZIP, MATCHED = DIR / "tennis.zip", DIR / "matched.csv.gz"
+ZIP, MATCHED, MATCHED_WTA = DIR / "tennis.zip", DIR / "matched.csv.gz", DIR / "matched_wta.csv.gz"
 INSIDE = "tennis_matches_2014_2026/tennis_matches_2014_2026.csv"
 HOUSES = {"b365": "bet365", "lad": "Ladbrokes", "uni": "Unibet", "bf": "Betfair"}
 STAGES = {"open": "_opening", "close": ""}
@@ -98,22 +99,30 @@ def load(path=MATCHED):
     return close_reserve(close_reserve(d[d["same_winner"]], "start"), "tourney_date").reset_index(drop=True)
 
 
-def main():
-    download()
-    with zipfile.ZipFile(ZIP) as z, z.open(INSIDE) as f:
-        odds = tidy(pd.read_csv(f, low_memory=False))
-    m = pd.read_csv(TABLES / "atp_matches_clean.csv", low_memory=False, parse_dates=["tourney_date"],
+def build(raw, tour, folder, path):
+    """Une las cuotas de un circuito con los partidos de `folder`, las guarda en `path` y enseña cuántas ha encontrado."""
+    odds = tidy(raw, tour)
+    m = pd.read_csv(folder / "atp_matches_clean.csv", low_memory=False, parse_dates=["tourney_date"],
                     usecols=KEY + ["tourney_date", "winner_name", "loser_name", "is_qualifying", "level_source"])
     m = close_reserve(m[(m["level_source"] != "futures") & (m["tourney_date"] >= "2013-12-10")], "tourney_date")
     d = link(odds, m)
-    d.to_csv(MATCHED, index=False)
+    d.to_csv(path, index=False)
 
     ours = m[(m["is_qualifying"] == 0) & (m["tourney_date"] >= "2015")].merge(d[KEY + ["same_winner"]], on=KEY, how="left")
-    print(f"Filas con cuotas: {len(odds):,} | unidas: {len(d):,} | mismo ganador: {d['same_winner'].mean():.2%}")
+    print(f"\n{tour} | filas con cuotas: {len(odds):,} | unidas: {len(d):,} | mismo ganador: {d['same_winner'].mean():.2%}")
     print("Parte de nuestros partidos con cuota, por año:")
     print(ours["same_winner"].notna().groupby([ours["tourney_date"].dt.year, ours["level_source"]]).mean().unstack().round(3).to_string())
     has = d[[c for c in d if c.endswith("_w") and "_win_" in c]].notna().mean()
-    print("Con cuota de cada casa:", {k: round(v, 2) for k, v in has.items()})
+    print("Con cuota de cada casa:", {k: round(v, 2) for k, v in has.items()}, flush=True)
+
+
+def main():
+    download()
+    with zipfile.ZipFile(ZIP) as z, z.open(INSIDE) as f:
+        raw = pd.read_csv(f, low_memory=False)
+    build(raw, "ATP", TABLES, MATCHED)
+    if WTA_SERVE.exists():
+        build(raw, "WTA", WTA_SERVE.parent, MATCHED_WTA)
 
 
 if __name__ == "__main__":

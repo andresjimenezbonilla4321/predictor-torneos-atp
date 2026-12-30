@@ -46,3 +46,24 @@ def test_decides_only_when_there_are_enough_bets(monkeypatch):
     assert forward.decision(good)[1].endswith("-> CUMPLE") and forward.decision(bad)[1].endswith("no cumple")
     late = pd.concat([bad, _bets(5000, 5)])                # las que llegan después de la decisión no la cambian
     assert forward.decision(late)[1] == forward.decision(bad)[1]
+
+
+def test_the_frozen_women_network_never_sees_prices(tmp_path, monkeypatch):
+    """Aprendió sin las cuotas pasadas de las jugadoras (T-05): los datos nuevos las traen, pero la prueba no se las enseña."""
+    from predictor.model import neural
+    m = pd.DataFrame({**dict.fromkeys(forward.KEY, 1), "tourney_date": ["2027-01-04"], "level_source": "main", "winner_name": "A",
+                      "loser_name": "B", "is_retirement": 0, "score": "6-0 6-0", "best_of": 3, "market_w": 50.0, "market_l": -50.0,
+                      "market_n_w": 9.0, "market_n_l": 9.0, "market_gap_w": 80.0})
+    m.to_csv(tmp_path / "atp_matches_serve.csv", index=False)
+    seen = {}
+
+    class Net:
+        def winner_proba(self, data, rows, calibrated):
+            return [.5] * len(rows)
+
+    monkeypatch.setattr(neural, "prepare", lambda x, wta: (seen.update({wta: x}), x, None))
+    for wta in (False, True):
+        forward.games(wta, Net(), folder=tmp_path)
+    assert (seen[True][["market_w", "market_l", "market_n_w", "market_n_l"]] == 0).all(axis=None)
+    assert seen[True]["market_gap_w"].isna().all()
+    assert seen[False]["market_gap_w"].tolist() == [80.0]

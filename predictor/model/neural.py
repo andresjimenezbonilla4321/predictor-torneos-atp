@@ -244,15 +244,22 @@ def join(a, b):
     return out | {c: np.concatenate([a[c], b[c]]) for c in ("w", "l", "ctx", "diffs", "day", "surf", "score")}
 
 
-def prepare_training(m):
+def without_prices(m):
+    """Los mismos partidos, sin lo que dicen las cuotas pasadas de nadie."""
+    return m.assign(market_w=0.0, market_l=0.0, market_n_w=0.0, market_n_l=0.0, market_gap_w=np.nan)
+
+
+def prepare_training(m, women_prices=False):
     """
     Datos para entrenar: los partidos masculinos (m) y, a continuación, los femeninos. En la tabla de partidos, is_wta
-    los distingue. El historial final es solo el masculino.
+    los distingue. El historial final es solo el masculino. women_prices: con las cuotas pasadas de las jugadoras, que mejoran
+    la red femenina pero no la masculina (T-05).
     """
     if not WTA_SERVE.exists():
         raise SystemExit("Faltan los partidos femeninos: ejecuta python -m predictor.data.wta")
     data, k, history = prepare(m, practice=True)
-    data_w, k_w, _ = prepare(pd.read_csv(WTA_SERVE, low_memory=False, parse_dates=["tourney_date"]), wta=True, practice=True)
+    women = pd.read_csv(WTA_SERVE, low_memory=False, parse_dates=["tourney_date"])
+    data_w, k_w, _ = prepare(women if women_prices else without_prices(women), wta=True, practice=True)
     return join(data, data_w), pd.concat([k.assign(is_wta=False), k_w.assign(is_wta=True)], ignore_index=True), history
 
 

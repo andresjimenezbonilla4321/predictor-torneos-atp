@@ -10,12 +10,11 @@ limpia que repetir los masculinos. Se copia la regla de R-08 tal cual:
 Solo cambia la red: la misma, entrenada con los dos circuitos y afinada al final con el femenino (como en K-06). Con partidos
 hasta 2021 predice 2022-2023, y hasta 2023 predice 2024 - 7 jun. 2026.
 
-Entrada : odds/opening/tennis.zip (opening.py), data/wta/ (wta.py) y lo mismo que early.py
-Salida  : odds/opening/matched_wta.csv.gz | data/wta/predictions_wta.csv | women_report.txt
+Entrada : odds/opening/matched_wta.csv.gz (opening.py), data/wta/ (wta.py) y lo mismo que early.py
+Salida  : data/wta/predictions_wta.csv | women_report.txt
 """
 import os
 import sys
-import zipfile
 
 import numpy as np
 import pandas as pd
@@ -23,29 +22,13 @@ import pandas as pd
 from predictor.betting import early
 from predictor.betting.audit import MIN_VALUE, suspicious
 from predictor.betting.strategy import HEAD, HOUSE, PERIODS, bets, describe, during, passes
-from predictor.common import REPORTS, TABLES, WTA_SERVE, close_reserve, to_predict
+from predictor.common import REPORTS, TABLES, WTA_SERVE
 from predictor.markets import opening
-from predictor.markets.opening import KEY
+from predictor.markets.opening import KEY, MATCHED_WTA
 from predictor.model.evaluate import loss, paired
 
-MATCHED = opening.DIR / "matched_wta.csv.gz"
 PREDICTIONS = WTA_SERVE.parent / "predictions_wta.csv"
 LAST_SEEN = {"decidir": 2021, "confirmar": 2023}          # último año con el que aprende la red de cada periodo
-
-
-def link_odds():
-    """Une las cuotas femeninas con nuestros partidos, igual que opening.py con los masculinos."""
-    opening.download()
-    with zipfile.ZipFile(opening.ZIP) as z, z.open(opening.INSIDE) as f:
-        odds = opening.tidy(pd.read_csv(f, low_memory=False), "WTA")
-    m = pd.read_csv(WTA_SERVE.parent / "atp_matches_clean.csv", low_memory=False, parse_dates=["tourney_date"],
-                    usecols=KEY + ["tourney_date", "winner_name", "loser_name", "is_qualifying", "level_source"])
-    m = close_reserve(m[(m["level_source"] != "futures") & (m["tourney_date"] >= "2021-12-10")], "tourney_date")
-    d = opening.link(odds[odds["start"] >= "2021-12-20"], m)
-    d.to_csv(MATCHED, index=False)
-    ours = m[to_predict(m) & (m["tourney_date"] >= "2022")].merge(d[[*KEY, "same_winner"]], on=KEY, how="left")
-    print(f"Partidos femeninos unidos: {len(d):,} | mismo ganador en las dos fuentes: {d['same_winner'].mean():.2%}")
-    print(ours["same_winner"].notna().groupby([ours["tourney_date"].dt.year, ours["level_source"]]).mean().unstack().round(3).to_string())
 
 
 def train():
@@ -53,7 +36,7 @@ def train():
     from predictor.data.build_model_dataset import assign_split
     from predictor.model.neural import NeuralModel, prepare_training
     m = pd.read_csv(TABLES / "atp_matches_serve.csv", low_memory=False, parse_dates=["tourney_date"])
-    data, k, _ = prepare_training(m)
+    data, k, _ = prepare_training(m, women_prices=True)
     year, wta = k["tourney_date"].dt.year.to_numpy(), k["is_wta"].to_numpy()
     when = (k["tourney_date"].dt.year + k["tourney_date"].dt.day_of_year / 365.0).to_numpy()
     known = assign_split(k["tourney_date"]) != "reserva"
@@ -97,11 +80,11 @@ def main():
         print(t, flush=True)
         lines.append(str(t))
 
-    if not MATCHED.exists():
-        link_odds()
+    if not MATCHED_WTA.exists():
+        raise SystemExit("Faltan las cuotas femeninas: ejecuta python -m predictor.markets.opening")
     if not PREDICTIONS.exists():
         train()
-    d = early.table(pd.read_csv(PREDICTIONS), opening.load(MATCHED))
+    d = early.table(pd.read_csv(PREDICTIONS), opening.load(MATCHED_WTA))
     men = early.table()
     rest, p = early.others(d, HOUSE, "open"), signal(d, men)
     bad = np.logical_or(*suspicious(d[f"{HOUSE}_open"], rest, d[f"{HOUSE}_close"]))

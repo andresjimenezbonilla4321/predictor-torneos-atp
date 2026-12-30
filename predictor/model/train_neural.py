@@ -2,6 +2,7 @@
 Entrena la red neuronal (neural.py) y la compara con la regresión logística en los mismos partidos.
 
   0. Une los partidos masculinos y los femeninos (wta.py): aprende de todos y se afina solo con los masculinos.
+     La femenina ve además las cuotas pasadas de las jugadoras (T-05).
   1. Entrena con 2005-2021, mide en validación (2022-2023) y ajusta ahí la calibración.
   2. Entrena con 2005-2023 y examina en test (2024 hasta la reserva final, que no se toca).
   3. Entrena con todos los datos y guarda el modelo para partidos futuros: uno afinado con los masculinos y otro con los femeninos.
@@ -11,7 +12,7 @@ Entrada : atp_matches_serve.csv, data/wta/atp_matches_serve.csv (wta.py), model_
 Salida  : models/neural_train.pt, neural_trainval.pt, neural_final.pt, neural_wta.pt | state/sequences.pkl
           predictions_neural.csv (validación y test) | train_neural_report.txt
 
-Ejecutar:  python -m predictor.model.train_neural           (≈ 35 min con GPU; bastante más sin ella)
+Ejecutar:  python -m predictor.model.train_neural           (≈ 40 min con GPU; bastante más sin ella)
            python -m predictor.model.train_neural --wta     (solo la red femenina, ≈ 9 min)
 """
 import os
@@ -52,7 +53,7 @@ def main():
         lines.append(str(t))
 
     m = pd.read_csv(TABLES / "atp_matches_serve.csv", low_memory=False, parse_dates=["tourney_date"])
-    data, k, history = prepare_training(m)
+    data, k, history = prepare_training(m, women_prices=True)
     atp = ~k["is_wta"].to_numpy()
     split = assign_split(k["tourney_date"])
     years = (k["tourney_date"].dt.year + k["tourney_date"].dt.day_of_year / 365.0).to_numpy()
@@ -64,6 +65,7 @@ def main():
     if "--wta" in sys.argv:
         print("Guardado: models/neural_wta.pt")
         return
+    data = prepare_training(m)[0]
     save_state("sequences", history)
     say(f"RED NEURONAL CON SECUENCIAS | entrenada en {DEVICE}")
 

@@ -651,3 +651,34 @@ def test_futures_debut_and_weight():
     plain, _ = run_elo(m)
     gain = lambda o: o["elo_w"][1] - o["elo_w"][0]
     assert gain(out) == pytest.approx(PARAMS["futures_weight"] * gain(plain)) and state["first"] == {1: 1300.0, 2: 1300.0, 3: 1500.0}
+
+
+def test_women_prices_reach_only_their_network(tmp_path, monkeypatch):
+    """Las cuotas pasadas de las jugadoras ayudan a la red femenina y no a la masculina (T-05): hay que pedirlas."""
+    from predictor.model import neural
+    m = _toy_matches()
+    m.to_csv(tmp_path / "wta.csv", index=False)
+    monkeypatch.setattr(neural, "WTA_SERVE", tmp_path / "wta.csv")
+    (men, k, _), (both, _, _) = neural.prepare_training(m), neural.prepare_training(m, women_prices=True)
+    wta, half = k["is_wta"].to_numpy(), 2 * len(m)
+    gap = [c for c in range(men["tok"].shape[1]) if not np.array_equal(men["tok"][:, c], both["tok"][:, c])]
+    assert len(gap) == 2 and (men["tok"][half:, gap] == 0).all() and (both["tok"][half:, gap] != 0).any()
+    np.testing.assert_array_equal(men["tok"][:half], both["tok"][:half])                   # los hombres no cambian
+    for c in ("w", "l", "diffs"):
+        np.testing.assert_array_equal(men[c][~wta], both[c][~wta])
+        assert (men[c][wta] != both[c][wta]).any()
+
+
+@pytest.mark.parametrize("folder, live, wta", [("live", True, False), ("live_nuevo", True, False), ("live_wta", True, True),
+                                               ("live_wta_nuevo", True, True), ("wta", False, True), ("tables", False, False)])
+def test_prices_of_each_folder(folder, live, wta, monkeypatch):
+    """Cada circuito usa sus cuotas, y Kalshi solo al poner los datos al día."""
+    from importlib.util import module_from_spec, spec_from_file_location
+
+    from predictor import common
+    from predictor.data import market_level
+    monkeypatch.setattr(common, "WORK_DIR", f"C:/datos/{folder}")
+    spec = spec_from_file_location("market_level_de_prueba", market_level.__file__)
+    mod = module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert (mod.LIVE, mod.WTA) == (live, wta)

@@ -10,7 +10,8 @@ La diferencia se reparte entre los dos jugadores. Cada uno tiene un nivel genera
 margen de duda (un filtro de Kalman): la duda crece con los días sin precio, y cuanto más se duda, más mueve el precio siguiente.
 
 Precios: la media de bet365, Ladbrokes y Unibet (markets/opening.py), desde 2014, y, al poner los datos al día (live.py), el de
-Kalshi 5 minutos antes de empezar. Quien no tiene partidos con precio se queda en 0, que es fiarse del Elo.
+Kalshi 5 minutos antes de empezar. Quien no tiene partidos con precio se queda en 0, que es fiarse del Elo. Los partidos
+femeninos llevan los suyos desde T-05, y solo los usa su red: a la masculina no le ayudan (neural.prepare_training).
 
 La llama add_features.py, que escribe market_w, market_l, market_n_w, market_n_l y market_gap_w.
 """
@@ -32,39 +33,42 @@ SURFACE = {"Hard": 0, "Clay": 1, "Grass": 2, "Carpet": 0}
 LIMIT = 500               # puntos de Elo como mucho en un partido
 CLIP = (.02, .98)
 ELO = 400 / np.log(10)    # puntos de Elo por unidad de logit
-# ¿lo llama live.py? Con los partidos femeninos no: su red aprendió sin precios, así que tampoco los ve al predecir
-LIVE = re.fullmatch(r"live(_nuevo)?", Path(WORK_DIR or "").name) is not None
+# según la carpeta en la que se trabaja: ¿lo llama live.py?, ¿son los partidos femeninos?
+LIVE = re.fullmatch(r"live(_wta)?(_nuevo)?", Path(WORK_DIR or "").name) is not None
+WTA = re.fullmatch(r"(live_)?wta(_nuevo)?", Path(WORK_DIR or "").name) is not None
 
 
-def book_close():
+def book_close(wta=False):
     """Probabilidad del ganador al cerrar, media de las casas sin margen, una fila por partido. Vacío si no hay archivo de cuotas."""
     from predictor.markets.compare_odds import remove_margin
-    from predictor.markets.opening import KEY, MATCHED, load
-    if not MATCHED.exists():
+    from predictor.markets.opening import KEY, MATCHED, MATCHED_WTA, load
+    path = MATCHED_WTA if wta else MATCHED
+    if not path.exists():
         return pd.DataFrame(columns=[*KEY, "close"])
-    o = load()
+    o = load(path)
     p = [pd.Series(np.asarray(remove_margin(o[f"{h}_win_close_w"], o[f"{h}_win_close_l"])), index=o.index) for h in ("b365", "lad", "uni")]
     return o[KEY].assign(close=pd.concat(p, axis=1).mean(axis=1)).dropna().drop_duplicates(KEY)
 
 
-def kalshi_close(m):
+def kalshi_close(m, wta=False):
     """Lo mismo con el punto medio de Kalshi 5 minutos antes de empezar, para los partidos de m: una serie con su posición en m."""
     from predictor.markets import kalshi
     if not (kalshi.DIR / "markets.csv.gz").exists():
         return pd.Series(dtype=float)
-    q = kalshi.quotes(kalshi.load_events(open_reserve=True), 5)
+    q = kalshi.quotes(kalshi.load_events(("wta",) if wta else ("atp", "challenger"), open_reserve=True), 5)
     mid = (q["bid"] + q["ask"]) / 200
     q = q.assign(close=np.where(q["target"] == 1, mid, 1 - mid), row=kalshi.match_events(q, m))
     return q[(q["row"] >= 0) & q["close"].notna()].drop_duplicates("row").set_index("row")["close"]
 
 
-def closing(m, live=None):
+def closing(m, live=None, wta=None):
     """Probabilidad que daba el mercado al ganador de cada partido de m justo antes de empezar; NaN si no se sabe."""
     from predictor.markets.opening import KEY
-    p = m[KEY].merge(book_close(), on=KEY, how="left")["close"].to_numpy(dtype=float, copy=True)
+    wta = WTA if wta is None else wta
+    p = m[KEY].merge(book_close(wta), on=KEY, how="left")["close"].to_numpy(dtype=float, copy=True)
     if LIVE if live is None else live:
         recent = m[(m["tourney_date"] >= pd.Timestamp(RESERVE_START) - pd.Timedelta(days=30)) & (m["level_source"] != "futures")]
-        k = kalshi_close(recent.reset_index(drop=True))
+        k = kalshi_close(recent.reset_index(drop=True), wta)
         rows = np.flatnonzero(m.index.isin(recent.index))[k.index.to_numpy(dtype=int)]
         p[rows] = np.where(np.isnan(p[rows]), k.to_numpy(), p[rows])
     return p
@@ -126,7 +130,7 @@ def run_market(m):
 
 
 def add(m):
-    """Añade a m las columnas market_* y guarda el estado final. Los partidos femeninos no tienen precios: se quedan en 0."""
+    """Añade a m las columnas market_* y guarda el estado final."""
     out, final = without_same_day(m.assign(close=closing(m)), run_market)
     save_state("market", final)
     return m.assign(**out)

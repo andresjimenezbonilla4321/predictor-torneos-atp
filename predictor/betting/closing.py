@@ -51,7 +51,7 @@ def main():
         lines.append(str(t))
 
     cell = lambda b: "{:+5.1f} % ± {:4.1f}".format(*(100 * np.array(paired(b["profit"], b["tourney"]))))
-    circuits = {"hombres": early.table(), "mujeres": early.table(pd.read_csv(women.PREDICTIONS), opening.load(women.MATCHED))}
+    circuits = {"hombres": early.table(), "mujeres": early.table(pd.read_csv(women.PREDICTIONS), opening.load(opening.MATCHED_WTA))}
     verdict = []
     say("¿SE GANA DINERO COMPRANDO MÁS BARATO QUE EL CIERRE? | apertura de bet365 frente al último precio de Betfair, sin margen")
     say("1 unidad por apuesta | IC 95 % por torneos | sin los precios sospechosos de S-01 | reserva final cerrada")

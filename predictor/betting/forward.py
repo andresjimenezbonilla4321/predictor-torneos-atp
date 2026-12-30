@@ -55,14 +55,15 @@ def games(wta, net, folder=None, first=START, until=None):
     (partidos con la probabilidad de la red para el ganador, todos los que sirven para enlazar), de torneos que empiezan en `first`
     o después. Los hombres van calibrados y las mujeres no, como cuando se midió la regla.
     """
-    from predictor.model.neural import prepare
+    from predictor.model.neural import prepare, without_prices
     folder = folder or (LIVE_WTA if wta else LIVE_DIR)
     m = pd.read_csv(folder / "atp_matches_serve.csv", low_memory=False, parse_dates=["tourney_date"])
     in_test = lambda t: (t["tourney_date"] >= first) & (t["tourney_date"] < (until or "2100"))
     others = m[in_test(m) & (m["level_source"] != "futures")].reset_index(drop=True)
     if others.empty:
         return None, others
-    data, k, _ = prepare(m, wta=wta)
+    # la red femenina de la prueba aprendió sin cuotas pasadas: tampoco las ve ahora, aunque estén en los datos desde T-05
+    data, k, _ = prepare(without_prices(m) if wta else m, wta=wta)
     rows = np.flatnonzero(in_test(k).to_numpy())
     d = k.iloc[rows][[*KEY, "winner_name", "loser_name", "is_retirement", "score", "best_of"]]
     return d.assign(p_w=net.winner_proba(data, rows, calibrated=not wta)).drop_duplicates(KEY), others
