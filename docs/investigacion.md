@@ -1,0 +1,81 @@
+# Investigación: qué funciona en otros sitios y qué se puede probar aquí
+
+Primera ronda, 30-12-2026 (tarea S-18). Se buscó lo que aún no se había probado en este proyecto. La columna «Leído» dice cuánto se
+leyó de cada fuente: de varias, solo el resumen o las primeras páginas. Las cifras son las que dan sus autores y no se han
+comprobado. Las de la revisión anterior están en el [README](../README.md#fase-6-seguir-mejorando) y en [tareas.md](tareas.md).
+
+## En cinco líneas
+
+1. **Lo que más ayuda es copiar lo que sabe la casa sobre cada jugador**, no una red más complicada. Aquí pasó lo mismo: la mayor
+   mejora reciente es el nivel sacado de cuotas pasadas (R-07). Se puede hacer bastante mejor (S-22).
+2. **Casi nadie demuestra que gana a las casas.** Un trabajo que lo decía se repitió, y casi toda la ganancia venía de una sola cuota
+   equivocada; otro ya no habla de ganancias en el resumen de su última versión.
+3. **Que el modelo no esté de acuerdo con el precio no prueba nada**: un modelo mal ajustado tampoco lo está. Hay que medir si añade
+   algo al precio, y a qué hora (S-26).
+4. **Practicar antes con el historial** ayuda en varios campos, pero las mejoras son pequeñas y dependen de los datos (S-12).
+5. **Nuestras pruebas tienen mucho ruido**: mejoras como la de S-05 no se distinguen del azar. Medir mejor puede valer tanto como
+   una red mejor (S-20).
+
+## Fuentes
+
+### Tenis y niveles de jugadores
+
+| Fuente | Qué demuestra | Leído | ¿Se puede probar aquí? |
+|---|---|---|---|
+| [Penn, Michael y Bhatt, 2025](https://arxiv.org/abs/2508.15956) | Un nivel por jugador y superficie, sacado solo de cuotas pasadas y con más peso a lo reciente, acierta 1.237 de 1.684 partidos de torneos grandes; las casas, 1.249 | Casi entero | Sí: S-22 |
+| [Yushkov, 2026](https://arxiv.org/abs/2612.08019) | Pronósticos guardados antes de jugarse, en 5.498 mercados de tenis de Polymarket: el precio está bien ajustado y ningún plan de compra gana de forma demostrada, aunque no descarta un 5 %. Su modelo adivina parte del movimiento un día antes, sobre todo cuando casi no hay negocio | Resumen y primeras páginas | Sí: S-26 |
+| [Clegg y Cartlidge, 2024](https://arxiv.org/abs/2306.01740) | Repite un estudio que decía ganar en la WTA: casi todo venía de una sola cuota equivocada, y después de 2020 no queda ganancia | Resumen y primeras páginas | Ya hecho en S-01 |
+| [Clegg y Cartlidge, 2025, versión de noviembre de 2026](https://arxiv.org/abs/2510.20454) | Su red de grafos acierta el 65,7 %. La primera versión decía ganar un 3,26 %; el resumen de la última ya no lo dice, y según Yushkov la revisión reconoce que las cuotas de Pinnacle ya contienen lo que sabe el modelo | La primera, casi entera; la última, el resumen | Ya probado en K-12 |
+| [Sánchez Catalina y Cantwell, 2025](https://arxiv.org/abs/2512.15269) | Aprende la fórmula que pasa de nivel a probabilidad en vez de darla por hecha. Dice ganar a Pinnacle en 2023–2024, pero solo lo enseña en un gráfico | Casi entero | Ya lo hace la red |
+| [Niveles que cambian poco a poco, 2019](https://arxiv.org/abs/1902.07378) | Un nivel con memoria y con las superficies relacionadas entre sí: log-loss de 0,631 en la ATP de 2018, frente a 0,639 del Elo | Casi entero | En parte, en S-22 |
+| [Partidos de Grand Slam, 2025](https://arxiv.org/abs/2502.01613) | En Grand Slam ayudan los puntos, el ranking, el Elo y la distancia a los 30 años. Lo prueba solo en 2022 | Parte | En parte, en S-23 |
+| [Niveles de equipos e individuos, 2026](https://arxiv.org/abs/2612.04891) | En dobles, repartir el nivel de la pareja entre los dos jugadores baja el error del 39,4 % al 36,8 % | Parte | No: hacen falta datos de dobles al día |
+| [Schwaderer y otros, 2026](https://arxiv.org/abs/2607.23509) | Con la forma de la red de partidos llega a un log-loss de 0,655 en 2023–2025, peor que el nuestro. Su cifra más alta mezcla años al azar | Casi entero | No: peor que lo que hay |
+| [Shorewala y Yang, 2025](https://arxiv.org/abs/2506.00348) | En la NBA, mover el nivel según lo que el margen se aparta de lo esperado sube el acierto del 62,8 % al 63,3 % | Casi entero | Poco: el Elo ya usa el margen (H-01) |
+| [Holý y Černý, 2026](https://arxiv.org/abs/2604.09143) | Teoría: el Elo es un caso de una familia mayor de niveles. Solo simulaciones | Parte | No de forma directa |
+| [Cutmore y Knottenbelt, 2013](https://www.doc.ic.ac.uk/~wjk/publications/cutmore-knottenbelt-mis-2013.pdf) | Un 3,9 % de los partidos de Grand Slam acabó en retirada entre 2000 y 2009, y cada casa la paga de una forma | Primeras páginas | Sí: S-21 |
+
+### Precios y mercados
+
+| Fuente | Qué demuestra | Leído | ¿Se puede probar aquí? |
+|---|---|---|---|
+| [De cuotas a probabilidades, 2026](https://arxiv.org/abs/2604.17194) | Con 90.014 partidos de fútbol, el mejor modo de quitar el margen cambia según la casa | Parte | Sí: S-25 |
+| [Hubáček y Šír, 2020](https://arxiv.org/abs/2010.12508) | Un modelo peor que la casa puede ganar si se equivoca en cosas distintas | Resumen | Ya probado en R-03 |
+| [Bürgi, Deng y Whelan, 2026](https://www2.gwu.edu/~forcpgm/2026-001.pdf) | En Kalshi, quien pone la orden gana más que quien acepta el precio, y los contratos baratos salen mal | Resumen y primeras páginas | Ya en K-09; sigue en S-16 |
+| [Kim y Sandholm, 2026](https://arxiv.org/abs/2605.14261) | En póker, quitar la parte de suerte ahorra un 43 % de las manos necesarias para decidir. Avisa: la corrección se fija antes de mirar los datos, o se puede hacer trampa sin querer | Resumen | Sí: S-20 |
+| [Jeunen, 2026](https://arxiv.org/abs/2603.08370) | Teoría: una predicción hecha antes sirve para quitar ruido sin sesgo, si no depende de lo que se compara | Casi entero | Sí: S-20 |
+
+### Redes neuronales
+
+| Fuente | Qué demuestra | Leído | ¿Se puede probar aquí? |
+|---|---|---|---|
+| [HT-Transformer, 2025](https://arxiv.org/abs/2508.01474) | Practicar adivinando lo siguiente de cada historial mejora entre 2 y 5 puntos de AUC en tres de cinco bases de datos | Casi entero | Sí: S-12 |
+| [Generar o comparar, 2024](https://arxiv.org/abs/2401.15935) | Con una GRU como la nuestra, practicar reconstruyendo el historial mejora en tres bases de datos y no en todas | Parte | Sí: S-12 |
+| [Practicar con jugadas de fútbol, 2026](https://arxiv.org/abs/2606.09327) | Practica tapando el 15 % de los datos de cada jugada. Luego mejora en unas medidas y empeora en otras | Casi entero | Sí: S-12 |
+| [Ejercicios previos para historiales, 2024](https://arxiv.org/abs/2402.10392) | Distinguir historiales reales de otros revueltos ayuda, a veces muy poco | Parte | Sí: S-12 |
+| [Números con codificación, 2022](https://arxiv.org/abs/2203.05556) | Pasar cada número a varias señales antes de la red la lleva del puesto medio 8,5 al 3,0 en 11 bases de datos | Casi entero | Sí: S-24 |
+| [RealMLP, 2024](https://arxiv.org/abs/2407.04491) | Los trucos que más pesan: codificar los números, recortar los raros, y cómo sube y baja el ritmo de aprendizaje | Parte | Sí: S-24 |
+| [TabR, 2023](https://arxiv.org/abs/2307.14338) | Mirar los casos más parecidos de otras veces ayuda, pero cuesta mucho y no siempre | Parte | De momento no: TabICL, que hace algo parecido, no mejoró en R-03 |
+| [Cai y Ye, 2025](https://arxiv.org/abs/2502.20260) | Con datos que cambian con los años, entrenar hasta lo más reciente mejora un 2 %, y añadir la fecha, un 0,5 % | Casi entero | En S-08 |
+
+### Proyectos de GitHub
+
+| Proyecto | Qué hace | ¿Sirve aquí? |
+|---|---|---|
+| [ANN de Kutay Koray](https://github.com/KutayKoray/ATP-Tennis-Prediction-Using-ANN) | Red de dos capas con 37 datos: 67,4 % de acierto en 2024. No da log-loss ni compara con cuotas | Nada nuevo |
+| [DeepTennis](https://github.com/sven-lerner/DeepTennis) | Red que lee punto a punto, con el partido en marcha | No predice antes del partido |
+| [atpPredictor](https://github.com/nathanij/atpPredictor) | Dice que sería rentable, sin ninguna cifra | No se puede comprobar |
+
+No se pudieron leer: el estudio de Tennis Abstract sobre el Elo tras un parón, uno sobre lesiones en el tenis y un trabajo de la
+Universidad de Valladolid. Sus páginas no dejan pasar a programas.
+
+## Ideas sin tarea
+
+- **Viajes y cambio de hora.** El único estudio de tenis encontrado, con [52 jugadoras](https://pmc.ncbi.nlm.nih.gov/articles/PMC12640278),
+  no ve relación con el resultado. Se deja para el final.
+- **Visitas a Wikipedia.** El estudio que decía ganar con ellas es el que se corrigió.
+- **Dobles.** Podrían decir algo de quien vuelve de una lesión, pero no hay una fuente gratis al día.
+
+## Tareas que salen de aquí
+
+De S-20 a S-27, en el [README](../README.md#fase-6-seguir-mejorando).
