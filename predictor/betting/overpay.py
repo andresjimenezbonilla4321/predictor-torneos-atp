@@ -4,13 +4,21 @@ En los partidos femeninos es la misma regla con los mismos pesos, y con la red a
 
 El precio justo sale de mezclar la media de las demás casas (al menos dos, contando Pinnacle) con la red. Se avisa si una casa
 paga más de un 10 % por encima, ese precio se acaba de ver y faltan 3 horas o más. Solo avisa: aquí no se apuesta.
+
+  python -m predictor.betting.overpay            # pide las cuotas (gasta consultas), enseña los avisos y los apunta en papel
+
+Cada aviso se apunta solo en el registro de papel (paper.py), una vez por partido, y también lo que dice la red de cada partido la
+primera vez que se ve (S-03). La web hace lo mismo al pulsar «Actualizar cuotas». paper_report.py busca después qué pasó.
 """
+import argparse
 import re
 
 import numpy as np
 import pandas as pd
 
 from predictor.betting.first_hours import EARLY, RULES, values
+from predictor.betting.paper import Ledger, model_version
+from predictor.betting.staking import next_stake
 from predictor.markets.kalshi import same_player, tokens
 from predictor.markets.upcoming import MIXED, REFERENCE, WOMEN, fresh
 
@@ -102,3 +110,64 @@ def board(snapshot, pr, surfaces, rule="A", now=None, women=None):
     d["fresh"] = [fresh(snapshot, i, h) for i, h in zip(d["id"], d["house"])]
     d["alert"] = (d["value"] > RULES[rule]) & (d["hours"] >= EARLY / 60) & d["fresh"] & (d["tour"] != NO_ALERTS)
     return d, unknown
+
+
+def record(ledger, d, snapshot, models):
+    """
+    Apunta en papel los avisos de `d` y el pronóstico de los partidos que no tenían, y devuelve cuántos avisos. `models` es
+    {¿femenino?: predictor}. En las apuestas, `p` es la probabilidad del precio justo, y `net`, la de la red.
+    """
+    if d.empty:
+        return 0
+    bets, before = ledger.read("bet"), ledger.read("forecasts")
+    known = set(bets["fixture"].dropna()) if "fixture" in bets else set()
+    seen = {g["fixture"] for games in before["games"] for g in games} if len(before) else set()
+    start = {r.id: r.start.tz_localize("UTC").isoformat(timespec="minutes") for r in d.itertuples()}
+    versions = {bool(wta): model_version(models[wta]) for wta in d["wta"].unique()}
+    new = [{"fixture": r.id, "A": r.player_A, "B": r.player_B, "start": start[r.id], "net": round(r.net, 4), "wta": bool(r.wta),
+            "prices": {h: p[:2] for h, p in snapshot["prices"][r.id].items()}} for r in d.itertuples() if r.id not in seen]
+    if new:
+        ledger.append("forecasts", {"seen": snapshot["time"], "games": new, "models": {str(k): v for k, v in versions.items()}})
+    n = 0
+    for r in d[d["alert"] & ~d["id"].isin(known)].sort_values("start").itertuples():
+        stake = next_stake(ledger, 1 / r.fair, r.odds, r.start.tz_localize("UTC"))
+        if stake:
+            first = r.pick == r.player_A
+            ledger.append("bet", {
+                "pick": r.pick, "rival": r.player_B if first else r.player_A, "start": start[r.id], "where": r.house,
+                "odds": float(r.odds), "p": round(1 / r.fair, 4), "net": round(r.net if first else 1 - r.net, 4), "stake": stake,
+                "surface": r.surface, "best_of": int(r.best_of), "main": r.tour in ("ATP", "WTA"), "wta": bool(r.wta), "fixture": r.id,
+                "tournament": r.tournament, "seen": snapshot["time"], "model": versions[bool(r.wta)]})
+            n += 1
+    return n
+
+
+def main():
+    from predictor.common import MODELS_DIR, newest
+    from predictor.markets import upcoming
+    from predictor.markets.oddspapi import Client, read_key
+    from predictor.model.predict import Predictor
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--houses", nargs="+", default=list(upcoming.DEFAULT), choices=list(upcoming.SPANISH))
+    ap.add_argument("--tours", nargs="+", default=list(upcoming.TOURS[:3]), choices=list(upcoming.TOURS))
+    args = ap.parse_args()
+    today = str(pd.Timestamp.today().date())
+    models = {False: Predictor(date=today, folder=newest())}
+    if newest(wta=True) and (MODELS_DIR / "neural_wta.pt").exists():
+        models[True] = Predictor(date=today, folder=newest(wta=True), wta=True)
+    last = upcoming.download(Client(read_key()), args.houses, args.tours, say=print)
+    cols = ["tourney_name", "tourney_level", "tourney_date", "surface"]
+    matches = {wta: pd.read_csv(newest(wta) / "atp_matches_clean.csv", usecols=cols, low_memory=False) for wta in models if newest(wta)}
+    surfaces = {g["tournament"]: surface_of(g["tournament"], g["tour"], matches[g["tour"] in WOMEN])
+                for g in last["games"] if (g["tour"] in WOMEN) in matches}
+    d, unknown = board(last, models[False], surfaces, women=models.get(True))
+    n = record(Ledger(), d, last, models)
+    print(f"{len(d)} partidos con cuotas, {len(unknown)} sin reconocer. Avisos apuntados ahora: {n}. "
+          f"Consultas del mes: {last['used']} de {last['limit']}")
+    if len(d):
+        alerts = d.loc[d["alert"], ["start", "pick", "house", "odds", "fair", "value"]]
+        print("Ningún aviso" if alerts.empty else alerts.to_string(index=False))
+
+
+if __name__ == "__main__":
+    main()

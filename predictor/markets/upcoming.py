@@ -19,6 +19,7 @@ DIR = ROOT / "odds" / "live"
 REFERENCE = "pinnacle"             # sirve para calcular el precio justo; no tiene licencia en España
 SPANISH = {"bet365.es": "bet365", "bwin.es": "bwin", "leovegas.es": "LeoVegas", "winamax.es": "Winamax", "betway.es": "Betway",
            "codere.es": "Codere"}
+DEFAULT = ("bet365.es", "bwin.es", "leovegas.es")      # las que más se parecen a las casas con las que se probó la regla
 NAMES = SPANISH | {REFERENCE: "Pinnacle"}
 TOURS = ("ATP", "Challenger", "WTA", "WTA 125")
 WOMEN = TOURS[2:]

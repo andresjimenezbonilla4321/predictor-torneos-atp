@@ -6,7 +6,8 @@ Registro de apuestas EN PAPEL: apunta qué se habría apostado y a qué precio. 
   python -m predictor.betting.paper verify      # comprueba que nadie lo ha cambiado
   python -m predictor.betting.paper settle 7 --result won --close 1.75 2.15    # a mano, solo si paper_report.py no encuentra el partido
 
-La apuesta es siempre por el primer jugador. La probabilidad la da la red en ese momento, no se escribe a mano.
+La apuesta es siempre por el primer jugador. La probabilidad la da la red en ese momento, no se escribe a mano. Los avisos de la
+pantalla «Cuotas» se apuntan solos (overpay.py).
 
 Solo se puede añadir. Cada fila guarda una huella calculada con sus datos y con la huella de la fila anterior, así que
 cambiar, borrar o colar una fila rompe la cadena. Además, las huellas se copian en paper/bets.seal.csv, que se sube a GitHub
@@ -166,7 +167,8 @@ def same_bet(a, b):
 
 def model_version(predictor):
     """Con qué se predijo: huella del archivo del modelo, versión del código y hasta cuándo llegan los datos."""
-    file = MODELS_DIR / ("neural_final.pt" if predictor.neural is not None else "best_model.joblib")
+    network = "neural_wta.pt" if getattr(predictor, "wta", False) else "neural_final.pt"
+    file = MODELS_DIR / (network if predictor.neural is not None else "best_model.joblib")
     try:
         code = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
     except (OSError, subprocess.CalledProcessError):

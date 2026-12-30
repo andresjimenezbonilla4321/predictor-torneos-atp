@@ -2,6 +2,8 @@
 import pandas as pd
 import streamlit as st
 
+from predictor.betting.paper import DB, Ledger
+from predictor.betting.paper_report import settle
 from predictor.common import newest
 from predictor.data.live import last_warnings, update
 from predictor.web import bookmakers, match, network, odds, player, ranking, reliability, style, tournament
@@ -29,7 +31,9 @@ def data_age(pr):
         with st.status("Bajando los últimos partidos…") as status:
             try:
                 update(st.write)
-            except (RuntimeError, OSError) as e:
+                if DB.exists() and (n := settle(Ledger())):
+                    st.write(f"avisos en papel con resultado nuevo: {n}")
+            except (RuntimeError, OSError, ValueError) as e:
                 status.update(label="No se ha podido", state="error")
                 st.error(str(e))
                 return

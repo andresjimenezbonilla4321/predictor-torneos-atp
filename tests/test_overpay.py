@@ -1,11 +1,15 @@
 """La pantalla de cuotas: qué se pide, qué se guarda y cuándo se avisa. Con respuestas inventadas: no consulta nada."""
 import json
+import sqlite3
+from contextlib import closing
+from datetime import timedelta
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from predictor.betting import overpay
+from predictor.betting import overpay, paper, paper_report
 from predictor.markets import upcoming
 
 NOW = pd.Timestamp("2027-01-04 10:00")
@@ -185,3 +189,47 @@ def test_a_silent_house_keeps_its_last_price_but_gives_no_alert():
     assert look(got, later)["alert"]
     late = later + pd.Timedelta(hours=upcoming.MEMORY + 1)
     assert "bet365.es" not in ask({"bwin.es": (1.6, 2.4)}, late)["prices"]["g"]        # demasiado viejo para fiarse
+
+
+def test_an_alert_goes_all_the_way_in_the_paper_ledger(tmp_path, monkeypatch):
+    """S-03: se apunta una vez, no se puede cambiar y después se le encuentran el cierre y el resultado."""
+    monkeypatch.setattr(overpay, "model_version", lambda pr: {"file": type(pr).__name__})
+    who, at = dict(a="Swiatek, Iga", b="Gauff, Coco"), NOW.tz_localize("UTC").to_pydatetime()
+    monkeypatch.setattr(paper, "utc_now", lambda: at)
+    games = [fixture("w", name="WTA Brisbane, Australia Women Singles", tour="WTA", **who), fixture("m")]
+    fair = {"bet365.es": (1.9, 1.9), "pinnacle": (1.95, 1.95)}
+    models, ledger = {False: Net(), True: Women()}, paper.Ledger(tmp_path / "bets.db")
+    for hours in (0, 1):                                                             # la segunda vez no se repite nada
+        now = NOW + pd.Timedelta(hours=hours)
+        got = upcoming.download(Web(games, {"w": fair | {"bwin.es": (1.3, 4.0)}, "m": fair}), ["bet365.es", "bwin.es"], now=now)
+        d, _ = overpay.board(got, models[False], {}, now=now, women=models[True])
+        assert overpay.record(ledger, d, got, models) == (1 if hours == 0 else 0)
+    bet, seen = ledger.read("bet").iloc[0], ledger.read("forecasts")
+    assert (bet["pick"], bet["where"], bet["odds"], bet["fixture"], bet["model"]["file"]) == ("Coco Gauff", "bwin.es", 4.0, "w", "Women")
+    assert bet["net"] == pytest.approx(.3) and bet["p"] * bet["odds"] - 1 == pytest.approx(d.set_index("id").at["w", "value"], abs=.001)
+    assert len(seen) == 1 and {g["fixture"]: g["net"] for g in seen["games"][0]} == {"w": .7, "m": .5}
+    with closing(sqlite3.connect(ledger.path)) as con, pytest.raises(sqlite3.DatabaseError):
+        con.execute("UPDATE log SET data = '{}'")
+    assert ledger.verify() == []
+
+    # no está en Kalshi: el resultado sale de nuestros datos y el cierre, de Pinnacle
+    monkeypatch.setattr(paper_report.kalshi, "load_events", lambda *a, **k: pd.DataFrame(
+        {"start": pd.to_datetime([]), "player_A": [], "player_B": [], "event_ticker": []}))
+    monkeypatch.setattr(paper_report.kalshi, "update_events", lambda: (None, None, None))
+    monkeypatch.setattr(paper_report, "closing", lambda tickers: {})
+    monkeypatch.setattr(paper_report, "newest", lambda wta: tmp_path)
+    monkeypatch.setattr(paper_report, "read_key", lambda: "")
+    side = lambda q: {"players": {"0": [{"createdAt": f"2027-01-05T0{h}:00:00Z", "price": p, "active": True}
+                                        for h, p in ((1, 9.), (5, q))]}}
+    history = {"bookmakers": {"pinnacle": {"markets": {"121": {"outcomes": {"121": side(1.5), "122": side(3.0)}}}}}}
+    monkeypatch.setattr(paper_report, "Client", lambda key: SimpleNamespace(get=lambda path, **q: history))
+    old = {"tourney_date": "2026-12-28", "round": "F", "is_qualifying": 0, "score": "6-1 6-1", "winner_name": "Iga Swiatek",
+           "loser_name": "Coco Gauff", "tourney_name": "United Cup"}
+    later = at + timedelta(days=3)
+    pd.DataFrame([old]).to_csv(tmp_path / "atp_matches_clean.csv", index=False)
+    assert paper_report.settle(ledger, now=later) == 0                               # ese es otro partido entre las dos
+    pd.DataFrame([old, old | {"tourney_date": "2027-01-04", "tourney_name": "Brisbane", "winner_name": "Coco Gauff",
+                              "loser_name": "Iga Swiatek"}]).to_csv(tmp_path / "atp_matches_clean.csv", index=False)
+    assert paper_report.settle(ledger, now=later) == 1 and paper_report.settle(ledger, now=later) == 0
+    end = paper_report.results(ledger).iloc[0]
+    assert end["paid"] == 4 and .3 < end["close"] < 1 / 3 and end["clv"] == pytest.approx(4 * end["close"] - 1)

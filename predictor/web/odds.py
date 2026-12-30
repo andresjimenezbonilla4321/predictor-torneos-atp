@@ -4,14 +4,13 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
-from predictor.betting.overpay import RULES, board, surface_of
+from predictor.betting.overpay import RULES, board, record, surface_of
+from predictor.betting.paper import Ledger
 from predictor.common import MODELS_DIR, newest
 from predictor.markets import upcoming
 from predictor.markets.oddspapi import Client, read_key
 from predictor.web.shared import SURFACES, get_predictor, load_matches
 from predictor.web.style import heading, number
-
-DEFAULT = ["bet365.es", "bwin.es", "leovegas.es"]      # las que más se parecen a las casas con las que se probó la regla
 
 
 def show(pr):
@@ -26,11 +25,18 @@ def show(pr):
         return
     surfaces = choose_surfaces(last)
     d, unknown = board(last, pr, surfaces, women=women)
+    ledger = Ledger()
+    if st.session_state.pop("record", False):
+        try:
+            record(ledger, d, last, {False: pr, True: women})
+        except ValueError as e:
+            st.error(f"No se han apuntado los avisos: {e}")
     summary(last, d)
     if d.empty:
         st.info("No hay partidos por empezar con cuotas en lo último que se descargó. Pulsa «Actualizar cuotas».")
     else:
         alerts(d[d["alert"]].sort_values("value", ascending=False))
+        notebook(ledger)
         everything(last, d)
     if unknown:
         with st.expander(f"Sin pronóstico: {len(unknown)} partidos con algún jugador que no se reconoce"):
@@ -41,7 +47,7 @@ def show(pr):
 def ask(last, women):
     """Las casas y los circuitos que se miran y el botón que pide las cuotas, con lo que cuesta."""
     c1, c2 = st.columns(2)
-    houses = c1.multiselect("Casas con licencia en España", list(upcoming.SPANISH), default=DEFAULT, format_func=upcoming.NAMES.get)
+    houses = c1.multiselect("Casas con licencia en España", list(upcoming.SPANISH), upcoming.DEFAULT, format_func=upcoming.NAMES.get)
     options = [t for t in upcoming.TOURS if women or t not in upcoming.WOMEN]
     tours = c2.multiselect("Circuitos", options, default=options[:3])
     text, button = st.columns([4, 1.2], vertical_alignment="center")
@@ -49,6 +55,7 @@ def ask(last, women):
         try:
             with st.status("Pidiendo cuotas…") as status:
                 upcoming.download(Client(read_key()), houses, tours, say=lambda now: status.update(label=now))
+            st.session_state["record"] = True
             st.rerun()
         except (RuntimeError, SystemExit) as e:
             st.error(str(e))
@@ -107,6 +114,14 @@ def alerts(d):
                      f'dentro de {r.hours:.0f} h</div></div><div class="more"><b>+{number(100 * r.value, 0)} %</b>'
                      f'<div class="note">precio justo {number(r.fair, 2)}</div></div></div>')
     st.html("".join(cards))
+
+
+def notebook(ledger):
+    """Cuántos avisos y pronósticos hay apuntados en papel."""
+    bets, done, seen = (len(ledger.read(kind)) for kind in ("bet", "settle", "forecasts"))
+    games = sum(map(len, ledger.read("forecasts")["games"])) if seen else 0
+    st.caption(f"Cada aviso se apunta solo en papel, sin dinero, al actualizar las cuotas: {bets} apuntados y {done} con resultado. "
+               f"También se guarda antes de jugarse lo que dice la red de cada partido: {games} hasta ahora.")
 
 
 def everything(last, d):

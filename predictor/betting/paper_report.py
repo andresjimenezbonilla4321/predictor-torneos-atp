@@ -6,6 +6,8 @@ Cierra solo las apuestas en papel y escribe el informe por semanas: CLV, resulta
 
 El CLV compara el precio apuntado con el de cierre sin margen: cuota × probabilidad de cierre − 1. El cierre es el punto
 medio de Kalshi 5 minutos antes de empezar, aunque la apuesta se apuntara en otra casa: es un precio público y sin margen.
+Si el partido no está en Kalshi y lo apuntó overpay.py, el cierre es el de Pinnacle sin su margen (OddsPapi; no gasta consultas) y el
+resultado sale de nuestros datos al día (live.py).
 Solo se consultan los partidos apuntados en el registro; el resto de la reserva final no se mira.
 
 run_pipeline.py --live lo ejecuta al terminar si hay apuestas apuntadas.
@@ -23,10 +25,14 @@ from predictor.betting.clv import CLOSE, price_at, two_sided
 from predictor.betting.paper import DB, Ledger, utc_now
 from predictor.betting.simulator import GATE_BETS, ratio
 from predictor.betting.staking import BANK, capital
+from predictor.common import newest
 from predictor.markets import kalshi
+from predictor.markets.compare_odds import remove_margin
+from predictor.markets.oddspapi import SIDES, WINNER, Client, compact, read_key
 
 MAX_DELAY = pd.Timedelta(days=3)          # un partido puede retrasarse por lluvia
 MAX_EARLY = pd.Timedelta(hours=12)
+OTHER_NAME = {"French Open": "Roland Garros"}     # torneos que en nuestros datos se llaman de otra forma
 MIN_GROUPS = 10                           # torneos necesarios para dar un intervalo de confianza
 
 
@@ -74,7 +80,7 @@ def settle(ledger, offline=False, now=None):
         return 0
     if not offline:
         api, markets, matches = kalshi.update_events()
-    events = kalshi.load_events(open_reserve=True, unplayed=True)
+    events = kalshi.load_events(kalshi.PRICED, open_reserve=True, unplayed=True)
     found = {bet["row"]: hit for bet in waiting.to_dict("records") if (hit := find_event(bet, events))}
     tickers = {events.at[i, "event_ticker"] for i, _ in found.values()}
     if not offline and tickers:
@@ -98,7 +104,59 @@ def settle(ledger, offline=False, now=None):
             "bet": int(bet["row"]), "close": None if p is None else round(p if side_a else 1 - p, 4), "paid": paid,
             "start": f"{e['start'].isoformat()}+00:00", "late": bool(naive(bet["time"]) >= e["start"]),
             "group": str(e["tournament"]), "source": e["event_ticker"]}, now)
-    return len(found)
+    rest = waiting[~waiting["row"].isin(found)]
+    return len(found) + (settle_elsewhere(ledger, rest[rest["fixture"].notna()], offline, now) if "fixture" in rest else 0)
+
+
+def pinnacle_close(client, bet):
+    """Probabilidad de quien se eligió al cerrar Pinnacle, sin su margen, o None. La consulta no gasta cupo."""
+    try:
+        got = compact(client.get("historical-odds", fixtureId=bet["fixture"], bookmakers="pinnacle"), naive(bet["start"]))
+    except RuntimeError:
+        return None
+    sides = got.get("pinnacle", {}).get(WINNER, {})
+    last = [[q for q in sides.get(s, []) if q[0] >= CLOSE and q[2]][-1:] for s in SIDES[WINNER]]
+    if not all(last):
+        return None
+    p = float(remove_margin([last[0][0][1]], [last[1][0][1]])[0])
+    return p if bet["first"] else 1 - p
+
+
+def our_results(bets):
+    """{fila de la apuesta: lo que paga por unidad} de los partidos que ya están en nuestros datos al día."""
+    out = {}
+    for wta, g in bets.groupby("wta"):
+        folder = newest(wta=bool(wta))
+        if folder is None:
+            continue
+        m = pd.read_csv(folder / "atp_matches_clean.csv", low_memory=False, parse_dates=["tourney_date"])
+        m = m[m["tourney_date"] >= g["start"].map(naive).min() - pd.Timedelta(days=21)].reset_index(drop=True)
+        for bet in g.to_dict("records"):
+            place = OTHER_NAME.get(bet["tournament"], bet["tournament"]).split(",")[0]
+            words = set(kalshi.tokens(place)) - {"atp", "wta", "challenger"}
+            here = m[[bool(words & set(kalshi.tokens(t))) for t in m["tourney_name"]]].reset_index(drop=True)
+            e = pd.DataFrame([{"player_A": bet["pick"], "player_B": bet["rival"], "start": naive(bet["start"]), "round": "",
+                               "qualifying": False}])
+            i = kalshi.match_events(e, here).iloc[0] if len(here) else -1
+            if i >= 0:
+                like = [kalshi.same_player(kalshi.tokens(bet[k]), kalshi.tokens(here.at[i, "winner_name"])) for k in ("pick", "rival")]
+                out[bet["row"]] = 1.0 if "W/O" in str(here.at[i, "score"]) else bet["odds"] * (like[0] > like[1])
+    return out
+
+
+def settle_elsewhere(ledger, bets, offline, now):
+    """Cierra las que apuntó overpay.py y no están en Kalshi. Devuelve cuántas."""
+    if bets.empty:
+        return 0
+    paid, games = our_results(bets), {g["fixture"]: g for row in ledger.read("forecasts")["games"] for g in row}
+    client = None if offline or not paid else Client(read_key())
+    for bet in bets[bets["row"].isin(paid)].to_dict("records"):
+        bet["first"] = games[bet["fixture"]]["A"] == bet["pick"]
+        close = pinnacle_close(client, bet) if client else None
+        ledger.append("settle", {
+            "bet": int(bet["row"]), "close": None if close is None else round(close, 4), "paid": float(paid[bet["row"]]),
+            "start": bet["start"], "late": False, "group": bet["tournament"], "source": "Pinnacle y live.py"}, now)
+    return len(paid)
 
 
 def results(ledger):

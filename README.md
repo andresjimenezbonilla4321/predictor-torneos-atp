@@ -24,8 +24,8 @@ demostraría unas 6 de cada 10 veces.
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures, aprende también de partidos WTA y de cómo queda el marcador, y sabe cómo han visto las casas a cada jugador en sus partidos anteriores (`neural.py`) |
 | Fase actual | **Fase 6: seguir mejorando** y buscar dónde se podría usar legalmente en España. La puerta 2 no se supera y la 3 está pendiente de confirmar: no hay ventaja demostrada en un sitio donde se pueda usar |
-| Siguiente tarea | S-03, de la [fase 6](#fase-6-seguir-mejorando): que cada aviso de «Cuotas» se apunte solo en el registro de papel |
-| Trabajo pendiente | La fase 6 (10,7 horas) y tres tareas de la 4: V-01, en enero de 2027, V-03 y V-04. La reserva final sigue cerrada; la confirmación en vivo cuesta 4–7 meses |
+| Siguiente tarea | S-04, de la [fase 6](#fase-6-seguir-mejorando): a qué horas conviene mirar las cuotas |
+| Trabajo pendiente | La fase 6 (9,9 horas) y tres tareas de la 4: V-01, en enero de 2027, V-03 y V-04. La reserva final sigue cerrada; la confirmación en vivo cuesta 4–7 meses |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo un partido entre Alcaraz y Sinner con los datos hasta diciembre de 2026: lee los últimos partidos de cada jugador y la señal avanza de neurona en neurona hasta la probabilidad final](docs/red_neuronal.webp)
@@ -141,7 +141,7 @@ Cada fase termina en una puerta. **Si no se supera, no se pasa a la siguiente.**
 | **3. Simulación** | Apuestas en papel, CLV y tamaño de apuesta | 1.000 apuestas simuladas con precios históricos de Kalshi anteriores al partido, restando comisión y diferencial: CLV medio positivo con IC 95 % que excluya el 0 y ROI no negativo | 1,5 | **Pendiente de confirmar** (K-09): 1.098 compras, CLV +1,5 % ± 1,1, ROI +6,3 % ± 5,5, pero sobre precios ya usados. Aceptando el precio que haya, no se supera (B-04) |
 | **4. Confirmación y decisión** | Prueba en vivo (4–7 meses), búsqueda de un operador con licencia en España (margen, límites a quien gana y precios) e informe final con riesgos | La toma el responsable del proyecto. Ningún script apuesta dinero | | |
 
-**Orden de lo que queda:** R-12, S-03, S-04, S-05, S-06, S-07, S-08, S-09, S-10, S-11, S-12, S-13, S-14, S-15, S-16, S-18, V-01, V-03, V-04.
+**Orden de lo que queda:** R-12, S-04, S-05, S-06, S-07, S-08, S-09, S-10, S-11, S-12, S-13, S-14, S-15, S-16, S-18, V-01, V-03, V-04.
 Las tareas marcadas como bloqueadas por una puerta también se hacen en este orden, porque son solo simulación.
 
 **Cuándo parar.** Si diez experimentos seguidos de la fase 2 no mejoran a la cuota, se da por descartada la ventaja
@@ -153,7 +153,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: 11,7 horas** (10,7 de la fase 6 y 1 de V-01 y V-03), más la espera de la confirmación en vivo.
+iteración anota el tiempo real para corregirlas. **Total pendiente: 10,9 horas** (9,9 de la fase 6 y 1 de V-01 y V-03), más la espera de la confirmación en vivo.
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -169,7 +169,7 @@ Las tareas de las fases 0 a 5, ya hechas, están en [docs/tareas.md](docs/tareas
 
 ### Fase 6: seguir mejorando
 
-Quedan **10,7 horas** estimadas de trabajo autónomo. Van en orden de lo que más puede cambiar las cosas: primero saber si la ganancia de R-08 es de verdad,
+Quedan **9,9 horas** estimadas de trabajo autónomo. Van en orden de lo que más puede cambiar las cosas: primero saber si la ganancia de R-08 es de verdad,
 después empezar a guardar pruebas reales y después mejorar la red.
 
 | ID | Tarea | Criterio de aceptación | Horas | Estado |
@@ -178,7 +178,7 @@ después empezar a guardar pruebas reales y después mejorar la red.
 | R-12 | **¿Dura el precio de salida de bet365?** La regla de R-08 con precios con hora de la bet365 internacional | El escrito en el registro | 0,25 | `en curso`: regla escrita; descargando los precios |
 | S-02 | **La misma regla en el tenis femenino.** El archivo trae unos 66.000 partidos femeninos de 2014 a 2026 con la apertura de bet365, que nunca se han mirado. Es la prueba más limpia que queda de R-08, y además otro mercado | R-08 sin cambiar nada, con una red que no haya visto ese año: ROI, con y sin retiradas, por encima de 0 con IC 95 % en 2022–2023 y en 2024–2026 | 1 | **aceptada** (real: 0,4 h): +25,9 % ± 11,8 y +20,8 % ± 6,6 sin precios raros, en partidos nunca mirados: `reports/women_report.txt`. Ya está en la web (S-19) |
 | S-19 | **Llevar S-02 a la web.** Los avisos de «Cuotas» también para partidos femeninos. Los datos femeninos acaban en junio de 2026: hace falta una fuente gratis que llegue hasta hoy, con licencia que lo permita, y una red femenina lista para predecir | Los datos llegan hasta la última semana jugada y coinciden con los de siempre en los partidos que tienen los dos. La pantalla enseña partidos femeninos con su aviso, y dice hasta qué fecha llegan los datos | 1 | **hecho** (real: 0,3 h): datos femeninos hasta esta semana, red propia y pantalla probada con cuotas reales de la United Cup |
-| S-03 | **Apuntar solos los avisos.** Cada aviso de la pantalla «Cuotas» entra en el registro de papel (B-01), y su cierre y resultado se buscan después. Hoy hay 0 predicciones guardadas antes de un partido | Un aviso de prueba recorre todo el camino, no se apunta dos veces y no se puede cambiar sin que se note | 0,75 | `pendiente` |
+| S-03 | **Apuntar solos los avisos.** Cada aviso de la pantalla «Cuotas» entra en el registro de papel (B-01), y su cierre y resultado se buscan después. Hoy hay 0 predicciones guardadas antes de un partido | Un aviso de prueba recorre todo el camino, no se apunta dos veces y no se puede cambiar sin que se note | 0,75 | **hecho** (real: 0,2 h): 14 pronósticos reales guardados el 30-12-2026, y los avisos se apuntan y se cierran solos |
 | S-04 | **Cuándo gastar las 250 consultas del mes.** Con los precios con hora de 2026, a qué horas conviene mirar para ver más avisos a tiempo | Un horario que vea más avisos que mirar siempre a la misma hora, con IC 95 % que excluya el 0 | 0,5 | `pendiente` |
 | S-05 | **Aprender también de la cuota de cierre.** Hoy la red aprende de quién ganó: un 1 o un 0 con mucho azar. El cierre dice cuánto favorito era cada uno. Se entrena con una mezcla de los dos, solo en partidos pasados | Regla de modelo | 1,25 | `pendiente` |
 | S-06 | **La red entera, mirando el precio.** Parte de la cuota de apertura y aprende solo cuánto se equivoca, leyendo los 96 partidos. En R-03 solo veía datos resumidos | Mejora a la mezcla de R-02 en log-loss, con la regla de modelo | 1,25 | `pendiente` |
@@ -302,6 +302,7 @@ python -m predictor.betting.early                # ¿se equivoca la casa cuando 
 python -m predictor.betting.correction           # árboles que corrigen la cuota de apertura (R-03; ≈ 5 min)
 python -m predictor.betting.first_hours          # ¿aguanta el precio 15 minutos en cinco casas españolas? (R-09)
 python -m predictor.betting.strategy             # la estrategia completa, sobre el papel (R-08; ≈ 5 min)
+python -m predictor.betting.overpay              # cuotas de los próximos partidos, avisos y apuntarlos en papel (gasta unas 5 consultas)
 python -m predictor.betting.women                # la misma estrategia en el tenis femenino (S-02; la primera vez, 10 min con GPU)
 python -m predictor.betting.audit                # ¿son de verdad los precios de esa estrategia? (S-01)
 python -m predictor.betting.bookmakers           # apuestas simuladas con el precio de cada casa (archivos a mano)
@@ -403,7 +404,7 @@ En tu ordenador se crean además `data/` (datos y tablas), `odds/`, `models/`, `
 | | `strategy.py` | La estrategia completa: señal, valor mínimo y cantidad (R-08) |
 | | `women.py` | La misma estrategia, sin cambios, en el tenis femenino (S-02) |
 | | `audit.py` | Busca errores en las cuotas de apertura y repite la estrategia sin ellos (S-01) |
-| | `overpay.py` | Qué casa paga de más en los próximos partidos (regla de R-05). Solo avisa |
+| | `overpay.py` | Qué casa paga de más en los próximos partidos (regla de R-05). Avisa y lo apunta en papel (S-03) |
 | | `clv.py` | Precio de apertura frente al de cierre en Kalshi y CLV de entrar pronto |
 | | `simulator.py`, `resting_orders.py` | En Kalshi, con comisión, diferencial, retraso y límites, o poniendo un precio más barato y esperando |
 | | `staking.py` | Cuánto apostar en papel (un cuarto de Kelly con topes) y simulación del riesgo de ruina |
