@@ -25,8 +25,8 @@ demostraría unas 6 de cada 10 veces.
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures, aprende también de partidos WTA y de cómo queda el marcador, y sabe cómo han visto las casas a cada jugador en sus partidos anteriores (`neural.py`) |
 | Fase actual | **Fase 6: seguir mejorando** y buscar dónde se podría usar legalmente en España. La puerta 2 no se supera y la 3 está pendiente de confirmar: no hay ventaja demostrada en un sitio donde se pueda usar |
-| Siguiente tarea | S-22, de la [fase 6](#fase-6-seguir-mejorando): el nivel según la casa, mejor hecho |
-| Trabajo pendiente | La fase 6 (8,6 horas) y tres tareas de la 4: V-01, en enero de 2027, V-03 y V-04. La reserva final sigue cerrada; la confirmación en vivo cuesta 4–7 meses |
+| Siguiente tarea | S-18, de la [fase 6](#fase-6-seguir-mejorando): segunda y última ronda de investigación, porque han fallado otras cuatro seguidas |
+| Trabajo pendiente | La fase 6 (8,1 horas) y tres tareas de la 4: V-01, en enero de 2027, V-03 y V-04. La reserva final sigue cerrada; la confirmación en vivo cuesta 4–7 meses |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo un partido entre Alcaraz y Sinner con los datos hasta diciembre de 2026: lee los últimos partidos de cada jugador y la señal avanza de neurona en neurona hasta la probabilidad final](docs/red_neuronal.webp)
@@ -143,7 +143,7 @@ Cada fase termina en una puerta. **Si no se supera, no se pasa a la siguiente.**
 | **3. Simulación** | Apuestas en papel, CLV y tamaño de apuesta | 1.000 apuestas simuladas con precios históricos de Kalshi anteriores al partido, restando comisión y diferencial: CLV medio positivo con IC 95 % que excluya el 0 y ROI no negativo | 1,5 | **Pendiente de confirmar** (K-09): 1.098 compras, CLV +1,5 % ± 1,1, ROI +6,3 % ± 5,5, pero sobre precios ya usados. Aceptando el precio que haya, no se supera (B-04) |
 | **4. Confirmación y decisión** | Prueba en vivo (4–7 meses), búsqueda de un operador con licencia en España (margen, límites a quien gana y precios) e informe final con riesgos | La toma el responsable del proyecto. Ningún script apuesta dinero | | |
 
-**Orden de lo que queda:** S-22, S-23, S-24, S-08, S-09, S-10, S-11, S-12, S-25, S-26, S-13, S-14, S-15, S-16, S-27, V-01, V-03, V-04.
+**Orden de lo que queda:** S-18, S-23, S-24, S-08, S-09, S-10, S-11, S-12, S-25, S-26, S-13, S-14, S-15, S-16, S-27, V-01, V-03, V-04.
 Las tareas marcadas como bloqueadas por una puerta también se hacen en este orden, porque son solo simulación.
 
 **Cuándo parar.** Si diez experimentos seguidos de la fase 2 no mejoran a la cuota, se da por descartada la ventaja
@@ -155,7 +155,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: 9,6 horas** (8,6 de la fase 6 y 1 de V-01 y V-03), más la espera de la confirmación en vivo.
+iteración anota el tiempo real para corregirlas. **Total pendiente: 9,1 horas** (8,1 de la fase 6 y 1 de V-01 y V-03), más la espera de la confirmación en vivo.
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -171,7 +171,7 @@ Las tareas de las fases 0 a 5, ya hechas, están en [docs/tareas.md](docs/tareas
 
 ### Fase 6: seguir mejorando
 
-Quedan **8,6 horas** estimadas de trabajo autónomo. Van en orden de lo que más puede cambiar las cosas: primero saber si la ganancia de R-08 es de verdad,
+Quedan **8,1 horas** estimadas de trabajo autónomo. Van en orden de lo que más puede cambiar las cosas: primero saber si la ganancia de R-08 es de verdad,
 después empezar a guardar pruebas reales y después mejorar la red.
 
 | ID | Tarea | Criterio de aceptación | Horas | Estado |
@@ -195,10 +195,10 @@ después empezar a guardar pruebas reales y después mejorar la red.
 | S-15 | **El campeón del torneo.** El simulador frente al precio de campeón de Kalshi, un mercado con menos ojos encima. Solo para investigar | Simulador + precio mejora al precio solo, con IC 95 % por torneos que excluya el 0 | 0,75 | `pendiente` |
 | S-16 | **A qué precio poner la orden.** En Kalshi, cuánto por debajo y hasta cuándo esperar según el partido, para que no compren solo cuando uno se equivoca (sigue a K-09) | Mejor CLV que K-09 en los mismos partidos, con IC 95 % que excluya el 0 | 0,5 | `pendiente` |
 | S-17 | **Dejarlo listo para publicar.** README más corto, con el registro en su propio archivo, y repaso de que no se sube ninguna clave ni dato ajeno. **Se hace antes del primer push**, le toque o no | Tests y estilo pasan en un clon nuevo; nada privado en ningún commit pendiente | 0,75 | **hecho** (real: 0,2 h): README de 147 a 43 KB, un clon nuevo pasa los tests y el estilo, y no hay claves ni datos ajenos en ningún commit |
-| S-18 | **Investigación a fondo.** Leer papers de redes neuronales con éxito y proyectos parecidos, y sacar ideas nuevas. **Se hace cuando fallen cuatro tareas seguidas o no quede ninguna**, dos veces como mucho | `docs/investigacion.md` con al menos 15 fuentes leídas, qué demuestra cada una y si aquí se puede probar; y cinco tareas nuevas o más, con umbral y horas | 1 | **hecha la primera ronda** (real: 0,2 h, 30-12-2026): 28 fuentes en [docs/investigacion.md](docs/investigacion.md) y ocho tareas nuevas, de S-20 a S-27. Queda una ronda más, si hace falta |
+| S-18 | **Investigación a fondo.** Leer papers de redes neuronales con éxito y proyectos parecidos, y sacar ideas nuevas. **Se hace cuando fallen cuatro tareas seguidas o no quede ninguna**, dos veces como mucho | `docs/investigacion.md` con al menos 15 fuentes leídas, qué demuestra cada una y si aquí se puede probar; y cinco tareas nuevas o más, con umbral y horas | 1 | **hecha la primera ronda** (real: 0,2 h, 30-12-2026): 28 fuentes en [docs/investigacion.md](docs/investigacion.md) y ocho tareas nuevas, de S-20 a S-27. Falta la segunda y última, 0,5 h |
 | S-20 | **Medir con menos ruido.** Un 6-4 en el tercero cuenta igual que un paseo: el resultado trae mucha suerte. La cuota de cierre dice cuánta, y se puede restar. Solo cambia la forma de medir, no la red | En las comparaciones de R-07, ya decididas, el margen de error baja al menos un 25 % y el resultado no cambia más de lo que da el azar. Si cumple, sirve para elegir con 2019–2021; se sigue decidiendo como hasta ahora | 0,4 | **descartada** (real: 0,1 h): el margen de error baja un 76 %, pero da la mitad de la mejora que de verdad hubo |
 | S-21 | **Aprender también de las retiradas.** Hoy se quitan al entrenar, y son un 3 % de los partidos: justo aquellos en los que alguien estaba lesionado | Regla de modelo | 0,3 | **descartada** (real: 1 h): mejora a la red sin calibrar, pero no a la que se usa, que va calibrada: +0,1 ± 2,2 diezmilésimas en 2024 – jun. 2026 |
-| S-22 | **El nivel según la casa, mejor hecho.** En R-07 ayudó un nivel sacado de cuotas pasadas, pero no mira la superficie ni cuánto hace de cada partido. Se calcula otra vez con las dos cosas | Regla de modelo | 1 | `pendiente` |
+| S-22 | **El nivel según la casa, mejor hecho.** En R-07 ayudó un nivel sacado de cuotas pasadas, pero no mira la superficie ni cuánto hace de cada partido. Se calcula otra vez con las dos cosas | Regla de modelo | 1 | **descartada** (real: 0,3 h): +1,2 ± 3,9 diezmilésimas en 2022–2023, no se distingue de cero |
 | S-23 | **La historia del ranking:** el de hace un año, el mejor que ha tenido y si sube o baja. Un 150 que fue 20 no es un 150 cualquiera | Regla de modelo | 0,5 | `pendiente` |
 | S-24 | **Darle los números más masticados.** Cada dato pasa a varias señales antes de entrar en la red, que así ve mejor los escalones | Regla de modelo | 0,5 | `pendiente` |
 | S-25 | **No todas las casas valen lo mismo.** El precio justo es hoy la media de las casas; se aprende cuánto pesa cada una y cómo quitar el margen de cada una | Mejora a la mezcla de R-02 en log-loss, con la regla de modelo | 0,4 | `pendiente` |
