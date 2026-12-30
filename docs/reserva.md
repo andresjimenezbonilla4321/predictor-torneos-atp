@@ -39,6 +39,8 @@ suele salir peor después.
 | *No llega:* Kalshi, por precio | 1.250 | +1,3 % ± 1,3 | 45 % | 10 % |
 
 - **Kalshi** necesitaría unas 1.700 compras para demostrar la ganancia y unas 2.500 para el precio.
+- **Kalshi con la orden de S-16** (10 centavos más barata, en vez de 6) sí llegaría por precio: 96 % si la ventaja es la medida y 39 % si es
+  la mitad, con unas 420 compras. Cambiar así la regla de V-03 es decisión del responsable, y solo sirve para investigar.
 - **Demostrar la ganancia en casas españolas** pediría unas 3.900 apuestas con la ventaja medida. Por eso se mira el precio, que
   [S-28](registro.md) comprobó que sirve de vara.
 - **bet365 con hora** (R-12) también llega por precio, pero repite la pregunta de la regla 2 y no se puede usar en España.
