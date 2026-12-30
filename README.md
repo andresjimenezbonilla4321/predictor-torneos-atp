@@ -255,8 +255,8 @@ se ha quedado; si no ayuda, se vuelve atrás.
 
 | ID | Tarea | Criterio de aceptación | Horas | Estado |
 |---|---|---|---:|---|
-| T-01 | **Abandonos antes de jugar.** Quien no se presentó a un partido suele estar tocado, y hoy esos partidos se borran | Mejora en 2019–2021 a la red acumulada, de media y en 4 de 5 semillas | 0,6 | `en curso` |
-| T-02 | **Cómo se movió la cuota** en los partidos anteriores de cada jugador, de la apertura al cierre | El de T-01 | 0,6 | `pendiente` |
+| T-01 | **Abandonos antes de jugar.** Quien no se presentó a un partido suele estar tocado, y hoy esos partidos se borran | Mejora en 2019–2021 a la red acumulada, de media y en 4 de 5 semillas | 0,6 | **descartada** (real: 0,5 h, con la preparación): −0,1 ± 2,1 diezmilésimas la mejor de las dos formas |
+| T-02 | **Cómo se movió la cuota** en los partidos anteriores de cada jugador, de la apertura al cierre | El de T-01 | 0,6 | `en curso` |
 | T-03 | **Hándicap y total de juegos** de los partidos anteriores: si la casa esperaba uno igualado o una paliza | El de T-01 | 0,6 | `pendiente` |
 | T-04 | **Practicar adivinando cuotas,** en el ejercicio previo de S-12 | El de T-01 | 0,6 | `pendiente` |
 | T-05 | **Cuotas pasadas en la red femenina,** que hoy no recibe ninguna | Regla de modelo, en partidos femeninos | 1 | `pendiente` |
