@@ -515,12 +515,12 @@ def test_reserve_stays_closed_unless_asked():
     assert list(yearly_rows(df, day.year)[1]) == [0]
 
 
-def test_yearly_rows_learn_and_test_with_retirements():
+def test_yearly_rows_train_on_the_past_and_keep_retirements():
     from predictor.model.evaluate import yearly_rows
     k = pd.DataFrame({"tourney_date": pd.to_datetime(["2013-05-01", "2014-05-01", "2014-06-01", "2015-01-05", "2015-02-01", "2016-01-01"]),
                       "is_retirement": [0, 1, 0, 0, 1, 0]})
     train, test = yearly_rows(k, 2015)
-    assert list(train) == [0, 1, 2] and list(test) == [3, 4]
+    assert list(train) == [0, 2] and list(test) == [3, 4]
 
 
 def test_paired_interval_accounts_for_tournaments():

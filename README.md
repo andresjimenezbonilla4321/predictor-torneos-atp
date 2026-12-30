@@ -25,8 +25,8 @@ demostraría unas 6 de cada 10 veces.
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures, aprende también de partidos WTA y de cómo queda el marcador, y sabe cómo han visto las casas a cada jugador en sus partidos anteriores (`neural.py`) |
 | Fase actual | **Fase 6: seguir mejorando** y buscar dónde se podría usar legalmente en España. La puerta 2 no se supera y la 3 está pendiente de confirmar: no hay ventaja demostrada en un sitio donde se pueda usar |
-| Siguiente tarea | S-21, de la [fase 6](#fase-6-seguir-mejorando): aprender también de las retiradas |
-| Trabajo pendiente | La fase 6 (9,2 horas) y tres tareas de la 4: V-01, en enero de 2027, V-03 y V-04. La reserva final sigue cerrada; la confirmación en vivo cuesta 4–7 meses |
+| Siguiente tarea | S-22, de la [fase 6](#fase-6-seguir-mejorando): el nivel según la casa, mejor hecho |
+| Trabajo pendiente | La fase 6 (8,6 horas) y tres tareas de la 4: V-01, en enero de 2027, V-03 y V-04. La reserva final sigue cerrada; la confirmación en vivo cuesta 4–7 meses |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo un partido entre Alcaraz y Sinner con los datos hasta diciembre de 2026: lee los últimos partidos de cada jugador y la señal avanza de neurona en neurona hasta la probabilidad final](docs/red_neuronal.webp)
@@ -155,7 +155,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: 10,2 horas** (9,2 de la fase 6 y 1 de V-01 y V-03), más la espera de la confirmación en vivo.
+iteración anota el tiempo real para corregirlas. **Total pendiente: 9,6 horas** (8,6 de la fase 6 y 1 de V-01 y V-03), más la espera de la confirmación en vivo.
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -171,7 +171,7 @@ Las tareas de las fases 0 a 5, ya hechas, están en [docs/tareas.md](docs/tareas
 
 ### Fase 6: seguir mejorando
 
-Quedan **9,2 horas** estimadas de trabajo autónomo. Van en orden de lo que más puede cambiar las cosas: primero saber si la ganancia de R-08 es de verdad,
+Quedan **8,6 horas** estimadas de trabajo autónomo. Van en orden de lo que más puede cambiar las cosas: primero saber si la ganancia de R-08 es de verdad,
 después empezar a guardar pruebas reales y después mejorar la red.
 
 | ID | Tarea | Criterio de aceptación | Horas | Estado |
@@ -197,16 +197,17 @@ después empezar a guardar pruebas reales y después mejorar la red.
 | S-17 | **Dejarlo listo para publicar.** README más corto, con el registro en su propio archivo, y repaso de que no se sube ninguna clave ni dato ajeno. **Se hace antes del primer push**, le toque o no | Tests y estilo pasan en un clon nuevo; nada privado en ningún commit pendiente | 0,75 | **hecho** (real: 0,2 h): README de 147 a 43 KB, un clon nuevo pasa los tests y el estilo, y no hay claves ni datos ajenos en ningún commit |
 | S-18 | **Investigación a fondo.** Leer papers de redes neuronales con éxito y proyectos parecidos, y sacar ideas nuevas. **Se hace cuando fallen cuatro tareas seguidas o no quede ninguna**, dos veces como mucho | `docs/investigacion.md` con al menos 15 fuentes leídas, qué demuestra cada una y si aquí se puede probar; y cinco tareas nuevas o más, con umbral y horas | 1 | **hecha la primera ronda** (real: 0,2 h, 30-12-2026): 28 fuentes en [docs/investigacion.md](docs/investigacion.md) y ocho tareas nuevas, de S-20 a S-27. Queda una ronda más, si hace falta |
 | S-20 | **Medir con menos ruido.** Un 6-4 en el tercero cuenta igual que un paseo: el resultado trae mucha suerte. La cuota de cierre dice cuánta, y se puede restar. Solo cambia la forma de medir, no la red | En las comparaciones de R-07, ya decididas, el margen de error baja al menos un 25 % y el resultado no cambia más de lo que da el azar. Si cumple, sirve para elegir con 2019–2021; se sigue decidiendo como hasta ahora | 0,4 | **descartada** (real: 0,1 h): el margen de error baja un 76 %, pero da la mitad de la mejora que de verdad hubo |
-| S-21 | **Aprender también de las retiradas.** Hoy se quitan al entrenar, y son un 3 % de los partidos: justo aquellos en los que alguien estaba lesionado | Regla de modelo | 0,3 | `pendiente` |
+| S-21 | **Aprender también de las retiradas.** Hoy se quitan al entrenar, y son un 3 % de los partidos: justo aquellos en los que alguien estaba lesionado | Regla de modelo | 0,3 | **descartada** (real: 1 h): mejora a la red sin calibrar, pero no a la que se usa, que va calibrada: +0,1 ± 2,2 diezmilésimas en 2024 – jun. 2026 |
 | S-22 | **El nivel según la casa, mejor hecho.** En R-07 ayudó un nivel sacado de cuotas pasadas, pero no mira la superficie ni cuánto hace de cada partido. Se calcula otra vez con las dos cosas | Regla de modelo | 1 | `pendiente` |
 | S-23 | **La historia del ranking:** el de hace un año, el mejor que ha tenido y si sube o baja. Un 150 que fue 20 no es un 150 cualquiera | Regla de modelo | 0,5 | `pendiente` |
 | S-24 | **Darle los números más masticados.** Cada dato pasa a varias señales antes de entrar en la red, que así ve mejor los escalones | Regla de modelo | 0,5 | `pendiente` |
 | S-25 | **No todas las casas valen lo mismo.** El precio justo es hoy la media de las casas; se aprende cuánto pesa cada una y cómo quitar el margen de cada una | Mejora a la mezcla de R-02 en log-loss, con la regla de modelo | 0,4 | `pendiente` |
 | S-26 | **¿Hasta qué hora sabe la red algo que el precio no?** Cuánto añade a 24, 12, 6 y 1 horas del partido, con los precios con hora de 2026 | Se dice en qué horas mejora al precio solo, con IC 95 % por torneos corregido para las cuatro | 0,3 | `pendiente` |
-| S-27 | **Sumar mejoras pequeñas.** S-05 y alguna otra mejoran un poco, pero no se distinguen del azar por separado. Se prueban juntas, después de las demás | Regla de modelo. En 2022–2023 ya se han visto por separado, así que lo que cuenta es 2024 – 7 jun. 2026 | 0,75 | `pendiente` |
+| S-27 | **Sumar mejoras pequeñas.** Las que se queden cerca (la de M-15 y las que salgan de aquí) se prueban juntas, después de las demás. La de S-05 ya no cuenta: con la red calibrada no mejora nada | Regla de modelo. En 2022–2023 ya se han visto por separado, así que lo que cuenta es 2024 – 7 jun. 2026 | 0,75 | `pendiente` |
 
 **Regla de modelo.** Las opciones se eligen con 2019–2021. La elegida tiene que mejorar el log-loss de la red en uso en 2022–2023, con IC 95 % por
 torneos que excluya el 0, y otra vez en 2024 – 7 de junio de 2026. Se entrena con las mismas 5 semillas que la red en uso.
+Las dos se comparan **ya calibradas**, como se usan: cada una con la calibración del periodo anterior (al elegir, con la del mismo). Sin eso, S-21 parecía una mejora y no lo era.
 
 **Qué es un paso adelante.** Una mejora del modelo o de la estrategia que cumple su criterio en los dos periodos y pasa la búsqueda de fugas; una
 comprobación, como S-01, no cuenta. Entonces se integra, se pasan todos los tests,

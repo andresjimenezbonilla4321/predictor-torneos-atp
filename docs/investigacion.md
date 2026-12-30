@@ -13,7 +13,7 @@ comprobado. Las de la revisión anterior están en el [README](../README.md#fase
 3. **Que el modelo no esté de acuerdo con el precio no prueba nada**: un modelo mal ajustado tampoco lo está. Hay que medir si añade
    algo al precio, y a qué hora (S-26).
 4. **Practicar antes con el historial** ayuda en varios campos, pero las mejoras son pequeñas y dependen de los datos (S-12).
-5. **Nuestras pruebas tienen mucho ruido**: mejoras como la de S-05 no se distinguen del azar. Se probó a quitar la suerte
+5. **Nuestras pruebas tienen mucho ruido**: una mejora pequeña no se distingue del azar. Se probó a quitar la suerte
    con la cuota de cierre (S-20), pero esa medida se queda corta.
 
 ## Fuentes

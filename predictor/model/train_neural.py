@@ -56,12 +56,11 @@ def main():
     atp = ~k["is_wta"].to_numpy()
     split = assign_split(k["tourney_date"])
     years = (k["tourney_date"].dt.year + k["tourney_date"].dt.day_of_year / 365.0).to_numpy()
-    # la red aprende también de los partidos con retirada (S-21); la reserva final no se usa para nada
-    ok = np.asarray(split != "reserva")
+    # las retiradas no se usan para entrenar, sí para evaluar; la reserva final, para nada
+    ok = ((k["is_retirement"] == 0) & (split != "reserva")).to_numpy()
     until = lambda mk: str(k.loc[mk, "tourney_date"].max().date())
-    # la femenina se usa como se probó en S-02: sin calibrar y sin aprender de las retiradas
-    ended = ok & (k["is_retirement"] == 0).to_numpy()
-    NeuralModel.fit(data, np.where(ended)[0], years, np.where(ended & ~atp)[0], trained_until=until(ended)).save("neural_wta")
+    # la femenina se usa sin calibrar, como se probó en S-02
+    NeuralModel.fit(data, np.where(ok)[0], years, np.where(ok & ~atp)[0], trained_until=until(ok)).save("neural_wta")
     if "--wta" in sys.argv:
         print("Guardado: models/neural_wta.pt")
         return
