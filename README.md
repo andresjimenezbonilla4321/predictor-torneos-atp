@@ -25,8 +25,8 @@ demostraría unas 6 de cada 10 veces.
 |---|---|
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures, aprende también de partidos WTA y de cómo queda el marcador, y sabe cómo han visto las casas a cada jugador en sus partidos anteriores (`neural.py`) |
 | Fase actual | **Fase 6: seguir mejorando** y buscar dónde se podría usar legalmente en España. La puerta 2 no se supera y la 3 está pendiente de confirmar: no hay ventaja demostrada en un sitio donde se pueda usar |
-| Siguiente tarea | S-12, de la [fase 6](#fase-6-seguir-mejorando): que la red practique con el historial antes de aprender quién gana. S-29 espera a que se descarguen los precios femeninos |
-| Trabajo pendiente | La fase 6 (5,45 horas) y tres tareas de la 4: V-01, en enero de 2027, V-03 y V-04. La reserva final sigue cerrada; la confirmación en vivo cuesta 4–7 meses |
+| Siguiente tarea | S-25, de la [fase 6](#fase-6-seguir-mejorando): cuánto pesa cada casa en el precio justo. S-29 espera a que se descarguen los precios femeninos |
+| Trabajo pendiente | La fase 6 (4,45 horas) y tres tareas de la 4: V-01, en enero de 2027, V-03 y V-04. La reserva final sigue cerrada; la confirmación en vivo cuesta 4–7 meses |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo un partido entre Alcaraz y Sinner con los datos hasta diciembre de 2026: lee los últimos partidos de cada jugador y la señal avanza de neurona en neurona hasta la probabilidad final](docs/red_neuronal.webp)
@@ -143,7 +143,7 @@ Cada fase termina en una puerta. **Si no se supera, no se pasa a la siguiente.**
 | **3. Simulación** | Apuestas en papel, CLV y tamaño de apuesta | 1.000 apuestas simuladas con precios históricos de Kalshi anteriores al partido, restando comisión y diferencial: CLV medio positivo con IC 95 % que excluya el 0 y ROI no negativo | 1,5 | **Pendiente de confirmar** (K-09): 1.098 compras, CLV +1,5 % ± 1,1, ROI +6,3 % ± 5,5, pero sobre precios ya usados. Aceptando el precio que haya, no se supera (B-04) |
 | **4. Confirmación y decisión** | Prueba en vivo (4–7 meses), búsqueda de un operador con licencia en España (margen, límites a quien gana y precios) e informe final con riesgos | La toma el responsable del proyecto. Ningún script apuesta dinero | | |
 
-**Orden de lo que queda:** S-29, S-12, S-25, S-26, S-13, S-14, S-30, S-15, S-16, S-27, V-01, V-03, V-04.
+**Orden de lo que queda:** S-29, S-25, S-26, S-13, S-14, S-30, S-15, S-16, S-27, V-01, V-03, V-04.
 Las tareas marcadas como bloqueadas por una puerta también se hacen en este orden, porque son solo simulación.
 
 **Cuándo parar.** Si diez experimentos seguidos de la fase 2 no mejoran a la cuota, se da por descartada la ventaja
@@ -155,7 +155,7 @@ de análisis y simulación de torneos, donde ya funciona.
 ## Tareas y horas
 
 Las horas son de trabajo del agente (programar, ejecutar y medir), no de una persona. Son estimaciones: cada
-iteración anota el tiempo real para corregirlas. **Total pendiente: 6,45 horas** (5,45 de la fase 6 y 1 de V-01 y V-03), más la espera de la confirmación en vivo.
+iteración anota el tiempo real para corregirlas. **Total pendiente: 5,45 horas** (4,45 de la fase 6 y 1 de V-01 y V-03), más la espera de la confirmación en vivo.
 
 Estados: `pendiente`, `en curso`, `aceptada`, `descartada`, `bloqueada`.
 
@@ -171,7 +171,7 @@ Las tareas de las fases 0 a 5, ya hechas, están en [docs/tareas.md](docs/tareas
 
 ### Fase 6: seguir mejorando
 
-Quedan **5,45 horas** estimadas de trabajo autónomo. Van en orden de lo que más puede cambiar las cosas: primero saber si la ganancia de R-08 es de verdad,
+Quedan **4,45 horas** estimadas de trabajo autónomo. Van en orden de lo que más puede cambiar las cosas: primero saber si la ganancia de R-08 es de verdad,
 después empezar a guardar pruebas reales y después mejorar la red.
 
 | ID | Tarea | Criterio de aceptación | Horas | Estado |
@@ -189,7 +189,7 @@ después empezar a guardar pruebas reales y después mejorar la red.
 | S-09 | **Media de pesos** (EMA y SWA) durante el entrenamiento: una red más estable por el mismo precio | Regla de modelo | 0,5 | **descartada** (real: 0,25 h): la mejor de tres formas da +0,6 ± 1,4 diezmilésimas en 2022–2023, no se distingue de cero |
 | S-10 | **Cómo entró cada jugador en el torneo:** previa, invitación, repescado o ranking protegido, que delata a quien vuelve de una lesión. El dato ya está en las tablas; antes se comprueba que no se rellenó después | Regla de modelo | 0,5 | **descartada** (real: 0,15 h): el dato es de antes del partido, pero no ayuda (−2,4 ± 4,2 diezmilésimas en 2019–2021 la mejor) |
 | S-11 | **Un repaso final por circuito:** una copia afinada con ATP y otra con Challenger, en vez de una para los dos | Regla de modelo, en cada circuito | 0,5 | **descartada** (real: 0,2 h): en 2022–2023 no mejora ni en ATP (−1,1 ± 3,9 diezmilésimas) ni en Challenger (−0,6 ± 2,6) |
-| S-12 | **Ejercicio previo sin resultado.** Antes de aprender quién gana, la red practica adivinando partidos tapados del historial, con los 700.000 disponibles, Futures incluidos. Dos formas: adivinar datos tapados o el partido siguiente | Regla de modelo | 1 | `pendiente` |
+| S-12 | **Ejercicio previo sin resultado.** Antes de aprender quién gana, la red practica adivinando partidos tapados del historial, con los 700.000 disponibles, Futures incluidos. Dos formas: adivinar datos tapados o el partido siguiente | Regla de modelo | 1 | **descartada** (real: 0,3 h): practicar antes suma un poco (+2,4 y +1,6 diezmilésimas), pero en 2022–2023 no se distingue de cero (± 4,0). Pasa a S-27 |
 | S-13 | **La casa lenta.** Cuando Pinnacle mueve su precio, ¿qué casa española tarda más en seguirla? Se entra en la que aún no se ha movido | ROI y precio frente al cierre de Pinnacle por encima de 0, con IC 95 % corregido por casas | 0,5 | `pendiente` |
 | S-14 | **Dos señales a la vez:** valor frente a las demás casas (R-05) y cierre estimado a favor (R-04) | Más extremo bajo del ROI que R-08 en 2022–2023, y se confirma en 2024–2026 | 0,4 | `pendiente` |
 | S-15 | **El campeón del torneo.** El simulador frente al precio de campeón de Kalshi, un mercado con menos ojos encima. Solo para investigar | Simulador + precio mejora al precio solo, con IC 95 % por torneos que excluya el 0 | 0,75 | `pendiente` |
@@ -203,7 +203,7 @@ después empezar a guardar pruebas reales y después mejorar la red.
 | S-24 | **Darle los números más masticados.** Cada dato pasa a varias señales antes de entrar en la red, que así ve mejor los escalones | Regla de modelo | 0,5 | **descartada** (real: 0,15 h): las tres formas empeoran la red en 2019–2021 (entre −2,4 y −6,3 diezmilésimas) |
 | S-25 | **No todas las casas valen lo mismo.** El precio justo es hoy la media de las casas; se aprende cuánto pesa cada una y cómo quitar el margen de cada una | Mejora a la mezcla de R-02 en log-loss, con la regla de modelo | 0,4 | `pendiente` |
 | S-26 | **¿Hasta qué hora sabe la red algo que el precio no?** Cuánto añade a 24, 12, 6 y 1 horas del partido, con los precios con hora de 2026 | Se dice en qué horas mejora al precio solo, con IC 95 % por torneos corregido para las cuatro | 0,3 | `pendiente` |
-| S-27 | **Sumar mejoras pequeñas.** Las que se queden cerca (la de M-15, las 9 vueltas de S-31, los 12 años de S-08 y las que salgan de aquí) se prueban juntas, después de las demás. La de S-05 ya no cuenta: con la red calibrada no mejora nada | Regla de modelo. En 2022–2023 ya se han visto por separado, así que lo que cuenta es 2024 – 7 jun. 2026 | 0,75 | `pendiente` |
+| S-27 | **Sumar mejoras pequeñas.** Las que se queden cerca (la de M-15, las 9 vueltas de S-31, los 12 años de S-08, el tramo final de S-09, la práctica de S-12 y las que salgan de aquí) se prueban juntas, después de las demás. La de S-05 ya no cuenta: con la red calibrada no mejora nada | Regla de modelo. En 2022–2023 ya se han visto por separado, así que lo que cuenta es 2024 – 7 jun. 2026 | 0,75 | `pendiente` |
 | S-28 | **¿Sirve el precio de cierre como vara de medir?** En R-09 y R-12 se compró más barato que el cierre de Pinnacle, pero la ganancia no se demuestra por falta de apuestas. Si quien gana al cierre acaba ganando dinero, hacen falta muchas menos para saberlo | En el archivo, hombres y mujeres, 2022–2023 y 2024 – jun. 2026: las apuestas mejores que el cierre de Betfair ganan, y no menos de lo que decía el cierre, con IC 95 % | 0,3 | **hecha, cumple** (real: 0,2 h): en los cuatro grupos se gana lo que prometía el cierre o algo más (entre +6,5 % y +9,9 %). Con esta vara hacen falta unas cien veces menos apuestas |
 | S-29 | **La regla de R-09 en el tenis femenino, en casas españolas.** Unos 2.000 partidos de enero a junio de 2026 con precios con hora que nunca se han mirado. No gasta consultas | El de R-09 | 0,5 | `en curso`: regla escrita; descargando los precios |
 | S-30 | **Qué se mirará el día que se abra la reserva.** Elegir dos o tres reglas como mucho, escritas del todo, y calcular con cuántas apuestas se podría demostrar cada una. No se abre nada | Cada regla elegida tiene al menos un 80 % de posibilidades de demostrarse si la ventaja es la que se ha medido; si no, se dice cuánto falta | 0,3 | `pendiente` |
