@@ -100,15 +100,15 @@ def flip(name):
     return " ".join(reversed(str(name).split(", ", 1)))
 
 
-def tidy_fixtures(raw, wta=False):
-    """Individuales ya terminados de ATP y Challenger, o de WTA y WTA 125, anteriores a la reserva final."""
+def tidy_fixtures(raw, wta=False, until=RESERVE_START):
+    """Individuales ya terminados de ATP y Challenger, o de WTA y WTA 125, anteriores a `until` (la reserva final)."""
     tours, kind = TOURS[wta]
     rows = [{"id": x["fixtureId"], "tour": x["categoryName"], "tournament": x["tournamentName"], "player_A": flip(x["participant1Name"]),
              "player_B": flip(x["participant2Name"]), "start": pd.Timestamp(x.get("trueStartTime") or x["startTime"]).tz_localize(None),
              "real_start": bool(x.get("trueStartTime")), "round": "", "qualifying": False}
             for x in raw if x["categoryName"] in tours and kind in x["tournamentName"] and x["statusId"] == 2]
     d = pd.DataFrame(rows).drop_duplicates("id")
-    return d[d["start"] < pd.Timestamp(RESERVE_START)].sort_values(["start", "id"]).reset_index(drop=True)
+    return d[d["start"] < pd.Timestamp(until)].sort_values(["start", "id"]).reset_index(drop=True)
 
 
 def load_fixtures(client=None, wta=False):
@@ -184,6 +184,28 @@ def our_matches(wta=False):
     return m.reset_index(drop=True)
 
 
+def fetch(client, todo, start, path):
+    """Pide los precios con hora de cada (partido, casas) de `todo` y los añade a `path`. start: hora de inicio de cada partido."""
+    began, failed, main_left = time.monotonic(), 0, sum(HOUSES[0] in houses for _, houses in todo)
+    for n, (i, houses) in enumerate(todo, 1):
+        try:
+            got = client.get("historical-odds", fixtureId=i, bookmakers=",".join(houses))
+        except RuntimeError as e:
+            failed += 1
+            print(f"   {e}", flush=True)
+            if failed >= 5:
+                raise SystemExit("Demasiados fallos: se para aquí. Lo descargado está guardado; vuelve a ejecutarlo más tarde") from None
+            continue
+        failed = 0
+        line = json.dumps({"id": i, "asked": houses, "houses": compact(got, start[i])}, separators=(",", ":")) + "\n"
+        with open(path, "ab") as f:              # cada consulta va entera en un solo bloque: un corte no estropea el archivo
+            f.write(gzip.compress(line.encode("utf-8")))
+        if n % 100 == 0 or n in (main_left, len(todo)):
+            pace = (time.monotonic() - began) / n
+            hours = [pace * max(last - n, 0) / 3600 for last in (len(todo), main_left)]
+            print(f"   {n:,} de {len(todo):,}; quedan {hours[0]:.1f} h, y {hours[1]:.1f} h para completar {HOUSES[0]}", flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="solo cuenta lo que hay")
@@ -207,24 +229,7 @@ def main():
         for house in (*HOUSES, ABROAD):
             print(f"   {house:10s} {sum(house in v for v in done.values()):,}")
         return
-    began, failed = time.monotonic(), 0
-    for n, (i, houses) in enumerate(todo[:args.limit], 1):
-        try:
-            got = client.get("historical-odds", fixtureId=i, bookmakers=",".join(houses))
-        except RuntimeError as e:
-            failed += 1
-            print(f"   {e}", flush=True)
-            if failed >= 5:
-                raise SystemExit("Demasiados fallos: se para aquí. Lo descargado está guardado; vuelve a ejecutarlo más tarde") from None
-            continue
-        failed = 0
-        line = json.dumps({"id": i, "asked": houses, "houses": compact(got, start[i])}, separators=(",", ":")) + "\n"
-        with open(path, "ab") as f:              # cada consulta va entera en un solo bloque: un corte no estropea el archivo
-            f.write(gzip.compress(line.encode("utf-8")))
-        if n % 100 == 0 or n in (main_left, len(todo)):
-            pace = (time.monotonic() - began) / n
-            hours = [pace * max(last - n, 0) / 3600 for last in (len(todo), main_left)]
-            print(f"   {n:,} de {len(todo):,}; quedan {hours[0]:.1f} h, y {hours[1]:.1f} h para completar {HOUSES[0]}", flush=True)
+    fetch(client, todo[:args.limit], start, path)
 
 
 if __name__ == "__main__":

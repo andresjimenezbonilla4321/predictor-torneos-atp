@@ -27,7 +27,7 @@ demostraría unas 6 de cada 10 veces.
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures, aprende también de partidos WTA y de cómo queda el marcador, y sabe cómo han visto las casas a cada jugador en sus partidos anteriores (`neural.py`) |
 | Fase actual | **Fase 6: seguir mejorando** y buscar dónde se podría usar legalmente en España. La puerta 2 no se supera y la 3 está pendiente de confirmar: no hay ventaja demostrada en un sitio donde se pueda usar |
 | Siguiente tarea | V-01, en enero de 2027: medir cuánto dinero hay en el tenis de Betfair España durante el Open de Australia. La [fase 6](#fase-6-seguir-mejorando) está terminada |
-| Trabajo pendiente | Tres tareas de la fase 4: V-01, V-03 y V-04. La reserva final sigue cerrada; la confirmación en vivo cuesta 4–7 meses |
+| Trabajo pendiente | Tres tareas de la fase 4: V-01, V-03 y V-04. La reserva final sigue cerrada; la prueba en papel con partidos nuevos (V-04) dura unos 8 meses |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo un partido entre Alcaraz y Sinner con los datos hasta diciembre de 2026: lee los últimos partidos de cada jugador y la señal avanza de neurona en neurona hasta la probabilidad final](docs/red_neuronal.webp)
@@ -170,7 +170,7 @@ Las tareas de las fases 0 a 5, ya hechas, están en [docs/tareas.md](docs/tareas
 |---|---|---|---:|---|
 | V-01 | Medir en enero de 2027, con el Open de Australia, cuánto dinero hay en el tenis de Betfair España, la bolsa de apuestas a la que se accede desde aquí | Al menos 100 € a cada lado, 3 horas antes de empezar, en la mitad de los partidos ATP mirados (mínimo 30) | 0,5 | `pendiente`. Primer vistazo el 28-12-2026: un solo partido, una exhibición en juego, con entre 1 € y 45 € por cuota |
 | V-03 | Repetir K-09 en la reserva final, una sola vez y sin cambiar nada | El escrito en el registro | 0,5 | `pendiente`. No se abre hasta terminar V-01 y con permiso del responsable. Según [S-30](docs/reserva.md), solo la demostraría unas 6 de cada 10 veces. La red con la que se escribió la regla se guarda en `models/antes_de_R-07/`, solo en el ordenador del proyecto |
-| V-04 | Apuestas en papel con partidos nuevos en Betway España, y las demás casas españolas para comparar (`forward.py`) | El escrito en el registro: precio a las 200 apuestas y ganancia a las 1.160 | | `en curso` desde el 1 de enero de 2027 (unos 7 meses) |
+| V-04 | Apuestas en papel con partidos nuevos en Betway España, y las demás casas españolas para comparar (`forward.py`) | El escrito en el registro: precio a las 200 apuestas y ganancia a las 1.160 | | `en curso` desde el 1 de enero de 2027 (unos 8 meses). Primeros resultados, a partir del 11 de enero |
 
 ### Fase 6: seguir mejorando
 
@@ -423,6 +423,7 @@ En tu ordenador se crean además `data/` (datos y tablas), `odds/`, `models/`, `
 | | `correction.py` | Árboles que corrigen la cuota de apertura según el partido (R-03) |
 | | `early.py` | Red + cuota cuando la casa abre (R-02, R-04 y R-05) |
 | | `first_hours.py` | Si el precio de las primeras horas aguanta en cinco casas españolas (R-09) |
+| | `forward.py` | Prueba en papel con partidos nuevos en Betway y las demás casas españolas, con la regla y las redes fijadas antes de empezar (V-04) |
 | | `strategy.py` | La estrategia completa: señal, valor mínimo y cantidad (R-08) |
 | | `bet365.py` | Si dura el precio de salida de la bet365 internacional (R-12) |
 | | `women.py` | La misma estrategia, sin cambios, en el tenis femenino (S-02) |
