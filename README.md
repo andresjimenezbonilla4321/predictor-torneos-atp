@@ -263,13 +263,13 @@ se ha quedado; si no ayuda, se vuelve atrás.
 | T-06 | **Juntar las que ayuden** y compararlas con la red en uso | Regla de modelo | 1 | `pendiente` |
 | T-07 | **Comprobar que no memoriza** y buscar fugas | No crece la distancia entre partidos vistos y no vistos sin mejorar en los no vistos | 0,6 | `pendiente` |
 | T-08 | **Investigación a fondo,** salga bien o mal lo anterior: repositorios de redes neuronales con muchas estrellas y papers, buscando detalles concretos que sirvan a esta red | Código o paper leído de verdad, no solo el resumen; qué demuestra y si ya se probó aquí. Al menos cinco ideas nuevas, con umbral y horas, en `docs/investigacion.md` | 1 | **hecha** (real: 0,4 h): 8 repositorios y 16 papers nuevos, con el código mirado; salen seis ideas, de T-09 a T-14, en [docs/investigacion.md](docs/investigacion.md#tercera-ronda-redes-con-muchas-estrellas) |
-| T-09 | **Aprender de los puntos,** no solo de quién gana: qué parte de los puntos al saque ganó cada uno, que tiene mucho menos azar | El de T-01 | 0,5 | `en curso` |
-| T-10 | **Aprender de sus propias predicciones:** mezcla del resultado con lo que decía otra copia que no había visto el partido | El de T-01 | 0,6 | `pendiente` |
-| T-11 | **Muon,** otra forma de ajustar los pesos de la red | El de T-01 | 0,4 | `pendiente` |
-| T-12 | **Cómo era cada rival pasado:** sacador, buen restador, joven, en forma. Hoy la red solo sabe su Elo | El de T-01 | 0,5 | `pendiente` |
-| T-13 | **Quitar partidos al azar del historial al entrenar,** para que no pueda aprendérselos de memoria | El de T-01 | 0,4 | `pendiente` |
-| T-14 | **Fijarse mejor en lo reciente** y en la misma superficie al leer el historial | El de T-01 | 0,4 | `pendiente` |
-| T-15 | **Segunda vuelta** de las que se queden cerca, sobre lo que ya se haya quedado | El de T-01 | 0,4 | `pendiente` |
+| T-09 | **Aprender de los puntos,** no solo de quién gana: qué parte de los puntos al saque ganó cada uno, que tiene mucho menos azar | El de T-01 | 0,5 | **se queda «saque»** en el grupo (real: 0,4 h): +1,8 ± 3,1 diezmilésimas, 4 de 5 semillas. Decide T-06 |
+| T-10 | **Aprender de sus propias predicciones:** mezcla del resultado con lo que decía otra copia que no había visto el partido | El de T-01 | 0,6 | **descartada** (real: 0,6 h): −1,7 ± 2,1 y −3,6 ± 4,1 |
+| T-11 | **Muon,** otra forma de ajustar los pesos de la red | El de T-01 | 0,4 | **descartada** (real: 0,2 h): −6,2 ± 6,2 y −21,4 ± 8,5. Empeora |
+| T-12 | **Cómo era cada rival pasado:** sacador, buen restador, joven, en forma. Hoy la red solo sabe su Elo | El de T-01 | 0,5 | **descartada** (real: 0,3 h): −6,1 ± 4,2 y −4,8 ± 4,9. Empeora |
+| T-13 | **Quitar partidos al azar del historial al entrenar,** para que no pueda aprendérselos de memoria | El de T-01 | 0,4 | **descartada** (real: 0,2 h): −1,7 ± 2,7 y −3,2 ± 4,5 |
+| T-14 | **Fijarse mejor en lo reciente** y en la misma superficie al leer el historial | El de T-01 | 0,4 | **descartada** (real: 0,3 h): −1,0 ± 1,6 y −1,3 ± 1,6 |
+| T-15 | **Segunda vuelta** de las que se queden cerca, sobre lo que ya se haya quedado | El de T-01 | 0,4 | **descartada** (real: 0,1 h): solo quedaba repetir T-04, +1,0 ± 3,2 y 2 de 5 semillas |
 
 ---
 
