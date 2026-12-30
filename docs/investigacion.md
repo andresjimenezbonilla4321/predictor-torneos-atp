@@ -1,6 +1,6 @@
 # Investigación: qué funciona en otros sitios y qué se puede probar aquí
 
-Dos rondas, el 30-12-2026 (tarea S-18). Se buscó lo que aún no se había probado en este proyecto. La columna «Leído» dice cuánto se
+Tres rondas, el 30-12-2026: dos en S-18 y otra en [T-08](#tercera-ronda-redes-con-muchas-estrellas). Se buscó lo que aún no se había probado en este proyecto. La columna «Leído» dice cuánto se
 leyó de cada fuente: de varias, solo el resumen o las primeras páginas. Las cifras son las que dan sus autores y no se han
 comprobado. Las de la revisión anterior están en el [README](../README.md#fase-6-seguir-mejorando) y en [tareas.md](tareas.md).
 
@@ -83,6 +83,38 @@ comprobado. Las de la revisión anterior están en el [README](../README.md#fase
 | [Partido en marcha, 2026](https://arxiv.org/abs/2609.07617) | Con 8.222 partidos de Grand Slam, acierta el 76 % cuando se ha jugado un cuarto del partido | Resumen | No: predice durante el partido |
 | [Por qué se hinchan los resultados, 2026](https://arxiv.org/abs/2611.27978) | En bolsa, tres trampas frecuentes; una es repetir muchas veces y contar solo la mejor | Resumen | Ya se evita: todas las copias cuentan |
 
+### Tercera ronda: redes con muchas estrellas
+
+Tarea T-08. Se leyó el código o los documentos de cada repositorio, no solo la portada. Las estrellas son del 30-12-2026.
+
+| Repositorio | Estrellas | Qué hace y qué se saca | Aquí |
+|---|---:|---|---|
+| [KataGo](https://github.com/lightvector/KataGo) | 5.405 | Uno de los mejores programas de Go. Además de quién gana, aprende por cuánto y de quién es cada zona. Sin eso tarda 1,65 veces más en llegar al mismo nivel | T-09 |
+| [Entrenador de Stockfish](https://github.com/official-stockfish/nnue-pytorch) | 523 | La red del mejor programa de ajedrez aprende de una mezcla del resultado y de una evaluación hecha antes | T-10 |
+| [Muon](https://github.com/KellerJordan/Muon) | 2.989 | Otra forma de ajustar los pesos, solo para las matrices interiores | T-11 |
+| [Comparación de ajustes para tablas](https://github.com/yandex-research/tabular-dl-optimizers) | | El código que dice a qué capas aplicar Muon y con qué ritmos | T-11 |
+| [DeepCTR](https://github.com/shenweichen/DeepCTR) | 8.049 | Recomendadores. Al leer el historial se fijan en lo que se parece a lo que toca ahora | T-12 |
+| [pyKT](https://github.com/pykt-team/pykt-toolkit) | 469 | Predice si un alumno acertará la siguiente pregunta según las anteriores: el mismo problema que el nuestro, con preguntas en vez de rivales. Avisa de fugas al evaluar | T-12 |
+| [Recomendadores de Meta (HSTU)](https://github.com/meta-recsys/generative-recommenders) | 2.047 | Al leer el historial, un ajuste aprendido para cada tramo de tiempo | T-14 |
+| [Guía de Google para ajustar redes](https://github.com/google-research/tuning_playbook) | 30.541 | Cada cambio se compara volviendo a ajustar lo que depende de él; cuidado con quedarse con mejoras que son azar | La regla de las 4 de 5 semillas |
+
+| Fuente | Qué demuestra | Leído | Aquí |
+|---|---|---|---|
+| [KataGo, 2019](https://arxiv.org/abs/1902.10565) | El resultado es un dato con ruido y de sí o no, pero sale de otros más finos; aprenderlos también ayuda. Quitarlos baja el nivel de 1.329 a 1.139 Elo | Secciones 1 a 4 y las pruebas | T-09 |
+| [Autodestilación con respuestas equivocadas, 2023](https://arxiv.org/abs/2301.13304) | Cuanto más azar hay en las respuestas, más ayuda aprender de las predicciones de otra copia: de −0,04 puntos sin ruido a +6 con un 30 % de respuestas malas. Es con fotos | Pruebas y conclusiones | T-10 |
+| [Destilar en tablas, 2026](https://arxiv.org/abs/2605.18654) | Las predicciones deben salir de una red que no haya visto ese caso. Con datos limpios, aprender de ellas no ayuda o empeora | Casi la mitad | T-10 |
+| [Destilación práctica, 2023](https://arxiv.org/abs/2302.12360) | Mezcla de 0,7 para la predicción y 0,3 para el resultado; sin nada del resultado empeora con las repeticiones | Más de la mitad | T-10 |
+| [Comparar ajustes en tablas, 2026](https://arxiv.org/abs/2604.15297) | De 15 formas, Muon es la única que mejora siempre: gana en 12 de 17 bases de datos y pierde en 2. La media de pesos también ayuda (ya está, de S-27) | Texto principal | T-11 |
+| [DIEN, de Alibaba, 2018](https://arxiv.org/abs/1809.03672) | Añadir a la GRU una mirada que depende de lo que toca ahora sube el AUC de 0,744 a 0,764 | Modelo y pruebas | T-12 |
+| [AKT, 2020](https://arxiv.org/abs/2007.12324) | Describir la dificultad de cada pregunta sube el AUC entre 0,001 y 0,057. Que lo antiguo pese menos, entre 0,02 y 0,06 | Modelo; las pruebas, resumidas | T-12 y T-14 |
+| [simpleKT, 2023](https://arxiv.org/abs/2302.06881) | Una red sencilla con la dificultad de cada pregunta casi iguala a las complicadas | Modelo | T-12 |
+| [Cambiar el historial al entrenar, 2024](https://arxiv.org/abs/2403.11136) | De ocho formas, la mejor es usar cada partido como ejemplo (ya se hace). Después, recortar o quitar parte; tapar y sustituir empeoran | Más de la mitad | T-13 |
+| [Ruido al predecir, 2025](https://arxiv.org/abs/2504.04843) | Quitar partidos al azar también al predecir, y hacer la media. Lo prueba para ordenar productos, no para dar probabilidades | Método | No por ahora |
+| [HSTU, 2024](https://arxiv.org/abs/2402.17152) | El ajuste por tiempo baja el error de 0,498 a 0,494 en una de sus tareas | Modelo; las pruebas, resumidas | T-14 |
+| [Reto RecSys 2025, segundo puesto](https://arxiv.org/abs/2508.07748) | Una GRU que reconstruye el historial, como nuestro ejercicio previo | Entero | Ya en S-12 |
+| [Ajustar los datos según la fecha, 2025](https://arxiv.org/abs/2512.03678) | Con datos que cambian con los años, mejora un 2 % de media | Más de la mitad | De momento no: S-08 mostró que aquí lo antiguo sigue valiendo |
+| [Comparación de redes de tenis, 2026](https://doi.org/10.3390/analytics5030022) | 17 redes se quedan entre el 66,15 y el 66,22 % de acierto; el mejor modelo clásico, 66,30 % | Resumen | Una red más grande no es el camino |
+
 ### Proyectos de GitHub
 
 | Proyecto | Qué hace | ¿Sirve aquí? |
@@ -104,3 +136,4 @@ Universidad de Valladolid. En la segunda ronda, uno sobre señales débiles y do
 ## Tareas que salen de aquí
 
 De S-20 a S-27 en la primera ronda y de S-28 a S-32 en la segunda, en el [README](../README.md#fase-6-seguir-mejorando).
+De T-09 a T-15 en la tercera, en la [fase 7](../README.md#fase-7-datos-nuevos-para-la-red).
