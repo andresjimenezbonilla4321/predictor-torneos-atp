@@ -27,7 +27,7 @@ demostraría unas 6 de cada 10 veces.
 | Modelo en uso | Red neuronal que lee los últimos 96 partidos de cada jugador, incluidos los Futures, aprende también de partidos WTA y de cómo queda el marcador, y sabe cómo han visto las casas a cada jugador en sus partidos anteriores (`neural.py`) |
 | Fase actual | **Fase 7: datos nuevos para la red,** terminada: mejora la red femenina y la masculina se queda igual. Ahora, buscar dónde se podría usar legalmente en España. La puerta 2 no se supera y la 3 está pendiente de confirmar: no hay ventaja demostrada en un sitio donde se pueda usar |
 | Siguiente tarea | V-01, en enero de 2027: medir cuánto dinero hay en el tenis de Betfair España durante el Open de Australia. Las fases [6](#fase-6-seguir-mejorando) y [7](#fase-7-datos-nuevos-para-la-red) están terminadas |
-| Trabajo pendiente | Tres tareas de la fase 4: V-01, V-03 y V-04. La reserva final sigue cerrada; la prueba en papel con partidos nuevos (V-04) dura unos 8 meses |
+| Trabajo pendiente | Cuatro tareas de la fase 4: V-01, V-03, V-04 y V-08. La reserva final sigue cerrada; las pruebas en papel con partidos nuevos duran unos 8 meses en Betway (V-04) y unos 10 en Kalshi (V-08) |
 | Dinero real | No. Solo simulación hasta superar la puerta 3 |
 
 ![Animación de la red neuronal prediciendo un partido entre Alcaraz y Sinner con los datos hasta diciembre de 2026: lee los últimos partidos de cada jugador y la señal avanza de neurona en neurona hasta la probabilidad final](docs/red_neuronal.webp)
@@ -147,7 +147,7 @@ Cada fase termina en una puerta. **Si no se supera, no se pasa a la siguiente.**
 | **3. Simulación** | Apuestas en papel, CLV y tamaño de apuesta | 1.000 apuestas simuladas con precios históricos de Kalshi anteriores al partido, restando comisión y diferencial: CLV medio positivo con IC 95 % que excluya el 0 y ROI no negativo | 1,5 | **Pendiente de confirmar** (K-09): 1.091 compras, CLV +1,6 % ± 1,1, ROI +8,9 % ± 5,6, pero sobre precios ya usados. Aceptando el precio que haya, no se supera (B-04) |
 | **4. Confirmación y decisión** | Prueba en vivo (4–7 meses), búsqueda de un operador con licencia en España (margen, límites a quien gana y precios) e informe final con riesgos | La toma el responsable del proyecto. Ningún script apuesta dinero | | |
 
-**Orden de lo que queda:** V-01, V-03, V-04.
+**Orden de lo que queda:** V-01, V-03, V-04 y V-08.
 Las tareas marcadas como bloqueadas por una puerta también se hacen en este orden, porque son solo simulación.
 
 **Cuándo parar.** Si diez experimentos seguidos de la fase 2 no mejoran a la cuota, se da por descartada la ventaja
@@ -344,6 +344,7 @@ python -m predictor.markets.kalshi               # precios de Kalshi: descarga o
 python -m predictor.betting.clv                  # precio de apertura frente a cierre en Kalshi; la primera vez, con --train (≈ 14 min)
 python -m predictor.betting.simulator            # simulación realista en Kalshi: ROI con y sin costes
 python -m predictor.betting.resting_orders       # lo mismo, poniendo órdenes y esperando (K-09)
+python -m predictor.betting.forward_kalshi       # órdenes en papel en Kalshi con partidos nuevos (V-08); antes que `forward`, porque baja los precios que lee la red
 python -m predictor.betting.paper show           # apuestas en papel: ver, añadir (add) y comprobar (verify)
 python -m predictor.betting.paper_report         # cierra las apuestas en papel y escribe el informe semanal (≈ 1 min)
 python -m predictor.markets.opening              # cuotas de apertura y cierre, 2014-2026, unidas a nuestros partidos; después, repite add_features, add_serve_stats y wta
@@ -453,6 +454,7 @@ En tu ordenador se crean además `data/` (datos y tablas), `odds/`, `models/`, `
 | | `early.py` | Red + cuota cuando la casa abre (R-02, R-04 y R-05) |
 | | `first_hours.py` | Si el precio de las primeras horas aguanta en cinco casas españolas (R-09) |
 | | `forward.py` | Prueba en papel con partidos nuevos en Betway y las demás casas españolas, con la regla y las redes fijadas antes de empezar (V-04) |
+| | `forward_kalshi.py` | Lo mismo con órdenes en espera en Kalshi, solo para saber si la ventaja existe (V-08) |
 | | `strategy.py` | La estrategia completa: señal, valor mínimo y cantidad (R-08) |
 | | `bet365.py` | Si dura el precio de salida de la bet365 internacional (R-12) |
 | | `women.py` | La misma estrategia, sin cambios, en el tenis femenino (S-02) |

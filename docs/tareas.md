@@ -71,7 +71,7 @@ Ya están hechas. El detalle de cada una está en el [registro](registro.md), y 
 | V-06 | Otras puertas en bwin España: los primeros precios, «gana al menos un set» y juegos del primer set | Los de V-05, corregidos para tres pruebas | 0,25 | **descartada** (real: 0,2 h): ninguna de las tres da ganancia demostrada |
 | V-07 | El mejor precio entre cinco casas con licencia en España (bwin, Betway, LeoVegas, Winamax y Codere) frente a lo justo según Pinnacle | Los de V-05, corregidos para dos pruebas, y que aguante sin los precios que parecen un error | 0,5 | **descartada** (real: 0,3 h, más 11 de descarga): 1.776 apuestas al ganador, ROI −0,2 % ± 6,1 (`reports/best_price_report.txt`) |
 
-Las que faltan (V-01, V-03 y V-04) están en el [README](../README.md#fase-4-lo-que-falta).
+Las que faltan (V-01, V-03, V-04 y V-08) están en el [README](../README.md#fase-4-lo-que-falta).
 
 ## Fase 5: camino a la rentabilidad
 

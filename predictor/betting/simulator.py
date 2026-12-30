@@ -113,14 +113,14 @@ def summary(o, spread=True, fees=True):
             "roi": ratio((o["payout"] - cost) * w, cost * w, o["tourney_id"])}
 
 
-def unplayed(first, last):
+def unplayed(first, last, open_reserve=False):
     """Partidos que no se jugaron, con lo que pagó Kalshi al jugador A (`payout`) y sus precios."""
     k = kalshi._read("markets.csv.gz").sort_values("ticker").drop_duplicates("event_ticker")
     matches = kalshi._read("matches.csv.gz")[["event_ticker", "start", "tournament"]]
     k = k[~k["result"].isin(["yes", "no"])].merge(matches, on="event_ticker")
     k["start"] = pd.to_datetime(k["start"], format="ISO8601").dt.tz_localize(None)
     k["payout"] = pd.to_numeric(k["settlement_value_dollars"])
-    k = close_reserve(k[k["payout"].notna() & (k["start"] >= first) & (k["start"] <= last)], "start")
+    k = close_reserve(k[k["payout"].notna() & (k["start"] >= first) & (k["start"] <= last)], "start", open_reserve)
     prices = {}
     for tour in ("atp", "challenger"):
         for line in kalshi._lines(tour):

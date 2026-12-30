@@ -50,10 +50,11 @@ def network(wta):
     return NeuralModel.load(f"papel_2027/{name}")
 
 
-def games(wta, net, folder=None, first=START, until=None):
+def games(wta, net, folder=None, first=START, until=None, calibrated=None):
     """
     (partidos con la probabilidad de la red para el ganador, todos los que sirven para enlazar), de torneos que empiezan en `first`
-    o después. Los hombres van calibrados y las mujeres no, como cuando se midió la regla.
+    o después. Los hombres van calibrados y las mujeres no, como cuando se midió la regla,
+    salvo que se diga otra cosa en `calibrated`.
     """
     from predictor.model.neural import prepare, without_prices
     folder = folder or (LIVE_WTA if wta else LIVE_DIR)
@@ -66,7 +67,7 @@ def games(wta, net, folder=None, first=START, until=None):
     data, k, _ = prepare(without_prices(m) if wta else m, wta=wta)
     rows = np.flatnonzero(in_test(k).to_numpy())
     d = k.iloc[rows][[*KEY, "winner_name", "loser_name", "is_retirement", "score", "best_of"]]
-    return d.assign(p_w=net.winner_proba(data, rows, calibrated=not wta)).drop_duplicates(KEY), others
+    return d.assign(p_w=net.winner_proba(data, rows, calibrated=not wta if calibrated is None else calibrated)).drop_duplicates(KEY), others
 
 
 # ------------------------------- precios -------------------------------
