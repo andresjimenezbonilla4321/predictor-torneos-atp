@@ -170,7 +170,7 @@ Las tareas de las fases 0 a 5, ya hechas, están en [docs/tareas.md](docs/tareas
 |---|---|---|---:|---|
 | V-01 | Medir en enero de 2027, con el Open de Australia, cuánto dinero hay en el tenis de Betfair España, la bolsa de apuestas a la que se accede desde aquí | Al menos 100 € a cada lado, 3 horas antes de empezar, en la mitad de los partidos ATP mirados (mínimo 30) | 0,5 | `pendiente`. Primer vistazo el 28-12-2026: un solo partido, una exhibición en juego, con entre 1 € y 45 € por cuota |
 | V-03 | Repetir K-09 en la reserva final, una sola vez y sin cambiar nada | El escrito en el registro | 0,5 | `pendiente`. No se abre hasta terminar V-01 y con permiso del responsable. Según [S-30](docs/reserva.md), solo la demostraría unas 6 de cada 10 veces. La red con la que se escribió la regla se guarda en `models/antes_de_R-07/`, solo en el ordenador del proyecto |
-| V-04 | Apuestas en papel con precios reales de donde se pueda usar | 1.000 apuestas, CLV positivo con IC 95 % que excluya el 0 | | `pendiente` (4–7 meses) |
+| V-04 | Apuestas en papel con partidos nuevos en Betway España, y las demás casas españolas para comparar (`forward.py`) | El escrito en el registro: precio a las 200 apuestas y ganancia a las 1.160 | | `en curso` desde el 1 de enero de 2027 (unos 7 meses) |
 
 ### Fase 6: seguir mejorando
 
