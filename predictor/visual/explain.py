@@ -11,7 +11,7 @@ from predictor.model.neural import N_STATIC, PAD_SURF
 STATE = ["Elo general", "Elo en la superficie", "Tendencia del Elo", "Ranking ATP", "Puntos ATP", "Edad", "Experiencia",
          "Forma reciente", "Descanso", "Días sin jugar", "Juegos en 14 días", "Puntos ganados al saque",
          "Puntos ganados al resto", "Aces", "Dobles faltas", "Primeros saques dentro", "Cómo lo ven las casas",
-         "Partidos con cuota"]
+         "Cuánto se sabe por las cuotas"]
 CONTEXT = ["Pista dura", "Tierra", "Hierba", "Circuito principal", "Al mejor de 5", "Circuito femenino"]
 GROUND = {0: "en pista dura", 1: "en tierra", 2: "en hierba", 3: "en moqueta"}
 
@@ -19,19 +19,19 @@ GROUND = {0: "en pista dura", 1: "en tierra", 2: "en hierba", 3: "en moqueta"}
 # 3.000 partidos del circuito principal, 2024 - junio de 2026). Al reentrenar cambian de sitio: cada lista vale para una sola
 # red, que se reconoce por la huella de sus pesos.
 NAMED = {
-    "4b9f7867f552": {                                                  # neural_trainval, la de docs/red_neuronal
-        28: ("Nivel de élite", .84),
-        53: ("Gran sacador", 1.06),
-        121: ("Poco saque", .15),
-        66: ("Veterano sin ritmo", .43),
-        30: ("Flojo en hierba", .76),
+    "ac44bea8788e": {                                                  # neural_trainval, la de docs/red_neuronal
+        60: ("Nivel de élite", 1.16),
+        75: ("Gran sacador", 1.16),
+        37: ("Poco saque", .36),
+        61: ("Veterano sin ritmo", .72),
+        3: ("Flojo en hierba", .59),
     },
-    "01f37f1069a6": {                                                  # neural_final, la de la web
-        58: ("Nivel de élite", 1.31),
-        107: ("Gran sacador", 1.11),
-        35: ("Buen restador", .43),
-        78: ("Veterano sin ritmo", .16),
-        24: ("Flojo en hierba", .51),
+    "5aada31998c7": {                                                  # neural_final, la de la web
+        43: ("Nivel de élite", 1.44),
+        105: ("Gran sacador", 1.63),
+        91: ("Poco saque", .52),
+        42: ("Falto de ritmo", .41),
+        107: ("Flojo en hierba", .50),
     },
 }
 # -----------------------------------------------------------------

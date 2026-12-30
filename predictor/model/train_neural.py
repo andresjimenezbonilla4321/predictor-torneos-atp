@@ -11,8 +11,8 @@ Entrada : atp_matches_serve.csv, data/wta/atp_matches_serve.csv (wta.py), model_
 Salida  : models/neural_train.pt, neural_trainval.pt, neural_final.pt, neural_wta.pt | state/sequences.pkl
           predictions_neural.csv (validación y test) | train_neural_report.txt
 
-Ejecutar:  python -m predictor.model.train_neural           (≈ 16 min con GPU; bastante más sin ella)
-           python -m predictor.model.train_neural --wta     (solo la red femenina, ≈ 4 min)
+Ejecutar:  python -m predictor.model.train_neural           (≈ 35 min con GPU; bastante más sin ella)
+           python -m predictor.model.train_neural --wta     (solo la red femenina, ≈ 9 min)
 """
 import os
 import sys

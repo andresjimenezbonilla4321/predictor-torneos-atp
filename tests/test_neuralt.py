@@ -71,8 +71,8 @@ def test_the_file_has_what_the_network_reads(saved):
     model, match, _, f = saved
     d = document(model, [(match, f, WHO, "Prueba", "")])
     x = past_inputs(match, 0)
-    assert x.shape == (96, len(PAST)) and np.allclose(x[-1, :20], match["tok"][0, 0])      # el último que lee es el más reciente
-    assert x[-1, 20] == pytest.approx(7 / 60) and x[-1, 21] == pytest.approx(np.exp(-7 / 30))
+    assert x.shape == (96, len(PAST)) and np.allclose(x[-1, :22], match["tok"][0, 0])      # el último que lee es el más reciente
+    assert x[-1, 22] == pytest.approx(7 / 60) and x[-1, 23] == pytest.approx(np.exp(-7 / 30))
     assert [p["padding"] for p in d["matches"][0]["players"]] == [0, 93]
     assert not past_inputs(match, 1)[:93].any()
 

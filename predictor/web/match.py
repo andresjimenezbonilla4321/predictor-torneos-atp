@@ -35,9 +35,9 @@ def show(pr, ids, labels):
 
 
 # lo medido en reports/scores_report.txt (M-13)
-CHECKED = {3: "Comprobado en 21.067 partidos al mejor de 3 de 2024 a junio de 2026: de media, lo previsto y lo que pasó se separan menos "
-              "de medio punto. Por ejemplo, tercer set: previsto 35,8 %, real 35,5 %.",
-           5: "Al mejor de 5 hay menos partidos para comprobarlo (1.203) y la red se queda algo corta: preveía más de 3 sets en el 52,6 % "
+CHECKED = {3: "Comprobado en 21.067 partidos al mejor de 3 de 2024 a junio de 2026: de media, lo previsto y lo que pasó se separan "
+              "medio punto como mucho. Por ejemplo, tercer set: previsto 35,9 %, real 35,5 %.",
+           5: "Al mejor de 5 hay menos partidos para comprobarlo (1.203) y la red se queda algo corta: preveía más de 3 sets en el 52,8 % "
               "y ocurrió en el 56,2 %."}
 
 

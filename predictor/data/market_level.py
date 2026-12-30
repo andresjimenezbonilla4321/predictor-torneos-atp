@@ -1,16 +1,18 @@
 """
-Cómo ve la casa a cada jugador: cuánto más fuerte o más débil que su Elo, según el último precio de sus partidos ANTERIORES (R-07).
+Cómo ve la casa a cada jugador: cuánto más fuerte o más débil que su Elo, según el último precio de sus partidos ANTERIORES
+(R-07, y desde S-27 con el cálculo de S-22).
 
 El Elo solo aprende de quién gana. La casa también sabe quién está lesionado, quién viene cansado o quién es mejor de lo que
 dicen sus resultados. Del partido que se predice no se usa ningún precio: solo los de los que ya se jugaron.
 
 Con el último precio de cada partido se mira cuántos puntos de Elo separan a los dos según la casa y cuántos según nuestro Elo.
-La diferencia se reparte entre los dos jugadores, y los partidos recientes pesan más.
+La diferencia se reparte entre los dos jugadores. Cada uno tiene un nivel general y otro en cada superficie, los dos con su
+margen de duda (un filtro de Kalman): la duda crece con los días sin precio, y cuanto más se duda, más mueve el precio siguiente.
 
 Precios: la media de bet365, Ladbrokes y Unibet (markets/opening.py), desde 2014, y, al poner los datos al día (live.py), el de
 Kalshi 5 minutos antes de empezar. Quien no tiene partidos con precio se queda en 0, que es fiarse del Elo.
 
-La llama add_features.py, que escribe market_w, market_l, market_n_w y market_n_l.
+La llama add_features.py, que escribe market_w, market_l, market_n_w, market_n_l y market_gap_w.
 """
 import re
 from pathlib import Path
@@ -18,10 +20,15 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from predictor.common import RESERVE_START, WORK_DIR, round_blocks, save_state, without_same_day
+from predictor.common import RESERVE_START, WORK_DIR, round_blocks, save_state, to_day, without_same_day
 
-MEMORY = 0.7              # lo que pesa cada partido respecto al siguiente (elegido, como PRIOR, con partidos hasta 2018)
-PRIOR = 1.0               # partidos imaginarios en los que la casa coincide con el Elo: frena al que solo tiene uno
+# Elegidos con partidos hasta 2018, por lo bien que se adivina el siguiente cierre. Las dudas son varianzas, en puntos de Elo²
+START, START_SURFACE = 7269.857538199476, 2657.2177126229194       # duda de quien no tiene precios: 85 y 52 puntos
+GROW, GROW_SURFACE = 3.9314344532773378, 2.7582173714336826        # lo que crece la duda cada día sin precio
+NOISE = 3466.948485270935                                          # lo que baila un precio suelto: 59 puntos
+FORGET = 275.7087820729271                                         # días en los que el nivel pierde dos tercios
+LEARNED = 0.019311618084565888                                     # parte de lo que se mueve el Elo que ya estaba en el nivel
+SURFACE = {"Hard": 0, "Clay": 1, "Grass": 2, "Carpet": 0}
 LIMIT = 500               # puntos de Elo como mucho en un partido
 CLIP = (.02, .98)
 ELO = 400 / np.log(10)    # puntos de Elo por unidad de logit
@@ -63,31 +70,59 @@ def closing(m, live=None):
     return p
 
 
-def level(state, p):
-    """Puntos de Elo que la casa le suma (o le quita) a un jugador, y en cuántos partidos se basa."""
-    total, weight, n = state.get(p, (0.0, 0.0, 0))
-    return total / (weight + PRIOR), n
+def level(state, p, elo, day, surface):
+    """
+    Cómo ve la casa a un jugador ese día en esa superficie: (puntos de Elo que le suma o le quita, a cuántos partidos con precio
+    equivale lo que se sabe de él, y sus dos partes: general y superficie, cada una con su duda).
+    """
+    s = SURFACE.get(surface, 0)
+    if p not in state:
+        return 0.0, 0.0, (0.0, START, 0.0, START_SURFACE)
+    general, doubt, last, last_elo, on, on_doubt, on_last = state[p]
+    # con los días se vuelve a 0 y crece la duda; lo que ya ha subido o bajado el Elo se descuenta
+    general = (general - LEARNED * (elo - last_elo)) * np.exp(-(day - last) / FORGET)
+    doubt = min(doubt + GROW * (day - last), START)
+    ground, ground_doubt = on[s] * np.exp(-(day - on_last[s]) / FORGET), min(on_doubt[s] + GROW_SURFACE * (day - on_last[s]), START_SURFACE)
+    known = NOISE * max(1 / (doubt + ground_doubt) - 1 / (START + START_SURFACE), 0)
+    return general + ground, known, (general, doubt, ground, ground_doubt)
 
 
-def run_market(m):
-    """Recorre los partidos en orden y devuelve (columnas pre-partido, estado final). m necesita el Elo y `close`."""
-    W, L, n = m["winner_id"].to_numpy(), m["loser_id"].to_numpy(), len(m)
+def _learn(state, p, elo, day, surface, seen, surprise, total):
+    """Corrige el nivel de un jugador con lo que ha sorprendido el precio; cuanto más se duda, más se mueve."""
+    s, (general, doubt, ground, ground_doubt) = SURFACE.get(surface, 0), seen
+    on, on_doubt, on_last = ([*x] for x in state[p][4:]) if p in state else ([0.0] * 3, [START_SURFACE] * 3, [day] * 3)
+    on[s], on_doubt[s], on_last[s] = ground + ground_doubt / total * surprise, ground_doubt * (1 - ground_doubt / total), day
+    state[p] = (general + doubt / total * surprise, doubt * (1 - doubt / total), day, elo, on, on_doubt, on_last)
+
+
+def price_gap(m):
+    """Puntos de Elo que la casa le da de más al ganador de cada partido, comparada con nuestro Elo; NaN si no hay precio."""
     p = m["close"].clip(*CLIP).to_numpy(dtype=float)
     general = (m["elo_w"] - m["elo_l"]).to_numpy(dtype=float)
     surface = (m["elo_surf_w"] - m["elo_surf_l"]).to_numpy(dtype=float)
-    gap = np.clip(ELO * np.log(p / (1 - p)) - (general + np.where(np.isnan(surface), general, surface)) / 2, -LIMIT, LIMIT)
+    return np.clip(ELO * np.log(p / (1 - p)) - (general + np.where(np.isnan(surface), general, surface)) / 2, -LIMIT, LIMIT)
+
+
+def run_market(m):
+    """
+    Recorre los partidos en orden y devuelve (columnas, estado final). m necesita el Elo y `close`. market_gap_w es del propio
+    partido, no de antes: la red solo lo lee en los partidos ya jugados del historial.
+    """
+    W, L, n = m["winner_id"].to_numpy(), m["loser_id"].to_numpy(), len(m)
+    elo_w, elo_l = m["elo_w"].to_numpy(dtype=float), m["elo_l"].to_numpy(dtype=float)
+    day, ground, gap = to_day(m["tourney_date"].to_numpy()), m["surface"].tolist(), price_gap(m)
     out, state = {c: np.zeros(n) for c in ("market_w", "market_l", "market_n_w", "market_n_l")}, {}
     for block in round_blocks(m):
         for i in block:
-            for side, player in (("w", W[i]), ("l", L[i])):
-                out[f"market_{side}"][i], out[f"market_n_{side}"][i] = level(state, player)
+            out["market_w"][i], out["market_n_w"][i], _ = level(state, W[i], elo_w[i], day[i], ground[i])
+            out["market_l"][i], out["market_n_l"][i], _ = level(state, L[i], elo_l[i], day[i], ground[i])
         for i in block:
             if not np.isnan(gap[i]):
-                a, b = level(state, W[i])[0], level(state, L[i])[0]
-                for player, x in ((W[i], gap[i] + b), (L[i], a - gap[i])):
-                    total, weight, seen = state.get(player, (0.0, 0.0, 0))
-                    state[player] = (MEMORY * total + x, MEMORY * weight + 1, seen + 1)
-    return out, state
+                a, b = level(state, W[i], elo_w[i], day[i], ground[i]), level(state, L[i], elo_l[i], day[i], ground[i])
+                total, surprise = NOISE + a[2][1] + a[2][3] + b[2][1] + b[2][3], gap[i] - (a[0] - b[0])
+                _learn(state, W[i], elo_w[i], day[i], ground[i], a[2], surprise, total)
+                _learn(state, L[i], elo_l[i], day[i], ground[i], b[2], -surprise, total)
+    return out | {"market_gap_w": gap}, state
 
 
 def add(m):

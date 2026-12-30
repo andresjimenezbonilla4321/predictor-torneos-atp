@@ -142,7 +142,7 @@ class Predictor:
 
         spw, rpw, ace, df, fin, ns = serve_state(self.serve["hist"].get(pid, []), self.serve["prior"])
 
-        market, market_n = market_level.level(self.market, pid)
+        market, market_n = market_level.level(self.market, pid, elo, d, surface)[:2]
 
         info = self.players.loc[pid] if pid in self.players.index else None
         dob = pd.to_datetime(str(int(info["dob"])), format="%Y%m%d", errors="coerce") \

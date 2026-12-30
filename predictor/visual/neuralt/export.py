@@ -12,8 +12,8 @@ VERSION = "predictor-atp-2"
 # Lo que se sabe de cada partido pasado, en el orden de neural.match_tokens y SeqNet.player
 PAST = ["Su Elo", "Elo del rival", "Su Elo en la superficie", "Elo del rival en ella", "Ganó o perdió", "Diferencia de juegos",
         "Juegos jugados", "Pista dura", "Tierra", "Hierba", "Circuito principal", "Al mejor de 5", "Hubo retirada", "Fase previa",
-        "Puntos al saque", "Puntos al resto", "Aces", "Dobles faltas", "Hay estadísticas", "Torneo menor", "Tiempo desde entonces",
-        "Muy reciente", "Misma superficie"]
+        "Puntos al saque", "Puntos al resto", "Aces", "Dobles faltas", "Hay estadísticas", "Torneo menor",
+        "Lo que la casa le daba de más", "Había cuota", "Tiempo desde entonces", "Muy reciente", "Misma superficie"]
 # -----------------------------------------------------------------
 
 

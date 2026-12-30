@@ -266,6 +266,7 @@ def _toy_matches(n=60, players=8, seed=0):
     ranges = {"elo": (1500, 2100), "elo_surf": (1500, 2000), "trend": (-50, 50), "n": (0, 300), "form": (.2, .8),
               "rest": (1, 30), "layoff": (1, 90), "games14": (0, 60), "h2h": (0, 5), "spw": (.5, .7), "rpw": (.3, .45),
               "ace": (.02, .15), "df": (.02, .06), "fin": (.5, .7), "market": (-150, 150), "market_n": (0, 90)}
+    m["market_gap_w"] = np.where(rng.random(n) < .7, rng.uniform(-200, 200, n), np.nan)
     for s in "wl":
         for c, (lo, hi) in ranges.items():
             m[f"{c}_{s}"] = rng.uniform(lo, hi, n)

@@ -19,9 +19,9 @@ enciende y a quién avisa.
 De cada neurona se pintan solo sus tres conexiones más fuertes. El porcentaje final es el de las cinco redes ya calibradas.
 
 **Cinco neuronas tienen nombre.** Nadie se lo enseñó a la red: se lo hemos puesto al ver qué jugadores las encienden en 3.000 partidos.
-"Nivel de élite" se enciende con Sinner, Alcaraz y Djokovic; "Gran sacador", con Mpetshi Perricard y Opelka; "Veterano sin ritmo", con
-quien vuelve de un parón, como Monfils; y "Flojo en hierba", con quien juega en hierba y rinde poco en ella. La quinta cambia según la
-copia de la red: "Poco saque" en el dibujo y "Buen restador", con De Miñaur, en la web. Las demás mezclan varias cosas a la vez. Al
+"Nivel de élite" se enciende con Sinner, Alcaraz y Djokovic; "Gran sacador", con Mpetshi Perricard y Opelka; "Poco saque", con Báez y
+Pedro Martínez; y "Flojo en hierba", con quien juega en hierba y rinde poco en ella. La quinta es para quien vuelve de un parón, como
+Monfils: "Veterano sin ritmo" en el dibujo y "Falto de ritmo" en la web. Las demás mezclan varias cosas a la vez. Al
 reentrenar cambian de sitio, y entonces la página se dibuja sin nombres y avisa.
 
 ```bash
@@ -32,6 +32,8 @@ python -m predictor.visual --no-image   # solo la página
 ## La red en neuralT
 
 ![La red del proyecto dentro de neuralT, con Sinner y Alcaraz: diez columnas de neuronas, desde los partidos que lee hasta la probabilidad de cada jugador, y al lado el pronóstico de sets y juegos](neuralt.webp)
+
+*Captura con la red anterior a S-27; al abrirlo se ve la de hoy.*
 
 [neuralT](https://github.com/justdieblondie/neuralT) es un programa en C++ que dibuja redes neuronales. Le hemos enseñado a calcular la
 nuestra, así que no es una grabación: tiene los pesos reales y repite las cuentas de PyTorch (`tests/test_neuralt.py` lo comprueba).

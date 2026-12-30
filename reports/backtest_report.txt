@@ -1,78 +1,78 @@
 Torneos simulados: 678 (2024 en adelante) | descartados: 16 | 10,000 simulaciones por torneo
-Modelo: Red neuronal con secuencias (5 semillas, a=0.925), entrenado solo con 2005-2023 (no ha visto ningún torneo de este informe) | calibración a = 0.925
+Modelo: Red neuronal con secuencias (5 semillas, a=0.905), entrenado solo con 2005-2023 (no ha visto ningún torneo de este informe) | calibración a = 0.905
 
 1) PROBABILIDAD QUE SE LE DABA AL CAMPEÓN REAL (antes del torneo)
    Log-loss del campeón = -log(prob. del campeón). Menor = mejor. 'Azar' = 1 / nº de jugadores.
 
    grupo           torneos   modelo  solo Elo    azar     prob. media campeón (modelo / Elo)
-   Todos               678    2.719     2.810   3.502                11.1 % / 10.8 %
-   Grand Slam           10    1.412     1.538   4.852                29.5 % / 25.5 %
-   Masters 1000         23    2.500     2.792   4.400                24.3 % / 22.8 %
-   ATP 250/500         118    2.483     2.559   3.398                14.9 % / 15.4 %
-   Challenger          527    2.806     2.891   3.461                 9.3 % / 8.9 %
+   Todos               678    2.704     2.810   3.502                11.1 % / 10.8 %
+   Grand Slam           10    1.435     1.538   4.852                29.0 % / 25.5 %
+   Masters 1000         23    2.475     2.792   4.400                24.1 % / 22.8 %
+   ATP 250/500         118    2.478     2.559   3.398                14.9 % / 15.4 %
+   Challenger          527    2.789     2.891   3.461                 9.3 % / 8.9 %
 
-   El modelo dio más probabilidad al campeón que el Elo en el 55 % de los torneos.
+   El modelo dio más probabilidad al campeón que el Elo en el 56 % de los torneos.
    Mejora del modelo frente al Elo (log-loss Elo - modelo; > 0 = el modelo es mejor), IC 95 %:
-     Todos          +0.091  [+0.044, +0.138]  significativa
-     Grand Slam     +0.126  [-0.029, +0.280]  no concluyente
-     Masters 1000   +0.292  [+0.051, +0.533]  significativa
-     ATP 250/500    +0.076  [-0.036, +0.189]  no concluyente
-     Challenger     +0.085  [+0.031, +0.139]  significativa
+     Todos          +0.106  [+0.057, +0.154]  significativa
+     Grand Slam     +0.102  [-0.067, +0.272]  no concluyente
+     Masters 1000   +0.316  [+0.052, +0.581]  significativa
+     ATP 250/500    +0.081  [-0.029, +0.192]  no concluyente
+     Challenger     +0.102  [+0.046, +0.158]  significativa
 
 2) EL FAVORITO DEL MODELO, ¿GANÓ?
-   Todos          ganó el  21.4 %  (el modelo le daba de media un 22.8 %) | campeón entre los 2 favoritos:  33.8 %, entre los 4:  49.7 %
-   Grand Slam     ganó el  30.0 %  (el modelo le daba de media un 49.2 %) | campeón entre los 2 favoritos:  80.0 %, entre los 4: 100.0 %
-   Masters 1000   ganó el  39.1 %  (el modelo le daba de media un 40.7 %) | campeón entre los 2 favoritos:  56.5 %, entre los 4:  65.2 %
-   ATP 250/500    ganó el  25.4 %  (el modelo le daba de media un 29.9 %) | campeón entre los 2 favoritos:  41.5 %, entre los 4:  58.5 %
-   Challenger     ganó el  19.5 %  (el modelo le daba de media un 20.0 %) | campeón entre los 2 favoritos:  30.2 %, entre los 4:  46.1 %
+   Todos          ganó el  21.5 %  (el modelo le daba de media un 22.6 %) | campeón entre los 2 favoritos:  34.1 %, entre los 4:  51.2 %
+   Grand Slam     ganó el  20.0 %  (el modelo le daba de media un 49.1 %) | campeón entre los 2 favoritos:  80.0 %, entre los 4: 100.0 %
+   Masters 1000   ganó el  34.8 %  (el modelo le daba de media un 40.9 %) | campeón entre los 2 favoritos:  56.5 %, entre los 4:  65.2 %
+   ATP 250/500    ganó el  25.4 %  (el modelo le daba de media un 30.0 %) | campeón entre los 2 favoritos:  39.8 %, entre los 4:  59.3 %
+   Challenger     ganó el  20.1 %  (el modelo le daba de media un 19.6 %) | campeón entre los 2 favoritos:  30.9 %, entre los 4:  47.8 %
 
 3) CALIBRACIÓN - probabilidad de SER CAMPEÓN (cada jugador de cada torneo)
        predicho   casos  pred. medio    real
-          0-2 %   15172         0.5%    0.6%
-          2-5 %    4319         3.2%    3.7%
-         5-10 %    2405         7.0%    6.8%
-        10-20 %    1243        13.8%   12.4%
-        20-35 %     334        25.2%   25.1%
-        35-50 %      58        41.1%   34.5%
-        50-70 %      16        62.6%   50.0%
-       70-100 %       2        78.7%    0.0%
-   Brier: modelo 0.02588 | solo Elo 0.02621 | mejora +1.3 %
+          0-2 %   15090         0.5%    0.6%
+          2-5 %    4421         3.2%    3.7%
+         5-10 %    2390         7.0%    6.9%
+        10-20 %    1264        13.7%   12.4%
+        20-35 %     307        25.4%   26.7%
+        35-50 %      57        40.6%   31.6%
+        50-70 %      17        60.6%   52.9%
+       70-100 %       3        76.4%    0.0%
+   Brier: modelo 0.02583 | solo Elo 0.02621 | mejora +1.5 %
 
 3) CALIBRACIÓN - probabilidad de LLEGAR A LA FINAL (cada jugador de cada torneo)
        predicho   casos  pred. medio    real
-          0-2 %    9904         0.6%    0.8%
-          2-5 %    5205         3.3%    3.5%
-         5-10 %    4157         7.1%    7.3%
+          0-2 %    9768         0.6%    0.7%
+          2-5 %    5273         3.3%    3.2%
+         5-10 %    4241         7.1%    7.5%
         10-20 %    2886        14.0%   14.0%
-        20-35 %    1092        25.7%   23.6%
-        35-50 %     225        40.5%   39.1%
-        50-70 %      61        56.7%   47.5%
-       70-100 %      19        76.5%   63.2%
-   Brier: modelo 0.04878 | solo Elo 0.04952 | mejora +1.5 %
+        20-35 %    1081        25.3%   25.0%
+        35-50 %     221        40.6%   38.5%
+        50-70 %      59        56.8%   44.1%
+       70-100 %      20        76.1%   65.0%
+   Brier: modelo 0.04870 | solo Elo 0.04952 | mejora +1.7 %
 
 3) CALIBRACIÓN - probabilidad de LLEGAR A SEMIFINALES (cada jugador de cada torneo)
        predicho   casos  pred. medio    real
-          0-2 %    5062         0.7%    0.8%
-          2-5 %    3828         3.5%    4.0%
-         5-10 %    4885         7.3%    7.4%
-        10-20 %    5405        14.3%   14.4%
-        20-35 %    3017        26.1%   24.8%
-        35-50 %     963        41.0%   42.6%
-        50-70 %     337        57.2%   54.0%
-       70-100 %      52        78.6%   71.2%
-   Brier: modelo 0.08798 | solo Elo 0.08977 | mejora +2.0 %
+          0-2 %    5006         0.7%    0.8%
+          2-5 %    3755         3.5%    3.8%
+         5-10 %    4972         7.4%    7.1%
+        10-20 %    5498        14.3%   14.4%
+        20-35 %    2990        26.1%   25.7%
+        35-50 %     963        40.9%   42.2%
+        50-70 %     308        57.2%   54.2%
+       70-100 %      57        77.8%   70.2%
+   Brier: modelo 0.08778 | solo Elo 0.08977 | mejora +2.2 %
 
 4) GRAND SLAMS
-   2024-01-15 Australian Open    campeón  14.9 % (Elo  15.5 %) | el campeón era el favorito nº 3
-   2024-05-27 Roland Garros      campeón  19.4 % (Elo  12.4 %) | el campeón era el favorito nº 3
+   2024-01-15 Australian Open    campeón  14.1 % (Elo  15.5 %) | el campeón era el favorito nº 3
+   2024-05-27 Roland Garros      campeón  20.6 % (Elo  12.4 %) | el campeón era el favorito nº 3
    2024-07-01 Wimbledon          campeón  25.0 % (Elo  17.5 %) | el campeón era el favorito nº 2
-   2024-08-26 Us Open            campeón  32.5 % (Elo  28.2 %) | el campeón era el favorito nº 1
-   2025-01-13 Australian Open    campeón  60.9 % (Elo  47.0 %) | el campeón era el favorito nº 1
-   2025-05-26 Roland Garros      campeón  36.8 % (Elo  24.5 %) | el campeón era el favorito nº 2
-   2025-06-30 Wimbledon          campeón  45.4 % (Elo  37.9 %) | el campeón era el favorito nº 1
-   2025-08-25 Us Open            campeón  30.6 % (Elo  33.6 %) | el campeón era el favorito nº 2
-   2026-01-19 Australian Open    campeón  25.3 % (Elo  33.9 %) | el campeón era el favorito nº 2
-   2026-05-25 Roland Garros      campeón   4.0 % (Elo   4.5 %) | el campeón era el favorito nº 2
+   2024-08-26 Us Open            campeón  27.8 % (Elo  28.2 %) | el campeón era el favorito nº 2
+   2025-01-13 Australian Open    campeón  58.1 % (Elo  47.0 %) | el campeón era el favorito nº 1
+   2025-05-26 Roland Garros      campeón  36.6 % (Elo  24.5 %) | el campeón era el favorito nº 2
+   2025-06-30 Wimbledon          campeón  47.7 % (Elo  37.9 %) | el campeón era el favorito nº 1
+   2025-08-25 Us Open            campeón  30.2 % (Elo  33.6 %) | el campeón era el favorito nº 2
+   2026-01-19 Australian Open    campeón  26.3 % (Elo  33.9 %) | el campeón era el favorito nº 2
+   2026-05-25 Roland Garros      campeón   3.6 % (Elo   4.5 %) | el campeón era el favorito nº 2
 
 Torneos descartados (16): eliminatoria incompleta o formato liguilla
    2024-01-01 United Cup: rondas no eliminatorias: ['RR', 'QF', 'SF', 'F']

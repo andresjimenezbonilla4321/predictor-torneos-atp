@@ -16,7 +16,7 @@ Validación 2022–2023 (17.157 partidos), entrenando hasta 2021 y ajustando la 
 | La misma, con los Futures en el historial | Resumen y últimos 96 partidos | 0,6116 |
 | La misma, aprendiendo también de la WTA | Resumen y últimos 96 partidos | 0,6110 |
 
-Son cifras del experimento, sin calibrar. Los modelos integrados dan hoy 0,6174 (logística) y **0,6089** (red, que ahora aprende además el marcador y sabe cómo ven las casas a cada jugador).
+Son cifras del experimento, sin calibrar. Los modelos integrados dan hoy 0,6174 (logística) y **0,6082** (red, con todo lo que se cuenta abajo).
 
 La ventaja no viene de usar una red, sino de **leer los partidos uno a uno**: contra quién, en qué superficie,
 con qué margen y hace cuánto. Al promediar todos los modelos, el mejor peso para los demás fue cero.
@@ -38,17 +38,27 @@ se enseñan en la web y cuadran con lo que pasa de verdad (M-13, `reports/scores
 
 | Al mejor de 3 (21.067 partidos) | Previsto | Real |
 |---|---|---|
-| El favorito gana el primer set (también al mejor de 5) | 62,9 % | 62,5 % |
-| Hay tercer set | 35,8 % | 35,5 % |
-| Más de 22,5 juegos | 43,9 % | 43,9 % |
-| El favorito gana 2–0 | 44,8 % | 44,9 % |
-| El favorito gana por 4 juegos o más | 48,8 % | 48,8 % |
+| El favorito gana el primer set (también al mejor de 5) | 62,8 % | 62,7 % |
+| Hay tercer set | 35,9 % | 35,5 % |
+| Más de 22,5 juegos | 44,3 % | 43,9 % |
+| El favorito gana 2–0 | 44,7 % | 45,0 % |
+| El favorito gana por 4 juegos o más | 48,5 % | 48,9 % |
 
-Al mejor de 5 hay solo 1.203 partidos y la red se queda algo corta: prevé más de 3 sets en el 52,6 % y ocurre en el 56,2 %. Puede ser casualidad.
+Al mejor de 5 hay solo 1.203 partidos y la red se queda algo corta: prevé más de 3 sets en el 52,8 % y ocurre en el 56,2 %. Puede ser casualidad.
 
-Lo último ha sido **contarle cómo ven las casas a cada jugador**: cuánto más fuerte o más débil que su Elo lo han puesto las cuotas de sus
+Luego, **contarle cómo ven las casas a cada jugador**: cuánto más fuerte o más débil que su Elo lo han puesto las cuotas de sus
 partidos anteriores, nunca la del partido que predice. Mejora 0,00091 ± 0,00043 en 2022–2023 y 0,00102 ± 0,00046 en 2024 – junio de 2026
 (R-07). Para los partidos de hoy, ese dato se completa con los precios públicos de Kalshi.
+
+Lo último ha sido **juntar mejoras pequeñas** que por separado no se distinguían de cero (S-27). Todas a la vez sí: 0,00076 ± 0,00067 en
+2022–2023 y 0,00121 ± 0,00059 en 2024 – junio de 2026. Son estas:
+
+- **Practica antes de aprender (S-12).** Lee 400.000 historiales de todos los niveles y adivina cómo le fue al jugador en cada partido,
+  sabiendo solo los anteriores.
+- **Ve mejor a los jugadores a través de las casas (S-22).** El nivel que les dan las cuotas pasadas tiene ahora una parte general y otra
+  por superficie, y cuánto se fía de él. Además, la red sabe qué decía el precio en cada partido ya jugado.
+- **Entrena de otra forma.** 9 vueltas en vez de 6 (S-31), los partidos antiguos pesan algo más (S-08) y, al final, se queda con la media de los
+  pesos de las tres últimas vueltas (S-09).
 
 **Una fuga de datos descartada.** La primera versión parecía aún mejor porque veía qué jugadores no tenían
 altura registrada. Ese dato se rellenó años después y delata a quien tuvo éxito: cuando solo uno de los dos la

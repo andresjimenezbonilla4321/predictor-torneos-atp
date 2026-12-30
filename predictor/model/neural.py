@@ -14,6 +14,8 @@ Propiedades:
     que valen 0 cuando falta el dato de uno de los dos.
   - Aprende con partidos masculinos y femeninos a la vez y al final se afina solo con los masculinos (tarea K-06 del
     README). Para predecir los femeninos hay otra copia, neural_wta, afinada con ellos.
+  - Antes de aprender quién gana, practica con historiales de todos los niveles: lee los partidos de un jugador y adivina cómo
+    le fue en cada uno sabiendo solo los anteriores y contra quién jugaba (S-12 y S-27).
   - Mientras entrena aprende también cómo queda el marcador (primer set, sets, juegos y diferencia de juegos), porque
     así acierta mejor quién gana (tarea M-10). Esas salidas solo sirven para entrenar: no están bien calibradas (M-08).
 
@@ -27,20 +29,23 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from predictor.common import (FIRST_YEAR, MODELS_DIR, NET_FEATURES, UNRANKED_VALUE, WTA_SERVE, CalibratedModel,
+from predictor.common import (FIRST_YEAR, MODELS_DIR, NET_FEATURES, RESERVE_START, UNRANKED_VALUE, WTA_SERVE, CalibratedModel,
                               games_split, net_features, round_blocks, second_that_day, to_day, to_predict)
 
 # ------------------------- CONFIGURACIÓN -------------------------
 SEQ_LEN = 96          # partidos anteriores que se leen de cada jugador (con 144 o 192 no mejora)
 H_SEQ, H = 96, 128    # tamaño de la memoria (GRU) y de las capas finales
 SEEDS = 5             # redes que se promedian
-TAU = 8               # años: los partidos recientes pesan más al entrenar
-EPOCHS, BATCH, LR, WEIGHT_DECAY = 6, 1024, 2e-3, 0.05    # elegidos con 2019-2021 (entrenando hasta 2018)
+TAU = 12              # años: los partidos recientes pesan más al entrenar (S-08)
+EPOCHS, BATCH, LR, WEIGHT_DECAY = 9, 1024, 2e-3, 0.05    # elegidos con 2019-2021 (entrenando hasta 2018)
+MEAN_EPOCHS, MEAN_LR = 3, LR / 5                         # vueltas de más a ritmo fijo: se queda la media de sus pesos (S-09)
 TUNE_EPOCHS, TUNE_LR = 2, LR / 5                         # afinado final con el circuito que se predice
 SURF_CODE = {"Hard": 0, "Clay": 1, "Grass": 2, "Carpet": 3}
 NO_SURF, PAD_SURF = -1, -9
-N_TOKEN, N_STATIC, N_CTX = 20, 18, 6
+N_TOKEN, N_STATIC, N_CTX = 22, 18, 6
 N_MARKET = 2                                             # de N_STATIC, las últimas: cómo ve la casa al jugador (R-07)
+PRACTICE, PRACTICE_BATCH, PRACTICE_FROM = 400_000, 512, 2003     # historiales con los que practica antes de aprender (S-12)
+HIDDEN = [4, 5, 6, 12, 14, 15, 16, 17]                   # de match_tokens, lo que solo se sabe al acabar el partido
 SCORE_WEIGHT = 0.3                                       # peso del marcador al entrenar, elegido con 2019-2021 (M-08)
 # salidas de marcador, sabiendo quién gana: (valor más bajo, cuántos valores). El 3 y el 5 son al mejor de cuántos sets
 SCORES = {"set1": (0, 2), "lost3": (0, 2), "lost5": (0, 3), "games3": (12, 28), "games5": (18, 48), "margin3": (-7, 20),
@@ -82,6 +87,7 @@ def match_tokens(m):
     common_cols = [(surf == k).astype(float) for k in range(3)] + [
         (m["level_source"] == "main").to_numpy(float), (m["best_of"] == 5).to_numpy(float),
         c("is_retirement"), c("is_qualifying")]
+    gap = c("market_gap_w")                                # lo que la casa le daba de más al ganador (market_level.py)
     won = {s: _rate(c(f"{s}_1stWon") + c(f"{s}_2ndWon"), c(f"{s}_svpt")) for s in "wl"}
 
     def side(me, rival, result):
@@ -92,7 +98,7 @@ def match_tokens(m):
             _z(won[me], .62, .08), _z(1 - won[rival], .38, .08),
             _z(_rate(c(f"{me}_ace"), c(f"{me}_svpt")), .07, .05),
             _z(_rate(c(f"{me}_df"), c(f"{me}_svpt")), .035, .025), c("has_stats"),
-            (m["level_source"] == "futures").to_numpy(float)])
+            (m["level_source"] == "futures").to_numpy(float), result * np.nan_to_num(gap) / 100, ~np.isnan(gap)])
 
     tok = np.zeros((2 * n + 1, N_TOKEN), dtype=np.float32)
     tok[0:2 * n:2], tok[1:2 * n:2] = side("w", "l", 1.0), side("l", "w", -1.0)
@@ -131,6 +137,21 @@ def past_matches(m, day):
             ix = ix[(day[ix // 2] != day[i]) | (code[ix // 2] == code[i])]
             seq[i, s] = np.append(ix, np.full(seq.shape[2] - len(ix), empty))
     return seq, last
+
+
+def practice_histories(m, seq):
+    """
+    Partidos al azar de cualquier nivel, cada uno con el historial de uno de sus dos jugadores: (historial, día, superficie, fecha
+    en años). Sin la reserva final. Solo de quien tiene al menos cinco partidos.
+    """
+    rng = np.random.default_rng(0)
+    ok = np.flatnonzero((m["tourney_date"].dt.year >= PRACTICE_FROM) & (m["tourney_date"] < pd.Timestamp(RESERVE_START)))
+    i = rng.choice(ok, min(PRACTICE, len(ok)), replace=False)
+    past = seq[i, rng.integers(0, 2, len(i))].astype(np.int32)
+    enough = past[:, 4] < 2 * len(m)
+    d = m.iloc[i[enough]]
+    return (past[enough], to_day(d["tourney_date"].to_numpy()), surface_code(d["surface"].to_numpy()),
+            (d["tourney_date"].dt.year + d["tourney_date"].dt.day_of_year / 365.0).to_numpy())
 
 
 def pad_history(history):
@@ -191,8 +212,8 @@ def score_labels(k):
     return out
 
 
-def prepare(m, wta=False):
-    """Todo lo que necesita la red a partir de atp_matches_serve.csv. Las filas son (ganador, perdedor)."""
+def prepare(m, wta=False, practice=False):
+    """Todo lo que necesita la red a partir de atp_matches_serve.csv. Las filas son (ganador, perdedor). practice: para entrenarla."""
     from predictor.data.build_model_dataset import PLAYER_COLS
     tok, tday, tsurf = match_tokens(m)
     seq, last = past_matches(m, tday[::2])
@@ -204,6 +225,8 @@ def prepare(m, wta=False):
     data = {"tok": tok, "tday": tday, "tsurf": tsurf, "seq": seq[keep], "w": static_features(w), "l": static_features(l),
             "ctx": context_features(k["surface"].to_numpy(), main, k["best_of"].to_numpy(), wta), "diffs": diffs,
             "day": to_day(k["tourney_date"].to_numpy()), "surf": surface_code(k["surface"].to_numpy()), "score": score_labels(k)}
+    if practice:
+        data["practice"] = practice_histories(m, seq)
     history = {p: (tok[ix], tday[ix], tsurf[ix]) for p, ix in last.items()}
     return data, k, history
 
@@ -212,8 +235,12 @@ def join(a, b):
     """Une los datos de dos circuitos (salidas de prepare). Los historiales no se mezclan: cada uno conserva los suyos."""
     pad = len(a["tday"]) - 1                                   # la última fila de cada uno es el relleno
     out = {c: np.concatenate([a[c][:-1], b[c]]) for c in ("tok", "tday", "tsurf")}
-    seq = np.where(a["seq"] == pad, len(out["tday"]) - 1, a["seq"])
-    out["seq"] = np.concatenate([seq, b["seq"] + pad])
+    move = lambda seq: np.where(seq == pad, len(out["tday"]) - 1, seq)
+    out["seq"] = np.concatenate([move(a["seq"]), b["seq"] + pad])
+    if "practice" in a and "practice" in b:
+        (qa, *rest_a), (qb, *rest_b) = a["practice"], b["practice"]
+        mixed = np.random.default_rng(0).permutation(len(qa) + len(qb))
+        out["practice"] = tuple(np.concatenate(x)[mixed] for x in ((move(qa).astype(np.int32), qb + np.int32(pad)), *zip(rest_a, rest_b)))
     return out | {c: np.concatenate([a[c], b[c]]) for c in ("w", "l", "ctx", "diffs", "day", "surf", "score")}
 
 
@@ -224,8 +251,8 @@ def prepare_training(m):
     """
     if not WTA_SERVE.exists():
         raise SystemExit("Faltan los partidos femeninos: ejecuta python -m predictor.data.wta")
-    data, k, history = prepare(m)
-    data_w, k_w, _ = prepare(pd.read_csv(WTA_SERVE, low_memory=False, parse_dates=["tourney_date"]), wta=True)
+    data, k, history = prepare(m, practice=True)
+    data_w, k_w, _ = prepare(pd.read_csv(WTA_SERVE, low_memory=False, parse_dates=["tourney_date"]), wta=True, practice=True)
     return join(data, data_w), pd.concat([k.assign(is_wta=False), k_w.assign(is_wta=True)], ignore_index=True), history
 
 
@@ -249,14 +276,18 @@ class SeqNet(nn.Module):
         nn.init.zeros_(self.score[-1].bias)
         self.register_buffer("score_base", torch.zeros(N_SCORES))  # frecuencias de cada marcador: el punto de partida
 
-    def player(self, static, tok, tday, tsurf, day, surf, ctx):
-        """Vector que resume a un jugador para un contexto (superficie, circuito, sets)."""
+    def read(self, tok, tday, tsurf, day, surf):
+        """Lo que recuerda la red tras leer cada partido, del más reciente al más antiguo, y cuáles son huecos."""
         pad = tsurf == PAD_SURF
         ago = (day[:, None] - tday).clamp(0, 730).float()
         x = torch.cat([tok, (ago / 60).clamp(max=6)[..., None], torch.exp(-ago / 30)[..., None],
                        (tsurf == surf[:, None]).float()[..., None]], -1) * (~pad)[..., None]
         x = self.drop(F.gelu(self.inp(x)))
-        out = torch.flip(self.gru(torch.flip(x, [1]))[0], [1])     # lee del más antiguo al más reciente
+        return torch.flip(self.gru(torch.flip(x, [1]))[0], [1]), pad     # lee del más antiguo al más reciente
+
+    def player(self, static, tok, tday, tsurf, day, surf, ctx):
+        """Vector que resume a un jugador para un contexto (superficie, circuito, sets)."""
+        out, pad = self.read(tok, tday, tsurf, day, surf)
         att = (out * self.query(ctx)[:, None]).sum(-1) / out.shape[-1] ** 0.5
         att = torch.softmax(att.masked_fill(pad, -1e4), 1) * (~pad)
         summary = torch.cat([(att[..., None] * out).sum(1), out[:, 0] * (~pad[:, :1])], -1)
@@ -290,12 +321,19 @@ class NeuralModel:
         t = _to_device(data, scale)
         w = np.exp((years - years[rows].max()) / TAU)
         w = torch.as_tensor((w / w[rows].mean()).astype(np.float32), device=DEVICE)
-        base, nets = score_base(data["score"][rows]), []
+        base, nets, practice = score_base(data["score"][rows]), [], None
+        if "practice" in data:                              # solo con lo jugado hasta el último partido de entrenamiento
+            *x, when = data["practice"]
+            known = np.flatnonzero(when <= years[rows].max())[:PRACTICE]
+            practice = [torch.as_tensor(v[known], device=DEVICE) for v in x]
         for seed in range(seeds):
             torch.manual_seed(seed)
             net = SeqNet().to(DEVICE)
             net.score_base.copy_(base)
+            if practice is not None:
+                _practice(net, t, practice)
             _train(net, t, w, rows, EPOCHS, LR)
+            _train(net, t, w, rows, MEAN_EPOCHS, MEAN_LR, mean=True)
             if tune is not None:
                 _train(net, t, w, tune, TUNE_EPOCHS, TUNE_LR)
             nets.append(net.eval())
@@ -374,7 +412,8 @@ class NeuralModel:
     @classmethod
     def load(cls, name):
         b = torch.load(MODELS_DIR / f"{name}.pt", map_location=DEVICE, weights_only=True)
-        if b["features"] != NET_FEATURES or "score_base" not in b["nets"][0]:
+        first = b["nets"][0]
+        if b["features"] != NET_FEATURES or "score_base" not in first or first["inp.weight"].shape[1] != N_TOKEN + 3:
             raise ValueError(f"{name}.pt se entrenó con otra versión de la red: ejecuta python -m predictor.model.train_neural")
         nets = []
         for sd in b["nets"]:
@@ -402,12 +441,46 @@ def score_base(labels):
     return torch.as_tensor(np.concatenate(out).astype(np.float32))
 
 
-def _train(net, t, w, rows, epochs, lr):
-    """Unas pasadas de entrenamiento por los partidos `rows`, con pesos w."""
+def _practice(net, t, practice):
+    """
+    Ejercicio previo, una pasada: en cada historial adivina el resultado, el margen y los puntos al saque y al resto de cada
+    partido, con lo que se sabía antes de jugarlo. Aprende la parte que lee los partidos; la salida que adivina se tira.
+    """
+    (q, day, surf), known = practice, [j for j in range(N_TOKEN) if j not in HIDDEN]
+    head = nn.Sequential(nn.Linear(net.gru.hidden_size + len(known), 128), nn.GELU(), nn.Linear(128, 4)).to(DEVICE)
+    params, steps = [*net.inp.parameters(), *net.gru.parameters(), *head.parameters()], len(q) // PRACTICE_BATCH
+    if not steps:
+        return
+    opt = torch.optim.AdamW(params, lr=LR, weight_decay=WEIGHT_DECAY, fused=DEVICE == "cuda")
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, LR, total_steps=steps + 1, pct_start=0.1)
+    net.train()
+    for i in torch.randperm(len(q), device=DEVICE)[:steps * PRACTICE_BATCH].split(PRACTICE_BATCH):
+        ix = q[i].long()
+        tok = t["tok"][ix]
+        out, pad = net.read(tok, t["tday"][ix], t["tsurf"][ix], day[i], surf[i])
+        real = ~pad[:, 1:]                                                   # lo recordado hasta el partido anterior a cada uno
+        y = tok[:, :-1][real]
+        guess = head(torch.cat([out[:, 1:], tok[:, :-1][..., known]], -1))[real].float()
+        serve = (y[:, 18] * ((guess[:, 2] - y[:, 14]) ** 2 + (guess[:, 3] - y[:, 15]) ** 2)).sum() / y[:, 18].sum().clamp(min=1)
+        loss = F.binary_cross_entropy_with_logits(guess[:, 0], (y[:, 4] > 0).float()) + F.mse_loss(guess[:, 1], y[:, 5]) + serve / 4
+        opt.zero_grad()
+        loss.backward()
+        nn.utils.clip_grad_norm_(params, 1.0)
+        opt.step()
+        sched.step()
+
+
+def _train(net, t, w, rows, epochs, lr, mean=False):
+    """Unas pasadas de entrenamiento por los partidos `rows`, con pesos w. mean: a ritmo fijo y quedándose con la media de los pesos."""
     rows = torch.as_tensor(rows, device=DEVICE)
     steps = max(len(rows) // BATCH, 1)
     opt = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=WEIGHT_DECAY, fused=DEVICE == "cuda")
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, lr, total_steps=epochs * steps + 1, pct_start=0.2)
+    if mean:
+        sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda n: min(1.0, (n + 1) / (0.1 * epochs * steps)))
+    else:
+        sched = torch.optim.lr_scheduler.OneCycleLR(opt, lr, total_steps=epochs * steps + 1, pct_start=0.2)
+    params, seen = [*net.parameters()], 0
+    average = [p.detach().clone() for p in params] if mean else None
     net.train()
     for _ in range(epochs):
         order = rows[torch.randperm(len(rows), device=DEVICE)]
@@ -419,13 +492,19 @@ def _train(net, t, w, rows, epochs, lr):
                 loss = loss + SCORE_WEIGHT * (w[i] * F.cross_entropy(part, t["score"][i, j], ignore_index=-1, reduction="none")).mean()
             opt.zero_grad()
             loss.backward()
-            nn.utils.clip_grad_norm_(net.parameters(), 1.0)
+            nn.utils.clip_grad_norm_(params, 1.0)
             opt.step()
             sched.step()
+            if mean:
+                seen += 1
+                torch._foreach_lerp_(average, [p.detach() for p in params], 1 / seen)
+    if mean:
+        with torch.no_grad():
+            torch._foreach_copy_(params, average)
 
 
 def _to_device(data, scale):
-    t = {k: torch.as_tensor(v, device=DEVICE) for k, v in data.items() if k != "diffs"}
+    t = {k: torch.as_tensor(v, device=DEVICE) for k, v in data.items() if k not in ("diffs", "practice")}
     t["diffs"] = torch.as_tensor(data["diffs"] / np.asarray(scale, dtype=np.float32), device=DEVICE)
     return t
 
